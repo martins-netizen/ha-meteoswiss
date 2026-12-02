@@ -11,6 +11,7 @@ from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import CoreState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import label_registry as lr
 from homeassistant.setup import async_setup_component
 from ha_helpers import MockConfigEntry, async_wait_recording_done
 
@@ -104,8 +105,9 @@ async def test_all_seven_current_groups_and_personal_choices_remain_protected(
     devices, entities = dr.async_get(hass), er.async_get(hass)
     groups = dr.async_entries_for_config_entry(devices, loaded_entry.entry_id)
     assert len(groups) == 7
+    label = lr.async_get(hass).async_create("Retained")
     for group in groups:
-        devices.async_update_device(group.id, name_by_user="Personal group", labels={"retained"})
+        devices.async_update_device(group.id, name_by_user="Personal group", labels={label.label_id})
         if mode == "devices_disabled":
             devices.async_update_device(group.id, disabled_by=dr.DeviceEntryDisabler.USER)
     if mode == "entities_disabled":

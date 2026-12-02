@@ -12,7 +12,7 @@ from homeassistant.components.recorder.db_schema import Statistics, StatisticsSh
 from homeassistant.components.recorder.models import StatisticMeanType as Mean
 from homeassistant.components.recorder.statistics import async_import_statistics, get_metadata
 from homeassistant.components.recorder.tasks import StatisticsTask
-from homeassistant.components.repairs import issue_handler
+from homeassistant.components.repairs import issue_handler, repairs_flow_manager
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.translation import async_get_translations
@@ -287,7 +287,8 @@ async def test_native_repairs_manager_requires_confirmation_and_refreshes_live_a
     await async_recorder_block_till_done(hass)
     await hc.async_check_cleanup(hass,entry.entry_id)
     assert await async_setup_component(hass,'repairs',{})
-    manager=hass.data['repairs']['flow_manager']
+    manager = repairs_flow_manager(hass)
+    assert manager is not None
     issue_id=f'{hc.ISSUE}_{entry.entry_id}'
     result=await manager.async_init(DOMAIN,context={'issue_id':issue_id})
     assert result['type']=='form' and archive in result['description_placeholders']['statistic_ids']

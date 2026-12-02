@@ -12,6 +12,7 @@ from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     statistics_during_period,
 )
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.helpers import issue_registry as ir
 from test_hgt_ogd_source import NOW
 
@@ -163,7 +164,8 @@ async def test_native_retired_repair_no_implicit_consent_and_all_owned_data_remo
 
     hass.config.components.add(DOMAIN)
     assert await async_setup_component(hass, "repairs", {})
-    flow_manager = hass.data["repairs"]["flow_manager"]
+    flow_manager = repairs_flow_manager(hass)
+    assert flow_manager is not None
     form = await flow_manager.async_init(
         DOMAIN, context={"issue_id": mgr.CLEANUP_ISSUE}
     )

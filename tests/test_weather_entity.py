@@ -9,7 +9,12 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.components.weather.const import DATA_COMPONENT
+from homeassistant.components.weather.const import (
+    ATTR_WEATHER_PRECIPITATION_UNIT,
+    ATTR_WEATHER_TEMPERATURE_UNIT,
+    ATTR_WEATHER_WIND_SPEED_UNIT,
+    DATA_COMPONENT,
+)
 from homeassistant.const import UnitOfPrecipitationDepth, UnitOfSpeed, UnitOfTemperature
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -205,9 +210,16 @@ async def test_native_units_are_converted_by_ha_and_missing_fields_clear(
     hass, installed_weather
 ):
     entry, entity = installed_weather
-    entity._weather_option_temperature_unit = UnitOfTemperature.FAHRENHEIT
-    entity._weather_option_wind_speed_unit = UnitOfSpeed.MILES_PER_HOUR
-    entity._weather_option_precipitation_unit = UnitOfPrecipitationDepth.INCHES
+    er.async_get(hass).async_update_entity_options(
+        entity.entity_id,
+        "weather",
+        {
+            ATTR_WEATHER_TEMPERATURE_UNIT: UnitOfTemperature.FAHRENHEIT,
+            ATTR_WEATHER_WIND_SPEED_UNIT: UnitOfSpeed.MILES_PER_HOUR,
+            ATTR_WEATHER_PRECIPITATION_UNIT: UnitOfPrecipitationDepth.INCHES,
+        },
+    )
+    await hass.async_block_till_done()
     source = entry.runtime_data.coordinator
     source.async_set_updated_data(
         {"temperature": 0, "wind_speed": 16.09344, "wind_direction": 0, "humidity": 0}

@@ -70,18 +70,19 @@ async def test_current_group_and_attribution_match_selected_provider(hass, famil
     entity = (MeteoSwissWeather(coordinator, None, entry, "Example station") if family == "weather"
               else MeteoSwissSensor(coordinator, entry, SENSOR_DESCRIPTIONS[0], "Example station"))
     info = entity.device_info
-    assert info["identifiers"] == {(DOMAIN, entry.entry_id)}
-    assert info["entry_type"] is dr.DeviceEntryType.SERVICE
+    assert info is not None
+    assert info.identifiers == {(DOMAIN, entry.entry_id)}
+    assert info.entry_type is dr.DeviceEntryType.SERVICE
     if source == "openmeteo":
-        assert info["translation_key"] == "current_openmeteo"
-        assert info["manufacturer"] == "Open-Meteo"
-        assert info["model"] == "Weather Forecast API"
+        assert info.translation_key == "current_openmeteo"
+        assert info.manufacturer == "Open-Meteo"
+        assert info.model == "Weather Forecast API"
         assert entity.attribution == "Source: Open-Meteo Weather Forecast API (modelled current conditions)"
     else:
-        assert info["translation_key"] == "current_meteoswiss"
-        assert info["translation_placeholders"] == {"station": "Example station"}
-        assert info["manufacturer"] == "MeteoSwiss"
-        assert info["model"] == "SwissMetNet"
+        assert info.translation_key == "current_meteoswiss"
+        assert info.translation_placeholders == {"station": "Example station"}
+        assert info.manufacturer == "MeteoSwiss"
+        assert info.model == "SwissMetNet"
         assert entity.attribution == "Source: MeteoSwiss"
 
 

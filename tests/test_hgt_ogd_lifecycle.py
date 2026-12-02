@@ -86,7 +86,8 @@ async def test_native_observed_entity_uses_translated_name_and_distinct_identity
     assert sensor.extra_state_attributes["value_type"] == "observation"
     assert sensor.extra_state_attributes["reference_time_zone"] == "UTC"
     assert sensor.extra_state_attributes["statistic_ids"] == statistic_ids("klo")
-    assert sensor.device_info["identifiers"] == {(DOMAIN, entry.entry_id)}
+    assert sensor.device_info is not None
+    assert sensor.device_info.identifiers == {(DOMAIN, entry.entry_id)}
     texts = await async_get_translations(hass, language, "issues", {DOMAIN})
     for issue in [mgr.CLEANUP_ISSUE, mgr.BLOCKED_ISSUE, "hgt_ogd_import_blocked"]:
         assert texts[f"component.{DOMAIN}.issues.{issue}.title"]
