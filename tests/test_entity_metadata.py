@@ -190,7 +190,8 @@ async def test_existing_entity_metadata_and_identity_contract(hass, family):
         else f"{DOMAIN}_{entry.entry_id}_{suffix}"
     )
     assert entity.unique_id == expected_id
-    assert entity.device_info == {**info, "entry_type": DeviceEntryType.SERVICE}
+    assert entity.device_info is not None
+    assert entity.device_info.as_dict() == {**info, "entry_type": DeviceEntryType.SERVICE}
     assert entity.has_entity_name is True
     assert entity.attribution == attribution
     assert entity.should_poll is (family in ("stations", "cache"))

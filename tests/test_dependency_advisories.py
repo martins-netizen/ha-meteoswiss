@@ -42,12 +42,12 @@ def locks(root, first="sample==1.0", second="sample==1.0"):
 def test_real_lock_inventory_includes_all_host_platforms():
     counts, packages = audit.locked_packages(audit.ROOT)
     assert counts == {
-        "requirements_test.txt": 138, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
+        "requirements_test.txt": 137, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
     }
-    assert len(packages) == 145
+    assert len(packages) == 155
     assert packages[("mypy", "2.4.0")] == ["requirements_typing.txt"]
     assert ("homeassistant", "2026.11.0") in packages
-    assert ("homeassistant", "2026.11.3") in packages
+    assert ("homeassistant", "2026.12.0") in packages
     assert any(name.startswith("pyobjc-") for name, _ in packages)
     assert any(name.startswith("winrt-") for name, _ in packages)
 
