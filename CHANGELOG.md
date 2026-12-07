@@ -1,6 +1,15 @@
 # Changelog
 
-## [8.4.2b1] — unpublished candidate
+## [8.4.2] — stable candidate
+
+- Continue an existing circular wind direction series when a deleted registry
+  entry claims only the arithmetic archive ID and the current sensor's
+  ownership is clear. Recorder keeps both histories.
+  [Issue #162](https://github.com/martins-netizen/ha-meteoswiss/issues/162) · [PR #165](https://github.com/martins-netizen/ha-meteoswiss/pull/165)
+
+[Release notes and update guide](docs/RELEASE_8.4.2.md)
+
+## [8.4.2b1] — 2026-11-28
 
 - Continue an existing circular wind direction series when a deleted registry
   entry claims only the arithmetic archive ID and the current sensor's

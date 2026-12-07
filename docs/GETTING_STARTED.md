@@ -46,7 +46,8 @@ most accurate model in every situation. A failed warning feed is not an all-clea
 Keep your existing entry, station and options. Update to the
 [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest)
 and complete the normal restart. See the
-[8.4.1 maintenance notes and update guide](RELEASE_8.4.1.md) or the
+[8.4.2 update guide](RELEASE_8.4.2.md) for wind statistics, the
+[8.4.1 maintenance notes](RELEASE_8.4.1.md) for current-weather outages or the
 [8.4.0 update guide](ACCEPTANCE_8.4.0.md) for the release you choose.
 For older installations, see [migration](MIGRATION.md). If an existing repair
 offers to remove obsolete HGT forecasts, review the
