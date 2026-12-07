@@ -13,8 +13,8 @@ updates:
         patterns: ["*"]
 
   # Keep both reviewed HA/fixture pins in the .in manifests unchanged.
-  # A generated Python PR still needs the universal-lock verification in CI.
-  - package-ecosystem: pip
+  # The uv updater reads --universal and --generate-hashes from the lock headers.
+  - package-ecosystem: uv
     directory: "/"
     schedule:
       interval: weekly
