@@ -265,10 +265,10 @@ aggregate/security gates. This check neither merges updates nor deploys HA.
 ## Scheduled dependency proposals
 
 `.github/dependabot.yml` schedules weekly GitHub Actions and Python dependency
-checks against the default `development` branch. The Python ecosystem is `pip`
-at `/`, matching the existing `.in`/`.txt` fixture files. There is no `uv.lock`
-project in this repository. Security alerts and security updates remain enabled
-independently of the version-update schedule.
+checks against the default `development` branch. The Python `uv` ecosystem reads
+the existing `.in`/`.txt` fixture files. The generated headers identify the uv
+compiler flags for universal resolution and hashes. Security alerts and security
+updates are configured independently of the version-update schedule.
 
 Python version proposals use `lockfile-only`, including transitive dependencies.
 They must fit the reviewed input constraints; they do not automatically raise
@@ -278,9 +278,8 @@ fixes that require a newer HA dependency set need a coordinated fixture and
 baseline PR rather than an override of HA's pins. There are no ignored packages
 or excluded fixture files in the Dependabot configuration.
 
-Dependabot's pip-compile updater does not use this repository's universal uv
-command. A separate read-only CI job therefore recompiles copies of all three locks
-with their hash-pinned uv compiler and compares package selections, versions,
+A separate read-only CI job recompiles copies of all three locks with the
+repository's hash-pinned uv compiler and compares package selections, versions,
 extras, platform markers and hashes. It rejects a Linux-only lock even when
 the Linux compatibility tests pass. The existing `tests` merge gate requires
 this job as well as both HA fixtures and Hassfest. Network resolution is confined
