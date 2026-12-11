@@ -78,6 +78,28 @@ These forecasts share the existing hourly ICON Seamless request and the
 forecast location selected in the integration. The solar fields and gusts use
 the [Open-Meteo MeteoSwiss ICON data](https://open-meteo.com/en/docs/meteoswiss-api).
 
+## Sunshine and photovoltaic module planes
+
+In development, the forecast device shows expected sunshine today and tomorrow
+in hours. Today's sensor has a `daily_forecast` series with up to five
+calendar days. The regular ICON request includes the sunshine fields.
+
+To add photovoltaic module forecasts, enable **Forecast irradiance on PV
+modules** under **Configure**. Enter the inclination from horizontal and the
+compass bearing of each module face. The defaults are 10° with bearings 90°
+(east) and 270° (west). Both forecasts use the configured weather forecast
+location.
+
+Each plane supplies an irradiance sensor in W/m² with `hourly_forecast`
+for 24 physical hours starting with the current clock hour and an irradiation
+sensor in kWh/m² with `daily_forecast` for up to five calendar days.
+Today's total includes model values for the elapsed part of the day. Partial
+days have a null value. Open-Meteo projects the direct light onto the module
+surface using the solar position and adds diffuse and reflected light.
+The module forecasts have their own hourly requests, one per distinct
+orientation and tilt. Tree and chimney shade and electrical conversion
+are outside the irradiance model.
+
 ## What does an 80% probability mean?
 
 The sensor contains the highest **single hourly probability** in its period.

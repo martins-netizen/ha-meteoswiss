@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Add forecast sunshine duration and optional irradiance forecasts for two
+  configurable photovoltaic module planes.
+
 ## [8.4.2] — stable candidate
 
 - Continue an existing circular wind direction series when a deleted registry

@@ -9,6 +9,7 @@ import logging
 import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -36,14 +37,22 @@ from .const import (
     SENSOR_WIND_SPEED,
     STAC_COLLECTION,
 )
-from .forecast import IconForecastClient, IconForecastError
+from .forecast import (
+    CALENDAR_PAST_HOURS,
+    FORECAST_HOURS,
+    OPEN_METEO_BASE_URL,
+    IconForecastClient,
+    IconForecastError,
+)
+from .forecast_location_config import ForecastTarget
 from .hgt_ogd import HgtError, station_code
 from .hgt_ogd import REFRESH_INTERVAL as HGT_REFRESH_INTERVAL
 from .hgt_ogd_manager import get_hgt_manager
 from .hgt_ogd_recorder import HgtImportResult
-from .http import MAX_CSV_BYTES, OGD_HOST, async_get_bytes, async_get_json
+from .http import FORECAST_HOST, MAX_CSV_BYTES, OGD_HOST, async_get_bytes, async_get_json
 from .localization import WarningLabels
 from .openmeteo import OpenMeteoCurrentClient, OpenMeteoCurrentError
+from .panel_forecast import PanelGeometry, parse_panel_forecast
 from .pollen_meteoswiss import (
     InvalidMeasuredPollenData,
     MeasuredPollenUnavailable,
@@ -948,6 +957,59 @@ class MeteoSwissForecastCoordinator(DataUpdateCoordinator[list[dict[str, Any]]])
 
     async def async_close(self) -> None:
         """Close is handled centrally by the integration setup."""
+
+
+class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, float]]]):
+    """Update opt-in module planes independently of the weather coordinator."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        session: aiohttp.ClientSession,
+        target: ForecastTarget,
+        geometries: dict[str, PanelGeometry],
+    ) -> None:
+        super().__init__(
+            hass, _LOGGER, name="meteoswiss_panel_forecast", update_interval=timedelta(hours=1)
+        )
+        self.geometries = geometries
+        self.target = target
+        self._session = session
+
+    async def _async_update_data(self) -> dict[str, dict[datetime, float]]:
+        # Geometrically identical planes can share one provider response.
+        planes = list(dict.fromkeys(self.geometries.values()))
+        results = await asyncio.gather(*(self._fetch_plane(plane) for plane in planes))
+        by_geometry = dict(zip(planes, results, strict=True))
+        return {slot: by_geometry[plane] for slot, plane in self.geometries.items()}
+
+    async def _fetch_plane(self, plane: PanelGeometry) -> dict[datetime, float]:
+        query = {
+            "latitude": self.target.latitude,
+            "longitude": self.target.longitude,
+            "models": "meteoswiss_icon_seamless",
+            "hourly": "global_tilted_irradiance",
+            "past_hours": CALENDAR_PAST_HOURS,
+            "forecast_hours": FORECAST_HOURS,
+            "timezone": "Europe/Zurich",
+            "timeformat": "unixtime",
+            "tilt": plane.tilt,
+            "azimuth": plane.provider_azimuth,
+        }
+        if self.target.elevation is not None:
+            query["elevation"] = self.target.elevation
+        try:
+            payload = await async_get_json(
+                self._session,
+                f"{OPEN_METEO_BASE_URL}?{urlencode(query)}",
+                host=FORECAST_HOST,
+            )
+        except (aiohttp.ClientError, TimeoutError, TypeError, ValueError):
+            # Either plane can recover on the next regular refresh; don't log
+            # provider exception chains that can contain forecast coordinates.
+            _LOGGER.debug("Module-plane irradiance forecast unavailable")
+            return {}
+        return parse_panel_forecast(payload)
 
 
 class OpenMeteoPollenCoordinator(DataUpdateCoordinator[dict[str, Any]]):

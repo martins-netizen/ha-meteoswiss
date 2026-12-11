@@ -19,6 +19,7 @@ if TYPE_CHECKING:
         MeteoSwissStationConditionCoordinator,
         OpenMeteoDataUpdateCoordinator,
         OpenMeteoPollenCoordinator,
+        PanelForecastCoordinator,
     )
     from .forecast_location_config import ForecastTarget
     from .hgt_ogd_coordinator import MeteoSwissHgtCoordinator
@@ -44,6 +45,7 @@ class MeteoSwissRuntimeData:
         MeteoSwissHourlyPrecipitationCoordinator | None
     ) = None
     hgt_ogd_coordinator: MeteoSwissHgtCoordinator | None = None
+    panel_forecast_coordinator: PanelForecastCoordinator | None = None
 
 
 type MeteoSwissConfigEntry = ConfigEntry[MeteoSwissRuntimeData]

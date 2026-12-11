@@ -34,6 +34,7 @@ def forecast_rows(now=NOW, days=3, probability=10):
                 "daily_temperature_max": 12 + offset,
                 "daily_temperature_min": -2 + offset,
                 "daily_precipitation": float(offset),
+                "daily_sunshine_duration": (offset + 1) * 1800,
                 "precipitation_probability": probability,
                 "shortwave_radiation": 251,
                 "diffuse_radiation": 47,
@@ -81,6 +82,29 @@ def test_missing_native_daily_fields_are_unknown_even_with_hourly_temperatures()
     rows = [{"local_date": "2026-10-23", "temperature": 35}]
     assert summarize_forecast(rows, NOW, 0, "maximum_temperature")[0] is None
     assert summarize_forecast(rows, NOW, 1, "minimum_temperature")[0] is None
+
+
+def test_sunshine_summaries_use_hours_and_only_publish_known_calendar_days():
+    rows = [
+        {"local_date": "2026-10-23", "daily_sunshine_duration": 0},
+        {"local_date": "2026-10-24", "daily_sunshine_duration": 5400},
+        {"local_date": "2026-10-25", "daily_sunshine_duration": 90001},
+        {"local_date": "2026-10-26", "daily_sunshine_duration": None},
+        {"local_date": "2026-10-27", "daily_sunshine_duration": 1800},
+        {"local_date": "2026-10-28", "daily_sunshine_duration": 7200},
+    ]
+    value, attributes = summarize_forecast(rows, NOW, 0, "sunshine_duration")
+    assert value == 0
+    assert attributes["forecast_period"] == "full_day"
+    assert attributes["daily_forecast_unit"] == "h"
+    assert attributes["daily_forecast"] == [
+        {"date": "2026-10-23", "value": 0},
+        {"date": "2026-10-24", "value": 1.5},
+        {"date": "2026-10-27", "value": 0.5},
+    ]
+    value, attributes = summarize_forecast(rows, NOW, 1, "sunshine_duration")
+    assert value == 1.5
+    assert "daily_forecast" not in attributes
 
 
 def test_today_ignores_elapsed_peak_and_merges_only_adjacent_tied_windows():

@@ -9,7 +9,7 @@ from .weather_data import FORECAST_TIME_ZONE, forecast_datetime, weather_number
 
 ForecastMetric = Literal[
     "maximum_temperature", "minimum_temperature", "precipitation", "probability",
-    "shortwave_radiation", "diffuse_radiation", "wind_gust_speed",
+    "shortwave_radiation", "diffuse_radiation", "wind_gust_speed", "sunshine_duration",
 ]
 FORECAST_MAX_AGE = timedelta(hours=3)
 FORECAST_FUTURE_SKEW = timedelta(minutes=10)
@@ -48,11 +48,16 @@ def _daily_value(
         "maximum_temperature": "daily_temperature_max",
         "minimum_temperature": "daily_temperature_min",
         "precipitation": "daily_precipitation",
+        "sunshine_duration": "daily_sunshine_duration",
     }[metric]
     for row in rows:
         if not isinstance(row, dict) or row.get("local_date") != target.isoformat():
             continue
-        value = weather_number(row.get(field), 0 if metric == "precipitation" else None)
+        value = weather_number(
+            row.get(field),
+            0 if metric in ("precipitation", "sunshine_duration") else None,
+            25 * 3600 if metric == "sunshine_duration" else None,
+        )
         if value is not None:
             details = {}
             if row.get("daily_aggregation") in (
@@ -61,7 +66,7 @@ def _daily_value(
             ):
                 details["aggregation"] = row["daily_aggregation"]
                 details["day_hours"] = row.get("daily_hours")
-            return value, details
+            return (value / 3600 if metric == "sunshine_duration" else value), details
     return None, {}
 
 
@@ -151,6 +156,14 @@ def summarize_forecast(
     attributes.update(forecast_date=target.isoformat(), forecast_period="full_day")
     if metric != "probability":
         value, details = _daily_value(rows, target, metric)
+        if metric == "sunshine_duration" and day_offset == 0:
+            daily_forecast = []
+            for offset in range(5):
+                day = today + timedelta(days=offset)
+                duration, _ = _daily_value(rows, day, metric)
+                if duration is not None:
+                    daily_forecast.append({"date": day.isoformat(), "value": duration})
+            attributes.update(daily_forecast=daily_forecast, daily_forecast_unit="h")
         return value, {**attributes, **details}
 
     first = _midnight(target)

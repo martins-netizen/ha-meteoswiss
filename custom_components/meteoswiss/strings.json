@@ -91,7 +91,12 @@
           "forecast_action": "Forecast location",
           "query": "Postcode or town/POI",
           "latitude": "Current-data latitude",
-          "longitude": "Current-data longitude"
+          "longitude": "Current-data longitude",
+          "panel_forecast_enabled": "Forecast irradiance on PV modules",
+          "panel_a_tilt": "Module tilt A",
+          "panel_a_azimuth": "Module azimuth A",
+          "panel_b_tilt": "Module tilt B",
+          "panel_b_azimuth": "Module azimuth B"
         },
         "data_description": {
           "station_id": "[Official SwissMetNet station map]({station_map_url}). Supplies measured weather values. Changing it keeps the existing entities; their readings follow the new station from this change onward. Its weather condition is modelled for this station using MeteoSwiss ICON via Open-Meteo; numeric values remain measurements.",
@@ -100,7 +105,12 @@
           "forecast_action": "Keep the displayed forecast point, search by postcode/town/POI, or return to the original base coordinates. A forecast search postcode does not change the warning postcode.",
           "query": "Enter 2–128 characters, for example 8302, Säntis or Gotthardpass. Narrow a broad search until at most 20 results remain.",
           "latitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
-          "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent."
+          "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
+          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location.",
+          "panel_a_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
+          "panel_a_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
+          "panel_b_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
+          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270."
         }
       },
       "settings_confirm": {
@@ -125,7 +135,8 @@
       "forecast_catalogue_unavailable": "The location catalogue is temporarily unavailable. Retry later or cancel; the saved location is retained.",
       "forecast_no_matches": "No matching forecast point. Check the spelling or try another postcode/name.",
       "forecast_too_many_matches": "More than 20 matches. Enter a more precise name or postcode.",
-      "already_configured": "Another entry already uses this weather location and warning postcode."
+      "already_configured": "Another entry already uses this weather location and warning postcode.",
+      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes."
     },
     "abort": {
       "already_configured": "This data source and location are already configured.",
@@ -145,7 +156,12 @@
           "forecast_action": "Forecast location",
           "query": "Postcode or town/POI",
           "latitude": "Current-data latitude",
-          "longitude": "Current-data longitude"
+          "longitude": "Current-data longitude",
+          "panel_forecast_enabled": "Forecast irradiance on PV modules",
+          "panel_a_tilt": "Module tilt A",
+          "panel_a_azimuth": "Module azimuth A",
+          "panel_b_tilt": "Module tilt B",
+          "panel_b_azimuth": "Module azimuth B"
         },
         "data_description": {
           "station_id": "[Official SwissMetNet station map]({station_map_url}). Supplies measured weather values. Changing it keeps the existing entities; their readings follow the new station from this change onward. Its weather condition is modelled for this station using MeteoSwiss ICON via Open-Meteo; numeric values remain measurements.",
@@ -154,7 +170,12 @@
           "forecast_action": "Keep the displayed forecast point, search by postcode/town/POI, or return to the original base coordinates. A forecast search postcode does not change the warning postcode.",
           "query": "Enter 2–128 characters, for example 8302, Säntis or Gotthardpass. Narrow a broad search until at most 20 results remain.",
           "latitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
-          "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent."
+          "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
+          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location.",
+          "panel_a_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
+          "panel_a_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
+          "panel_b_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
+          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270."
         }
       },
       "forecast_search": {
@@ -199,7 +220,8 @@
       "forecast_catalogue_unavailable": "The location catalogue is temporarily unavailable. Retry later or cancel; the saved location is retained.",
       "forecast_no_matches": "No matching forecast point. Check the spelling or try another postcode/name.",
       "forecast_too_many_matches": "More than 20 matches. Enter a more precise name or postcode.",
-      "already_configured": "Another entry already uses this weather location and warning postcode."
+      "already_configured": "Another entry already uses this weather location and warning postcode.",
+      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes."
     },
     "abort": {
       "already_configured": "Another entry already uses this weather location and warning postcode.",
@@ -355,6 +377,24 @@
       },
       "hgt_measured": {
         "name": "Heating degree days 12/20 last observed day"
+      },
+      "forecast_sunshine_duration_today": {
+        "name": "Expected sunshine duration today"
+      },
+      "forecast_sunshine_duration_tomorrow": {
+        "name": "Expected sunshine duration tomorrow"
+      },
+      "forecast_panel_a_irradiance_next_hour": {
+        "name": "Module plane A · irradiance this hour"
+      },
+      "forecast_panel_a_irradiation_today": {
+        "name": "Module plane A · irradiation today"
+      },
+      "forecast_panel_b_irradiance_next_hour": {
+        "name": "Module plane B · irradiance this hour"
+      },
+      "forecast_panel_b_irradiation_today": {
+        "name": "Module plane B · irradiation today"
       }
     },
     "binary_sensor": {

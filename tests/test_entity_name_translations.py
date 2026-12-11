@@ -21,7 +21,10 @@ OBSERVATIONS = {
 }
 FORECASTS = {
     f"forecast_{metric}_{day}"
-    for metric in ("maximum_temperature", "minimum_temperature", "precipitation", "probability")
+    for metric in (
+        "maximum_temperature", "minimum_temperature", "precipitation", "probability",
+        "sunshine_duration",
+    )
     for day in ("today", "tomorrow")
 } | {
     "forecast_global_radiation_next_hour", "forecast_diffuse_radiation_next_hour",
@@ -34,6 +37,11 @@ OTHER_SENSORS = {
     "ms_pollen_beech", "ms_pollen_ash", "ms_pollen_oak", "stations_map", "cache_stats",
 }
 ALERTS = {"any_alert", "critical_alert", "upcoming_alert"}
+OPTIONAL_PANEL_KEYS = {
+    f"forecast_panel_{surface}_{metric}"
+    for surface in ("a", "b")
+    for metric in ("irradiance_next_hour", "irradiation_today")
+}
 # Retain the old catalogue entries without inventing active entities for them.
 INACTIVE_KEYS = {
     "soil_temperature_5cm", "soil_temperature_10cm", "soil_temperature_20cm",
@@ -94,7 +102,7 @@ async def assert_native_names(hass, entry, language):
     assert weather_ids == {
         f"{DOMAIN}_{entry.entry_id}_weather", f"{DOMAIN}_{entry.entry_id}_forecast_weather",
     }
-    assert len(registered(hass, entry)) == 48
+    assert len(registered(hass, entry)) == 50
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -116,13 +124,13 @@ def test_name_inventory_distinguishes_active_provider_keys_and_retained_legacy_k
     # The Recorder-dependent observed HGT entity has its own native setup,
     # language and cleanup coverage in test_hgt_ogd_lifecycle.py.
     active = expected_keys("meteoswiss")["sensor"] | expected_keys("openmeteo")["sensor"] | {"hgt_measured"}
-    assert len(active) == 45
-    assert set(strings["entity"]["sensor"]) == active | INACTIVE_KEYS
+    assert len(active) == 47
+    assert set(strings["entity"]["sensor"]) == active | INACTIVE_KEYS | OPTIONAL_PANEL_KEYS
     assert set(strings["entity"]["binary_sensor"]) == ALERTS
     assert set(strings["entity"]) == {"sensor", "binary_sensor"}
     for language in LANGUAGES:
         catalog = json.loads((COMPONENT / "translations" / f"{language}.json").read_text())
-        assert set(catalog["entity"]["sensor"]) == active | INACTIVE_KEYS
+        assert set(catalog["entity"]["sensor"]) == active | INACTIVE_KEYS | OPTIONAL_PANEL_KEYS
         assert set(catalog["entity"]["binary_sensor"]) == ALERTS
     assert strings == json.loads((COMPONENT / "translations" / "en.json").read_text())
 

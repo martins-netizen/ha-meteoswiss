@@ -91,7 +91,12 @@
           "forecast_action": "Prognoseort",
           "query": "Postleitzahl oder Ort/POI",
           "latitude": "Breitengrad für aktuelle Modelldaten",
-          "longitude": "Längengrad für aktuelle Modelldaten"
+          "longitude": "Längengrad für aktuelle Modelldaten",
+          "panel_forecast_enabled": "Einstrahlungsprognose für PV-Module",
+          "panel_a_tilt": "Modulneigung A",
+          "panel_a_azimuth": "Modulausrichtung A",
+          "panel_b_tilt": "Modulneigung B",
+          "panel_b_azimuth": "Modulausrichtung B"
         },
         "data_description": {
           "station_id": "[Offizielle SwissMetNet-Stationskarte]({station_map_url}). Liefert gemessene Wetterwerte. Die bestehenden Entitäten bleiben bei einem Wechsel erhalten; ihre Messwerte stammen ab dann von der neuen Station. Der Wetterzustand dieser Station wird mit MeteoSwiss ICON über Open-Meteo modelliert; die Zahlenwerte bleiben Messungen.",
@@ -100,7 +105,12 @@
           "forecast_action": "Angezeigten Prognoseort beibehalten, nach PLZ/Ort/POI suchen oder zu den ursprünglichen Basiskoordinaten zurückkehren. Eine PLZ in der Prognosesuche ändert die Warnungs-PLZ nicht.",
           "query": "Gib 2–128 Zeichen ein, zum Beispiel 8302, Säntis oder Gotthardpass. Verfeinere die Suche, bis höchstens 20 Treffer angezeigt werden.",
           "latitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig."
+          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
+          "panel_forecast_enabled": "Ruft die Einstrahlungsprognose für zwei Modulflächen am gewählten Prognoseort ab.",
+          "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
+          "panel_a_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270.",
+          "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
+          "panel_b_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270."
         }
       },
       "settings_confirm": {
@@ -125,7 +135,8 @@
       "forecast_catalogue_unavailable": "Der Ortskatalog ist vorübergehend nicht verfügbar. Später erneut versuchen oder abbrechen; der gespeicherte Ort bleibt erhalten.",
       "forecast_no_matches": "Kein passender Prognosepunkt. Schreibweise prüfen oder eine andere PLZ/einen anderen Namen versuchen.",
       "forecast_too_many_matches": "Mehr als 20 Treffer. Einen genaueren Namen oder eine Postleitzahl eingeben.",
-      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ."
+      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
+      "invalid_panel_geometry": "Gib für beide Modulflächen eine gültige Neigung und Kompassrichtung ein."
     },
     "abort": {
       "already_configured": "Diese Datenquelle und dieser Standort sind bereits eingerichtet.",
@@ -145,7 +156,12 @@
           "forecast_action": "Prognoseort",
           "query": "Postleitzahl oder Ort/POI",
           "latitude": "Breitengrad für aktuelle Modelldaten",
-          "longitude": "Längengrad für aktuelle Modelldaten"
+          "longitude": "Längengrad für aktuelle Modelldaten",
+          "panel_forecast_enabled": "Einstrahlungsprognose für PV-Module",
+          "panel_a_tilt": "Modulneigung A",
+          "panel_a_azimuth": "Modulausrichtung A",
+          "panel_b_tilt": "Modulneigung B",
+          "panel_b_azimuth": "Modulausrichtung B"
         },
         "data_description": {
           "station_id": "[Offizielle SwissMetNet-Stationskarte]({station_map_url}). Liefert gemessene Wetterwerte. Die bestehenden Entitäten bleiben bei einem Wechsel erhalten; ihre Messwerte stammen ab dann von der neuen Station. Der Wetterzustand dieser Station wird mit MeteoSwiss ICON über Open-Meteo modelliert; die Zahlenwerte bleiben Messungen.",
@@ -154,7 +170,12 @@
           "forecast_action": "Angezeigten Prognoseort beibehalten, nach PLZ/Ort/POI suchen oder zu den ursprünglichen Basiskoordinaten zurückkehren. Eine PLZ in der Prognosesuche ändert die Warnungs-PLZ nicht.",
           "query": "Gib 2–128 Zeichen ein, zum Beispiel 8302, Säntis oder Gotthardpass. Verfeinere die Suche, bis höchstens 20 Treffer angezeigt werden.",
           "latitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig."
+          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
+          "panel_forecast_enabled": "Ruft die Einstrahlungsprognose für zwei Modulflächen am gewählten Prognoseort ab.",
+          "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
+          "panel_a_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270.",
+          "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
+          "panel_b_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270."
         }
       },
       "forecast_search": {
@@ -199,7 +220,8 @@
       "forecast_catalogue_unavailable": "Der Ortskatalog ist vorübergehend nicht verfügbar. Später erneut versuchen oder abbrechen; der gespeicherte Ort bleibt erhalten.",
       "forecast_no_matches": "Kein passender Prognosepunkt. Schreibweise prüfen oder eine andere PLZ/einen anderen Namen versuchen.",
       "forecast_too_many_matches": "Mehr als 20 Treffer. Einen genaueren Namen oder eine Postleitzahl eingeben.",
-      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ."
+      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
+      "invalid_panel_geometry": "Gib für beide Modulflächen eine gültige Neigung und Kompassrichtung ein."
     },
     "abort": {
       "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
@@ -355,6 +377,24 @@
       },
       "hgt_measured": {
         "name": "Heizgradtage 12/20 letzter Messtag"
+      },
+      "forecast_sunshine_duration_today": {
+        "name": "Erwartete Sonnenscheindauer heute"
+      },
+      "forecast_sunshine_duration_tomorrow": {
+        "name": "Erwartete Sonnenscheindauer morgen"
+      },
+      "forecast_panel_a_irradiance_next_hour": {
+        "name": "Modulfläche A · Einstrahlung laufende Stunde"
+      },
+      "forecast_panel_a_irradiation_today": {
+        "name": "Modulfläche A · Einstrahlungsenergie heute"
+      },
+      "forecast_panel_b_irradiance_next_hour": {
+        "name": "Modulfläche B · Einstrahlung laufende Stunde"
+      },
+      "forecast_panel_b_irradiation_today": {
+        "name": "Modulfläche B · Einstrahlungsenergie heute"
       }
     },
     "binary_sensor": {

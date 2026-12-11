@@ -79,14 +79,14 @@ def test_scalar_identity_units_precision_and_shared_device(hass, freezer):
     entry = MockConfigEntry(domain=DOMAIN, entry_id="forecast-identity")
     coordinator = MeteoSwissForecastCoordinator(hass, latitude=47.45, longitude=8.56)
     coordinator.data = forecast_rows()
-    assert len(FORECAST_SENSOR_DESCRIPTIONS) == 11
+    assert len(FORECAST_SENSOR_DESCRIPTIONS) == 13
     for description in FORECAST_SENSOR_DESCRIPTIONS:
         sensor = MeteoSwissForecastSensor(coordinator, entry, description, "Kloten")
         assert sensor.unique_id == f"meteoswiss_forecast-identity_{description.key}"
         assert sensor.device_info is not None
         assert sensor.device_info.identifiers == {(DOMAIN, f"calculated_{entry.entry_id}")}
         assert sensor.state_class is None
-        assert sensor.native_unit_of_measurement in ("°C", "mm", "%", "W/m²", "km/h")
+        assert sensor.native_unit_of_measurement in ("°C", "mm", "%", "W/m²", "km/h", "h")
         assert sensor.suggested_display_precision in (0, 1)
         assert sensor.available
         assert isinstance(sensor.native_value, (float, int))
@@ -100,10 +100,16 @@ async def test_registered_numeric_values_unknown_fields_and_failure_recovery(
     hass, installed_summary
 ):
     entry, ids, mock = installed_summary
-    assert all(ids.values()) and len(set(ids.values())) == 11
+    assert all(ids.values()) and len(set(ids.values())) == 13
     assert hass.states.get(ids["forecast_maximum_temperature_today"]).state == "12.0"
     assert hass.states.get(ids["forecast_minimum_temperature_today"]).state == "-2.0"
     assert hass.states.get(ids["forecast_maximum_temperature_tomorrow"]).state == "13.0"
+    sunshine = hass.states.get(ids["forecast_sunshine_duration_today"])
+    assert float(sunshine.state) == 0.5
+    assert sunshine.attributes["daily_forecast_unit"] == "h"
+    assert sunshine.attributes["daily_forecast"][0] == {"date": "2026-10-23", "value": 0.5}
+    assert "daily_forecast" in sunshine.state_info["unrecorded_attributes"]
+    assert float(hass.states.get(ids["forecast_sunshine_duration_tomorrow"]).state) == 1
     probability = hass.states.get(ids["forecast_probability_today"])
     assert float(probability.state) == 0
     assert probability.attributes["peak_periods"] == []

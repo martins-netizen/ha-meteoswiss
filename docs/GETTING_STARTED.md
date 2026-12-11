@@ -33,6 +33,7 @@ with reviewed corrections and German, English, French and Italian UI text.
 | Current weather | Measured temperature, rain, wind and other values from a selected Swiss station. Its weather symbol is modelled for that station, not measured. |
 | Forecasts for another place | A town/postcode or POI such as a mountain, with named forecast entities and today/tomorrow values. |
 | Solar radiation and wind gusts | Hourly global and diffuse radiation and the gust outlook for 24 hours. See [forecast sensors](FORECAST_SENSORS.md#solar-radiation-and-peak-gusts). |
+| Sunshine and photovoltaic modules | In development. Expected sunshine and optional forecasts for two [configurable module planes](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes). |
 | Natural hazards | Active/upcoming postcode warnings, including flood and avalanche warnings when supplied by the shared feed. |
 | Pollen and air quality | Measured pollen from an independently selected station, alongside modelled pollen and air quality. |
 | Less manual maintenance | Bundled translations, retained settings/IDs and ordinary HA cards; no additional weather card is required. |

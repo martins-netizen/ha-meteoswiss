@@ -96,6 +96,7 @@ from .forecast_summary import (
     forecast_snapshot_time,
     summarize_forecast,
 )
+from .panel_sensor import PanelForecastSensor
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import MeteoSwissStationsMap
 from .weather_data import FORECAST_TIME_ZONE, forecast_datetime, weather_number
@@ -279,6 +280,13 @@ async def async_setup_entry(
         _remove_legacy_season_hgt_entity(hass, entry)
         _LOGGER.debug("Added calculated HGT 12/20 forecast sensor")
 
+    if panel_coordinator := entry.runtime_data.panel_forecast_coordinator:
+        entities.extend(
+            PanelForecastSensor(panel_coordinator, entry, slot, daily=daily)
+            for slot in panel_coordinator.geometries
+            for daily in (False, True)
+        )
+
     # Add MeteoSwiss measured pollen sensors
     ms_pollen_coordinator = entry.runtime_data.meteoswiss_pollen_coordinator
     if ms_pollen_coordinator:
@@ -374,6 +382,7 @@ _FORECAST_METRICS: Final[
         1,
     ),
     ("probability", None, PERCENTAGE, 0),
+    ("sunshine_duration", SensorDeviceClass.DURATION, UnitOfTime.HOURS, 1),
 )
 
 _DAILY_FORECAST_DESCRIPTIONS = tuple(
@@ -424,7 +433,7 @@ class MeteoSwissForecastSensor(
     """Expose a forecast scalar and keep calendar/freshness boundaries current."""
 
     _attr_attribution = FORECAST_ATTRIBUTION
-    _unrecorded_attributes = frozenset({"hourly_forecast"})
+    _unrecorded_attributes = frozenset({"hourly_forecast", "daily_forecast"})
     entity_description: MeteoSwissForecastSensorDescription
 
     def __init__(

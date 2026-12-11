@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_RECONFIGURE
+from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 from ha_helpers import MockConfigEntry
@@ -330,6 +331,113 @@ async def test_keeping_every_setting_retains_identity_and_forecast(route, entry)
     form = await route.start(entry)
     route.assert_success(await route.submit(form, {}))
     assert snapshot(entry) == before
+
+
+async def test_enabling_panel_forecast_stores_generic_defaults_and_keeps_other_settings(
+    route, entry
+):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    fields = form["data_schema"]({})
+    assert fields["panel_forecast_enabled"] is False
+    result = await route.manager.async_configure(
+        form["flow_id"], {"panel_forecast_enabled": True}
+    )
+    route.assert_success(result)
+    assert snapshot(entry) == (
+        before[0],
+        {
+            **before[1],
+            "panel_forecast_enabled": True,
+            "panel_a_tilt": 10,
+            "panel_a_azimuth": 90,
+            "panel_b_tilt": 10,
+            "panel_b_azimuth": 270,
+        },
+        before[2],
+        before[3],
+    )
+
+
+async def test_panel_geometry_stays_pending_until_location_confirmation(route, entry):
+    before = snapshot(entry)
+    fields = {
+        "panel_forecast_enabled": True,
+        "panel_a_tilt": 8.5,
+        "panel_a_azimuth": 72,
+        "panel_b_tilt": 21.5,
+        "panel_b_azimuth": 282,
+    }
+    form = await route.start(entry)
+    confirm = await route.submit(form, {**fields, "forecast_action": "base"})
+    assert confirm["type"] == "form" and snapshot(entry) == before
+    route.manager.async_abort(confirm["flow_id"])
+    assert snapshot(entry) == before
+
+    form = await route.start(entry)
+    pending = await route.submit(form, {**fields, "forecast_action": "base"})
+    route.assert_success(await route.submit(pending, {}))
+    assert entry.options == {**before[1], **fields}
+    assert CONF_FORECAST_LOCATION not in entry.data
+
+
+async def test_disabling_panel_forecasts_ignores_hidden_fields_and_retains_geometry(
+    route, entry
+):
+    before = snapshot(entry)
+    geometry = {
+        "panel_a_tilt": 12.5,
+        "panel_a_azimuth": 108,
+        "panel_b_tilt": 18.5,
+        "panel_b_azimuth": 288,
+    }
+    form = await route.start(entry)
+    route.assert_success(
+        await route.submit(form, {"panel_forecast_enabled": True, **geometry})
+    )
+    form = await route.start(entry)
+    disabled = await route.manager.async_configure(
+        form["flow_id"], {"panel_forecast_enabled": False, "panel_a_azimuth": []}
+    )
+    route.assert_success(disabled)
+    assert entry.options == {**before[1], **geometry}
+
+    form = await route.start(entry)
+    assert form["data_schema"]({})["panel_forecast_enabled"] is False
+    restored = await route.manager.async_configure(
+        form["flow_id"], {"panel_forecast_enabled": True}
+    )
+    route.assert_success(restored)
+    assert entry.options == {**before[1], **geometry, "panel_forecast_enabled": True}
+    assert entry.data == before[0]
+
+
+@pytest.mark.parametrize(
+    "geometry", ({"panel_a_tilt": 91}, {"panel_b_azimuth": -1})
+)
+async def test_panel_geometry_bounds_keep_existing_settings(route, entry, geometry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    with pytest.raises(InvalidData):
+        await route.manager.async_configure(
+            form["flow_id"], {"panel_forecast_enabled": True, **geometry}
+        )
+    assert snapshot(entry) == before
+    route.manager.async_abort(form["flow_id"])
+
+
+async def test_nonfinite_panel_geometry_can_retry_without_partial_writes(route, entry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    updated = await route.manager.async_configure(
+        form["flow_id"], {"panel_forecast_enabled": True, "panel_a_tilt": float("nan")}
+    )
+    assert updated["errors"] == {"base": "invalid_panel_geometry"}
+    assert snapshot(entry) == before
+    route.assert_success(
+        await route.submit(updated, {"panel_forecast_enabled": True, "panel_a_tilt": 13})
+    )
+    assert entry.options["panel_a_tilt"] == 13
 
 
 @pytest.mark.parametrize("language", ("en", "de", "fr", "it"))
