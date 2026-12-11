@@ -236,8 +236,8 @@ package, repeated migration or new observation window is required.
   for today/tomorrow, including matching maximum-probability rain windows.
 - [Hourly solar radiation and gust forecasts](docs/FORECAST_SENSORS.md#solar-radiation-and-peak-gusts)
   in a 24-hour outlook.
-- The development version adds [forecast sunshine and photovoltaic
-  module irradiance](docs/FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes).
+- The development version adds [forecast sunshine, photovoltaic module
+  irradiance and electrical production](docs/FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes).
 - Active/upcoming weather and natural-hazard warnings through the MeteoSwiss
   postcode feed, with explicit feed availability. This includes flood (BAFU)
   and avalanche (SLF) warnings when supplied for the selected postcode; it is

@@ -96,7 +96,11 @@
           "panel_a_tilt": "Module tilt A",
           "panel_a_azimuth": "Module azimuth A",
           "panel_b_tilt": "Module tilt B",
-          "panel_b_azimuth": "Module azimuth B"
+          "panel_b_azimuth": "Module azimuth B",
+          "panel_a_peak_power": "Installed module capacity A (kWp)",
+          "panel_b_peak_power": "Installed module capacity B (kWp)",
+          "panel_loss_percent": "System losses (%)",
+          "panel_inverter_power": "Inverter output limit (kW)"
         },
         "data_description": {
           "station_id": "[Official SwissMetNet station map]({station_map_url}). Supplies measured weather values. Changing it keeps the existing entities; their readings follow the new station from this change onward. Its weather condition is modelled for this station using MeteoSwiss ICON via Open-Meteo; numeric values remain measurements.",
@@ -106,11 +110,15 @@
           "query": "Enter 2–128 characters, for example 8302, Säntis or Gotthardpass. Narrow a broad search until at most 20 results remain.",
           "latitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
           "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
-          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location.",
+          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location. Enter the installed capacity for each plane to estimate energy production.",
           "panel_a_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
           "panel_a_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
           "panel_b_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
-          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270."
+          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
+          "panel_a_peak_power": "DC nameplate capacity of this module plane. Leave blank or enter 0 to show irradiance only.",
+          "panel_b_peak_power": "DC nameplate capacity of this module plane. Leave blank or enter 0 to show irradiance only.",
+          "panel_loss_percent": "Estimated total system losses including inverter and cabling. Leave blank to use 14%.",
+          "panel_inverter_power": "Maximum AC output shared by both module planes. Leave blank or enter 0 for no output limit."
         }
       },
       "settings_confirm": {
@@ -136,7 +144,8 @@
       "forecast_no_matches": "No matching forecast point. Check the spelling or try another postcode/name.",
       "forecast_too_many_matches": "More than 20 matches. Enter a more precise name or postcode.",
       "already_configured": "Another entry already uses this weather location and warning postcode.",
-      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes."
+      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes.",
+      "invalid_panel_energy": "Enter finite, non-negative power values and system losses between 0 and 100 percent."
     },
     "abort": {
       "already_configured": "This data source and location are already configured.",
@@ -161,7 +170,11 @@
           "panel_a_tilt": "Module tilt A",
           "panel_a_azimuth": "Module azimuth A",
           "panel_b_tilt": "Module tilt B",
-          "panel_b_azimuth": "Module azimuth B"
+          "panel_b_azimuth": "Module azimuth B",
+          "panel_a_peak_power": "Installed module capacity A (kWp)",
+          "panel_b_peak_power": "Installed module capacity B (kWp)",
+          "panel_loss_percent": "System losses (%)",
+          "panel_inverter_power": "Inverter output limit (kW)"
         },
         "data_description": {
           "station_id": "[Official SwissMetNet station map]({station_map_url}). Supplies measured weather values. Changing it keeps the existing entities; their readings follow the new station from this change onward. Its weather condition is modelled for this station using MeteoSwiss ICON via Open-Meteo; numeric values remain measurements.",
@@ -171,11 +184,15 @@
           "query": "Enter 2–128 characters, for example 8302, Säntis or Gotthardpass. Narrow a broad search until at most 20 results remain.",
           "latitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
           "longitude": "Base coordinates for Open-Meteo current data, modelled air quality/pollen/UV and a forecast without an explicit point. An explicitly chosen forecast point remains independent.",
-          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location.",
+          "panel_forecast_enabled": "Request irradiance for two module planes at the selected weather forecast location. Enter the installed capacity for each plane to estimate energy production.",
           "panel_a_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
           "panel_a_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
           "panel_b_tilt": "Inclination from horizontal. Enter 0 for a flat surface.",
-          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270."
+          "panel_b_azimuth": "Compass bearing of the module face. North 0, east 90, south 180, west 270.",
+          "panel_a_peak_power": "DC nameplate capacity of this module plane. Leave blank or enter 0 to show irradiance only.",
+          "panel_b_peak_power": "DC nameplate capacity of this module plane. Leave blank or enter 0 to show irradiance only.",
+          "panel_loss_percent": "Estimated total system losses including inverter and cabling. Leave blank to use 14%.",
+          "panel_inverter_power": "Maximum AC output shared by both module planes. Leave blank or enter 0 for no output limit."
         }
       },
       "forecast_search": {
@@ -221,7 +238,8 @@
       "forecast_no_matches": "No matching forecast point. Check the spelling or try another postcode/name.",
       "forecast_too_many_matches": "More than 20 matches. Enter a more precise name or postcode.",
       "already_configured": "Another entry already uses this weather location and warning postcode.",
-      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes."
+      "invalid_panel_geometry": "Enter a valid tilt and compass bearing for both module planes.",
+      "invalid_panel_energy": "Enter finite, non-negative power values and system losses between 0 and 100 percent."
     },
     "abort": {
       "already_configured": "Another entry already uses this weather location and warning postcode.",
@@ -395,6 +413,24 @@
       },
       "forecast_panel_b_irradiation_today": {
         "name": "Module plane B · irradiation today"
+      },
+      "forecast_panel_a_energy_next_hour": {
+        "name": "Plane A PV yield (next hour)"
+      },
+      "forecast_panel_a_energy_today": {
+        "name": "Plane A PV yield (today)"
+      },
+      "forecast_panel_b_energy_next_hour": {
+        "name": "Plane B PV yield (next hour)"
+      },
+      "forecast_panel_b_energy_today": {
+        "name": "Plane B PV yield (today)"
+      },
+      "forecast_pv_energy_next_hour": {
+        "name": "Total PV yield (next hour)"
+      },
+      "forecast_pv_energy_today": {
+        "name": "Total PV yield (today)"
       }
     },
     "binary_sensor": {

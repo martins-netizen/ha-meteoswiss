@@ -440,6 +440,60 @@ async def test_nonfinite_panel_geometry_can_retry_without_partial_writes(route, 
     assert entry.options["panel_a_tilt"] == 13
 
 
+async def test_pv_energy_settings_save_and_clear_in_both_routes(route, entry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    marker = next(
+        key for key in form["data_schema"].schema if key.schema == "panel_loss_percent"
+    )
+    assert marker.description["suggested_value"] == 14
+
+    energy_settings = {
+        "panel_a_peak_power": 11.125,
+        "panel_b_peak_power": 10.5,
+        "panel_loss_percent": 0,
+        "panel_inverter_power": 20,
+    }
+    confirm = await route.submit(
+        form,
+        {
+            "panel_forecast_enabled": True,
+            "forecast_action": "base",
+            **energy_settings,
+        },
+    )
+    assert confirm["type"] == "form" and snapshot(entry) == before
+    route.assert_success(await route.submit(confirm, {}))
+    assert {key: entry.options[key] for key in energy_settings} == energy_settings
+
+    form = await route.start(entry)
+    suggestions = {
+        key.schema: key.description["suggested_value"]
+        for key in form["data_schema"].schema
+        if key.schema in energy_settings
+    }
+    assert suggestions == energy_settings
+    route.assert_success(
+        await route.submit(form, {"panel_a_peak_power": 0, "panel_b_peak_power": 10.5})
+    )
+    assert entry.options["panel_b_peak_power"] == 10.5
+    for cleared in ("panel_a_peak_power", "panel_loss_percent", "panel_inverter_power"):
+        assert cleared not in entry.options
+
+
+async def test_nonfinite_pv_energy_can_retry_without_partial_writes(route, entry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    updated = await route.manager.async_configure(
+        form["flow_id"],
+        {"panel_forecast_enabled": True, "panel_a_peak_power": float("nan")},
+    )
+    assert updated["errors"] == {"base": "invalid_panel_energy"}
+    assert snapshot(entry) == before
+    route.assert_success(await route.submit(updated, {"panel_a_peak_power": 11}))
+    assert entry.options["panel_a_peak_power"] == 11
+
+
 @pytest.mark.parametrize("language", ("en", "de", "fr", "it"))
 async def test_full_fields_confirmation_and_concurrency_message_are_translated(
     hass, route, entry, language

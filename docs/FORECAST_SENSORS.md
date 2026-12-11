@@ -61,8 +61,8 @@ At 14:25 the radiation state describes the 14:00–15:00 interval. The window
 starts at 14:00 and spans 24 elapsed hours. When the clocks change, the window
 can end at a different local clock hour the next day.
 A missing value for that interval gives an unknown state. Night-time zero is a
-valid forecast. Radiation is an input to a PV yield estimate. Converting it to
-electricity requires the panel area, orientation and system losses.
+valid forecast. The photovoltaic forecast below uses module-plane irradiance
+and installed capacity to estimate electrical production.
 
 For a chart or automation, read the sensor's `hourly_forecast` attribute.
 It contains one row per hour with `start`, `end` and `value`. Radiation values
@@ -97,8 +97,38 @@ Today's total includes model values for the elapsed part of the day. Partial
 days have a null value. Open-Meteo projects the direct light onto the module
 surface using the solar position and adds diffuse and reflected light.
 The module forecasts have their own hourly requests, one per distinct
-orientation and tilt. Tree and chimney shade and electrical conversion
-are outside the irradiance model.
+orientation and tilt.
+
+### Electrical production
+
+To enable the electrical forecast, enter the **Installed module capacity
+(kWp)** for each applicable plane in the same configuration dialog. Use the
+total DC nameplate capacity of the modules assigned to that plane. A plane
+with a blank or zero capacity still provides its irradiance forecast.
+
+**System losses (%)** accepts values from 0 to 100 and applies to both planes.
+Leaving it blank uses a 14% loss assumption. An optional **Inverter output
+limit (kW)** caps the combined hourly production. Individual plane forecasts
+include the configured losses and give the contribution before the shared
+inverter cap. The estimate reuses the existing irradiance forecast. Tree or
+chimney shade and module temperature can only be reflected in the fixed loss
+setting.
+
+The forecast device provides electrical production in kWh for the next full
+clock hour and for today, per plane and for the combined system. At 14:25 the
+next-hour state covers 15:00–16:00. The `hourly_forecast` attribute begins with
+14:00–15:00 and spans 24 physical hours. The `daily_forecast` attribute gives
+values for up to five complete Swiss calendar days. Today's estimate includes
+forecast values for the elapsed hours. The combined forecast uses planes
+with a configured capacity and requires each of them to have a value for the
+interval. Incomplete intervals have a null value and a valid night-time zero
+remains zero.
+
+To show the forecast alongside measured production, open **Settings →
+Dashboards → Energy**, edit the existing solar production entry, and choose
+**MeteoSwiss** under **Solar production forecast**. The solar production
+entry uses your inverter or energy meter for measured energy. The forecast
+sensors are also available in regular dashboards and automations.
 
 ## What does an 80% probability mean?
 

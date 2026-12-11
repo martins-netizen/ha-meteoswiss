@@ -21,6 +21,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.field_visibility import FieldCondition
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -61,6 +62,9 @@ from .forecast_location_config import encode_forecast_location, resolve_forecast
 from .forecast_locations import ForecastLocation, search_forecast_locations
 from .panel_forecast import (
     CONF_PANEL_FORECAST_ENABLED,
+    CONF_PANEL_INVERTER_POWER,
+    CONF_PANEL_LOSS_PERCENT,
+    DEFAULT_PANEL_LOSS_PERCENT,
     PANEL_DEFAULTS,
     PANEL_SLOTS,
     panel_geometries,
@@ -68,10 +72,16 @@ from .panel_forecast import (
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
+from .weather_data import weather_number
 
 WARNING_POSTCODE = re.compile(r"[1-9][0-9]{3}")
 FORECAST_QUERY_MIN_LENGTH = 2
 FORECAST_QUERY_MAX_LENGTH = 128
+_PANEL_YIELD_FIELDS: dict[str, float | None] = {
+    **{f"panel_{slot}_peak_power": None for slot in PANEL_SLOTS},
+    CONF_PANEL_LOSS_PERCENT: 100,
+    CONF_PANEL_INVERTER_POWER: None,
+}
 STATION_MAP_URLS = {
     "de": (
         "https://www.meteoschweiz.admin.ch/"
@@ -489,8 +499,9 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         self._settings_stations_loaded = False
 
     def _panel_settings_fields(self) -> dict[vol.Marker, object]:
-        """Show the optional two module planes in compass degrees."""
+        """Show the optional solar forecast settings."""
         values = {**self._original_options, **self._settings_input}
+        visible: FieldCondition = {"field": CONF_PANEL_FORECAST_ENABLED, "value": True}
         fields: dict[vol.Marker, object] = {
             vol.Optional(
                 CONF_PANEL_FORECAST_ENABLED,
@@ -507,7 +518,7 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                     data_entry_flow.Optional(
                         key,
                         default=values.get(key, default),
-                        visible={"field": CONF_PANEL_FORECAST_ENABLED, "value": True},
+                        visible=visible,
                     )
                 ] = NumberSelector(
                     NumberSelectorConfig(
@@ -518,17 +529,42 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                         mode=NumberSelectorMode.BOX,
                     )
                 )
+        yield_values = self._settings_input or self._original_options
+        for key, numeric_max in _PANEL_YIELD_FIELDS.items():
+            suggested_value = weather_number(yield_values.get(key), 0, numeric_max)
+            if (
+                key == CONF_PANEL_LOSS_PERCENT
+                and not self._settings_input
+                and suggested_value is None
+            ):
+                suggested_value = DEFAULT_PANEL_LOSS_PERCENT
+            selector_config = NumberSelectorConfig(
+                min=0, step="any", mode=NumberSelectorMode.BOX
+            )
+            if numeric_max is not None:
+                selector_config["max"] = numeric_max
+            fields[
+                data_entry_flow.Optional(
+                    key,
+                    description=(
+                        {"suggested_value": suggested_value}
+                        if suggested_value is not None
+                        else None
+                    ),
+                    visible=visible,
+                )
+            ] = NumberSelector(selector_config)
         return fields
 
-    def _stage_panel_settings(self, user_input: dict[str, Any]) -> bool:
-        """Apply submitted values, preserving geometry while disabled."""
+    def _stage_panel_settings(self, user_input: dict[str, Any]) -> str | None:
+        """Apply submitted values, preserving solar settings while disabled."""
         enabled = user_input.get(
             CONF_PANEL_FORECAST_ENABLED,
             self._pending_options.get(CONF_PANEL_FORECAST_ENABLED, False),
         )
         if not enabled:
             self._pending_options.pop(CONF_PANEL_FORECAST_ENABLED, None)
-            return True
+            return None
         options = {**self._pending_options, CONF_PANEL_FORECAST_ENABLED: True}
         for slot in PANEL_SLOTS:
             tilt, azimuth = PANEL_DEFAULTS[slot]
@@ -536,9 +572,24 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                 key = f"panel_{slot}_{metric}"
                 options[key] = user_input.get(key, options.get(key, default))
         if len(panel_geometries(options)) != len(PANEL_SLOTS):
-            return False
+            return "invalid_panel_geometry"
+        for key, maximum in _PANEL_YIELD_FIELDS.items():
+            raw = user_input.get(key)
+            if raw is None:
+                options.pop(key, None)
+                continue
+            value = weather_number(raw, 0, maximum)
+            if value is None:
+                return "invalid_panel_energy"
+            neutral_value = (
+                DEFAULT_PANEL_LOSS_PERCENT if key == CONF_PANEL_LOSS_PERCENT else 0
+            )
+            if value == neutral_value:
+                options.pop(key, None)
+            else:
+                options[key] = value
         self._pending_options = options
-        return True
+        return None
 
     def _duplicate_observation(self, data: dict[str, Any]) -> bool:
         others = [
@@ -674,10 +725,8 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         data, errors = await self._stage_settings(user_input, station_based)
         if errors:
             return await self._settings_form(station_based, errors)
-        if not self._stage_panel_settings(user_input):
-            return await self._settings_form(
-                station_based, {"base": "invalid_panel_geometry"}
-            )
+        if (error := self._stage_panel_settings(user_input)) is not None:
+            return await self._settings_form(station_based, {"base": error})
         self._pending_data = data
         self._pending_options[CONF_POLLEN_STATION] = user_input[CONF_POLLEN_STATION]
         return await self._settings_forecast_action(

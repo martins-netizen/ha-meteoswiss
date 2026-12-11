@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
+from math import fsum
 from typing import Any
 
 from .forecast import CALENDAR_PAST_HOURS, FORECAST_HOURS
@@ -12,6 +13,9 @@ from .weather_data import FORECAST_TIME_ZONE, forecast_datetime, weather_number
 
 _HOUR = timedelta(hours=1)
 CONF_PANEL_FORECAST_ENABLED = "panel_forecast_enabled"
+CONF_PANEL_INVERTER_POWER = "panel_inverter_power"
+CONF_PANEL_LOSS_PERCENT = "panel_loss_percent"
+DEFAULT_PANEL_LOSS_PERCENT = 14.0
 PANEL_SLOTS = ("a", "b")
 PANEL_DEFAULTS = {"a": (10, 90), "b": (10, 270)}
 
@@ -22,6 +26,8 @@ class PanelGeometry:
 
     tilt: float
     azimuth: float
+    # Capacity does not affect the upstream request or geometry deduplication.
+    peak_power_kwp: float | None = field(default=None, compare=False)
 
     @property
     def provider_azimuth(self) -> float:
@@ -38,7 +44,8 @@ def panel_geometries(options: Mapping[str, Any]) -> dict[str, PanelGeometry]:
         tilt = weather_number(options.get(f"panel_{slot}_tilt"), 0, 90)
         azimuth = weather_number(options.get(f"panel_{slot}_azimuth"), 0, 360)
         if tilt is not None and azimuth is not None:
-            result[slot] = PanelGeometry(tilt, azimuth % 360)
+            peak_power = weather_number(options.get(f"panel_{slot}_peak_power"), 0)
+            result[slot] = PanelGeometry(tilt, azimuth % 360, peak_power or None)
     return result
 
 
@@ -100,7 +107,9 @@ def panel_day_totals(
         outlook.append(
             {
                 "date": day.isoformat(),
-                "value": sum(complete) / 1000 if len(complete) == hours else None,
+                "value": fsum(value / 1000 for value in complete)
+                if len(complete) == hours
+                else None,
             }
         )
     return outlook

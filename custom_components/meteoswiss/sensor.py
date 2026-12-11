@@ -286,6 +286,17 @@ async def async_setup_entry(
             for slot in panel_coordinator.geometries
             for daily in (False, True)
         )
+        energy_slots = [
+            slot
+            for slot, geometry in panel_coordinator.geometries.items()
+            if geometry.peak_power_kwp is not None
+        ]
+        if energy_slots:
+            entities.extend(
+                PanelForecastSensor(panel_coordinator, entry, slot, daily=daily, energy=True)
+                for slot in (*energy_slots, None)
+                for daily in (False, True)
+            )
 
     # Add MeteoSwiss measured pollen sensors
     ms_pollen_coordinator = entry.runtime_data.meteoswiss_pollen_coordinator

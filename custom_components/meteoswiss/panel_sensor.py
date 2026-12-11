@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
-from homeassistant.const import UnitOfIrradiance
+from homeassistant.const import UnitOfEnergy, UnitOfIrradiance
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.util import dt as dt_util
@@ -28,19 +28,33 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
     _unrecorded_attributes = frozenset({"daily_forecast", "hourly_forecast"})
 
     def __init__(
-        self, coordinator: PanelForecastCoordinator, entry: MeteoSwissConfigEntry,
-        slot: str, *, daily: bool,
+        self,
+        coordinator: PanelForecastCoordinator,
+        entry: MeteoSwissConfigEntry,
+        slot: str | None,
+        *,
+        daily: bool,
+        energy: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self._slot = slot
         self._daily = daily
-        self._geometry = coordinator.geometries[slot]
-        field = "irradiation_today" if daily else "irradiance_next_hour"
-        key = f"forecast_panel_{slot}_{field}"
+        self._energy = energy
+        self._geometry = coordinator.geometries[slot] if slot is not None else None
+        prefix = "forecast_pv" if slot is None else f"forecast_panel_{slot}"
+        if energy:
+            field = "energy_today" if daily else "energy_next_hour"
+        else:
+            field = "irradiation_today" if daily else "irradiance_next_hour"
+        key = f"{prefix}_{field}"
         self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = forecast_device_info(entry.entry_id, coordinator.target)
-        if daily:
+        if energy:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+            self._attr_suggested_display_precision = 2
+        elif daily:
             self._attr_native_unit_of_measurement = IRRADIATION_UNIT
             self._attr_suggested_display_precision = 2
         else:
@@ -50,31 +64,54 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
 
     @property
     def available(self) -> bool:
-        return super().available and bool(
-            (self.coordinator.data or {}).get(self._slot)
-        )
+        return super().available and bool(self._values())
+
+    def _values(self) -> dict[datetime, float]:
+        if self._energy:
+            return self.coordinator.energy_wh(self._slot)
+        if self._slot is None:
+            return {}
+        return (self.coordinator.data or {}).get(self._slot, {})
 
     def _series(self) -> list[dict[str, Any]]:
-        values = (self.coordinator.data or {}).get(self._slot, {})
+        if not super().available or not (values := self._values()):
+            return []
         now = dt_util.utcnow()
         if self._daily:
             return panel_day_totals(values, now)
-        return panel_window(values, now)
+        hours = panel_window(values, now)
+        if self._energy:
+            for hour in hours:
+                if (value := hour["value"]) is not None:
+                    hour["value"] = value / 1000
+        return hours
 
     @property
     def native_value(self) -> float | None:
-        return self._series()[0]["value"] if self.available else None
+        if not (series := self._series()):
+            return None
+        # Energy for the next full clock hour follows the current hour in the series.
+        index = 1 if self._energy and not self._daily else 0
+        return cast("float | None", series[index]["value"])
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         key = "daily_forecast" if self._daily else "hourly_forecast"
-        return {
-            "tilt": self._geometry.tilt,
-            "azimuth": self._geometry.azimuth,
+        attributes = {
             f"{key}_unit": self.native_unit_of_measurement,
-            key: self._series() if self.available else [],
+            key: self._series(),
             **self.coordinator.target.state_attributes(),
         }
+        if self._geometry is not None:
+            attributes["tilt"] = self._geometry.tilt
+            attributes["azimuth"] = self._geometry.azimuth
+        if self._energy:
+            attributes["loss_percent"] = self.coordinator.loss_percent
+            if self._geometry is not None:
+                attributes["peak_power_kwp"] = self._geometry.peak_power_kwp
+            elif self.coordinator.inverter_power_kw is not None:
+                attributes["inverter_power_kw"] = self.coordinator.inverter_power_kw
+        return attributes
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

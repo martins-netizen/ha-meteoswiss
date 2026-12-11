@@ -96,7 +96,11 @@
           "panel_a_tilt": "Inclinazione del modulo A",
           "panel_a_azimuth": "Orientamento del modulo A",
           "panel_b_tilt": "Inclinazione del modulo B",
-          "panel_b_azimuth": "Orientamento del modulo B"
+          "panel_b_azimuth": "Orientamento del modulo B",
+          "panel_a_peak_power": "Potenza di picco installata A (kWp)",
+          "panel_b_peak_power": "Potenza di picco installata B (kWp)",
+          "panel_loss_percent": "Perdite del sistema (%)",
+          "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
         },
         "data_description": {
           "station_id": "[Carta ufficiale delle stazioni SwissMetNet]({station_map_url}). Fornisce misurazioni meteorologiche. Le entità esistenti vengono mantenute; dopo la modifica i valori provengono dalla nuova stazione. La condizione meteo di questa stazione è modellata con MeteoSwiss ICON tramite Open-Meteo; i valori numerici restano misurazioni.",
@@ -106,11 +110,15 @@
           "query": "Inserisci da 2 a 128 caratteri, ad esempio 8302, Säntis o Gotthardpass. Restringi la ricerca fino a un massimo di 20 risultati.",
           "latitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
           "longitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "panel_forecast_enabled": "Richiede la previsione di irraggiamento per due superfici di moduli nella località selezionata.",
+          "panel_forecast_enabled": "Scarica l’irradianza per due piani di moduli nella località di previsione selezionata. La potenza installata di ciascun piano consente di stimare anche la produzione.",
           "panel_a_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
           "panel_a_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
           "panel_b_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270."
+          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
+          "panel_a_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
+          "panel_b_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
+          "panel_loss_percent": "Stima delle perdite totali del sistema, inclusi inverter e cablaggio. Il valore predefinito è il 14%.",
+          "panel_inverter_power": "Potenza massima di uscita CA condivisa dai due piani. Lascia vuoto o inserisci 0 per disattivare il limite."
         }
       },
       "settings_confirm": {
@@ -136,7 +144,8 @@
       "forecast_no_matches": "Nessun punto corrispondente. Verifica l’ortografia o prova un altro codice postale/nome.",
       "forecast_too_many_matches": "Più di 20 risultati. Specifica meglio nome o codice postale.",
       "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
-      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici."
+      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici.",
+      "invalid_panel_energy": "Inserisci valori di potenza finiti e non negativi e perdite comprese tra 0 e 100%."
     },
     "abort": {
       "already_configured": "Questa fonte di dati e questa località sono già configurate.",
@@ -161,7 +170,11 @@
           "panel_a_tilt": "Inclinazione del modulo A",
           "panel_a_azimuth": "Orientamento del modulo A",
           "panel_b_tilt": "Inclinazione del modulo B",
-          "panel_b_azimuth": "Orientamento del modulo B"
+          "panel_b_azimuth": "Orientamento del modulo B",
+          "panel_a_peak_power": "Potenza di picco installata A (kWp)",
+          "panel_b_peak_power": "Potenza di picco installata B (kWp)",
+          "panel_loss_percent": "Perdite del sistema (%)",
+          "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
         },
         "data_description": {
           "station_id": "[Carta ufficiale delle stazioni SwissMetNet]({station_map_url}). Fornisce misurazioni meteorologiche. Le entità esistenti vengono mantenute; dopo la modifica i valori provengono dalla nuova stazione. La condizione meteo di questa stazione è modellata con MeteoSwiss ICON tramite Open-Meteo; i valori numerici restano misurazioni.",
@@ -171,11 +184,15 @@
           "query": "Inserisci da 2 a 128 caratteri, ad esempio 8302, Säntis o Gotthardpass. Restringi la ricerca fino a un massimo di 20 risultati.",
           "latitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
           "longitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "panel_forecast_enabled": "Richiede la previsione di irraggiamento per due superfici di moduli nella località selezionata.",
+          "panel_forecast_enabled": "Scarica l’irradianza per due piani di moduli nella località di previsione selezionata. La potenza installata di ciascun piano consente di stimare anche la produzione.",
           "panel_a_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
           "panel_a_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
           "panel_b_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270."
+          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
+          "panel_a_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
+          "panel_b_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
+          "panel_loss_percent": "Stima delle perdite totali del sistema, inclusi inverter e cablaggio. Il valore predefinito è il 14%.",
+          "panel_inverter_power": "Potenza massima di uscita CA condivisa dai due piani. Lascia vuoto o inserisci 0 per disattivare il limite."
         }
       },
       "forecast_search": {
@@ -221,7 +238,8 @@
       "forecast_no_matches": "Nessun punto corrispondente. Verifica l’ortografia o prova un altro codice postale/nome.",
       "forecast_too_many_matches": "Più di 20 risultati. Specifica meglio nome o codice postale.",
       "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
-      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici."
+      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici.",
+      "invalid_panel_energy": "Inserisci valori di potenza finiti e non negativi e perdite comprese tra 0 e 100%."
     },
     "abort": {
       "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
@@ -395,6 +413,24 @@
       },
       "forecast_panel_b_irradiation_today": {
         "name": "Superficie dei moduli B · irradiazione di oggi"
+      },
+      "forecast_panel_a_energy_next_hour": {
+        "name": "Produzione FV piano A (prossima ora)"
+      },
+      "forecast_panel_a_energy_today": {
+        "name": "Produzione FV piano A (oggi)"
+      },
+      "forecast_panel_b_energy_next_hour": {
+        "name": "Produzione FV piano B (prossima ora)"
+      },
+      "forecast_panel_b_energy_today": {
+        "name": "Produzione FV piano B (oggi)"
+      },
+      "forecast_pv_energy_next_hour": {
+        "name": "Produzione FV totale (prossima ora)"
+      },
+      "forecast_pv_energy_today": {
+        "name": "Produzione FV totale (oggi)"
       }
     },
     "binary_sensor": {
