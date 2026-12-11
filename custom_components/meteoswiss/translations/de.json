@@ -108,9 +108,9 @@
           "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
           "panel_forecast_enabled": "Ruft die Einstrahlungsprognose für zwei Modulflächen am gewählten Prognoseort ab.",
           "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_a_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270.",
+          "panel_a_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
           "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_b_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270."
+          "panel_b_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270."
         }
       },
       "settings_confirm": {
@@ -173,9 +173,9 @@
           "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
           "panel_forecast_enabled": "Ruft die Einstrahlungsprognose für zwei Modulflächen am gewählten Prognoseort ab.",
           "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_a_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270.",
+          "panel_a_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
           "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_b_azimuth": "Kompassrichtung der Modulvorderseite. Nord 0, Ost 90, Süd 180, West 270."
+          "panel_b_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270."
         }
       },
       "forecast_search": {
