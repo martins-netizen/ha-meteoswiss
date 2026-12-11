@@ -67,7 +67,7 @@ the uv policy before tests run. Prerelease package versions fail this check.
 These floors follow the [Python security announcement](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576).
 
 The minimum fixture uses **HA 2026.11.0** and the current fixture uses
-**HA 2026.12.0**. Both use the corresponding official **pytest-homeassistant**
+**HA 2026.12.2**. Both use the corresponding official **pytest-homeassistant**
 release and the uv version pinned by that Core release. The installed check
 requires **uv 0.13.4 or newer** in both jobs. The compatibility job sets
 [`UV_OFFLINE=true`](https://docs.astral.sh/uv/reference/environment/#uv_offline)
@@ -94,7 +94,7 @@ export UV_OFFLINE=true
 python scripts/check_ci_security.py bootstrap
 python -m pip install --disable-pip-version-check --require-hashes --constraint requirements_ci_security.txt -r requirements_test.txt
 python -m pip check
-python scripts/check_ci_security.py installed --ha-version 2026.12.0
+python scripts/check_ci_security.py installed --ha-version 2026.12.2
 python -m compileall -q custom_components/meteoswiss tests
 python scripts/check_translations.py
 python -m pytest -q --cov=custom_components.meteoswiss --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
@@ -165,13 +165,13 @@ identity is excluded from deletion by blocking confirmation of the plan.
 Keep the current CI fixture on the latest stable Home Assistant Core release
 when preparing a MeteoSwiss release. Pair Core with its matching official test
 package and regenerate the universal hash lock from the fixture input. The
-[2026.12.0 release](https://github.com/home-assistant/core/releases/tag/2026.12.0)
-and [test-package source](https://github.com/home-assistant/core/tree/2026.12.0/packages/pytest-homeassistant)
+[2026.12.2 release](https://github.com/home-assistant/core/releases/tag/2026.12.2)
+and [test-package source](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
 define the current pair. The minimum fixture continues to check 2026.11.0.
 
 The existing two-environment security, graph, translation, regression, coverage,
 universal-lock and advisory checks remain required. The current compatibility
-check is named `HA 2026.12.0`. The aggregate `tests` check still requires both
+check is named `HA 2026.12.2`. The aggregate `tests` check still requires both
 fixtures. New operator helpers must check that exact name on the reviewed head.
 Frozen publishers and release-specific evidence retain their original commit,
 workflow names and checks; do not rewrite them to publish a different source.

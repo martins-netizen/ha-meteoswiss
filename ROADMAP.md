@@ -46,7 +46,7 @@ Installation of stable 8.3.5 has not been confirmed by the publication report.
 
 The [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
 remains authoritative. Minimum Core is **2026.11.0**, current compatibility
-**2026.12.0**. The [matrix](docs/QUALITY_SCALE.md) and
+**2026.12.2**. The [matrix](docs/QUALITY_SCALE.md) and
 [fresh-evidence contract](docs/GOLD_EVIDENCE_CONTRACT.md) describe project
 engineering evidence, without an official HA tier or independent certification.
 

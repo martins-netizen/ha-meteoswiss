@@ -3,7 +3,7 @@
 **Status:** implemented CI/security control introduced after PR #106 and
 verified on the actual #107 merge. The dated evidence below retains that scope.
 CI checks the two HA/pytest-homeassistant fixtures (**2026.11.0** and
-**2026.12.0**) and the mypy toolchain. Re-run the complete audit for each
+**2026.12.2**) and the mypy toolchain. Re-run the complete audit for each
 candidate. [Fixture and integrity contract](../DEVELOPMENT.md#current-fixture-update).
 
 The `Test dependency advisories` CI job checks all three universal lockfiles.
@@ -16,8 +16,8 @@ workflow notifications; this does not create an automatic update or merge.
 
 The checker reuses the strict hash-lock parser. It includes every selection,
 including Windows/macOS markers, and deduplicates only identical package/version
-pairs. The minimum and current HA locks contain 138 and 137 selections,
-respectively. The three locks contain 155 distinct package/version pairs at
+pairs. The minimum and current HA locks contain 138 and 139 selections,
+respectively. The three locks contain 157 distinct package/version pairs at
 the current pins. Inputs are bounded and
 symlink locks are rejected.
 
