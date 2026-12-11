@@ -62,18 +62,17 @@ def _timestamp(raw: Any) -> datetime:
 def _calendar_hourly_values(
     hourly: dict[str, Any], timestamps: list[datetime], first: datetime, last: datetime
 ) -> dict[str, Any]:
-    """Aggregate a complete Swiss day; rain timestamps end the preceding hour."""
+    """Aggregate a complete Swiss day from instant and preceding-hour values."""
     hours = int((last - first).total_seconds() // 3600)
     instants = {first + timedelta(hours=i) for i in range(hours)}
     interval_ends = {stamp + timedelta(hours=1) for stamp in instants}
 
     def complete(
-        key: str,
+        series: list[Any],
         expected: set[datetime],
         minimum: float | None = None,
         maximum: float | None = None,
     ) -> list[float]:
-        series = _series(hourly, key)
         values = {
             stamp: _value(series, i, minimum, maximum)
             for i, stamp in enumerate(timestamps)
@@ -84,15 +83,21 @@ def _calendar_hourly_values(
         numbers = [value for value in values.values() if value is not None]
         return numbers if len(numbers) == len(expected) else []
 
-    temperatures = complete("temperature_2m", instants)
-    rain = complete("precipitation", interval_ends, 0)
-    probabilities = complete("precipitation_probability", interval_ends, 0, 100)
+    temperatures = complete(_series(hourly, "temperature_2m"), instants)
+    rain = complete(_series(hourly, "precipitation"), interval_ends, 0)
+    probabilities = complete(
+        _series(hourly, "precipitation_probability"), interval_ends, 0, 100
+    )
+    sunshine = complete(
+        _optional_series(hourly, "sunshine_duration"), interval_ends, 0, 3600
+    )
     return {
         "temperature_max": max(temperatures) if temperatures else None,
         "temperature_min": min(temperatures) if temperatures else None,
         "temperature_mean": sum(temperatures) / hours if temperatures else None,
         "precipitation": sum(rain) if rain else None,
         "precipitation_probability": max(probabilities) if probabilities else None,
+        "sunshine_duration": sum(sunshine) if sunshine else None,
         "aggregation": "hourly_calendar_day",
         "hours": hours,
     }
@@ -148,10 +153,11 @@ class IconForecastClient:
             "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,"
             "precipitation,windspeed_10m,winddirection_10m,weather_code,is_day,"
             "snowfall,freezing_level_height,shortwave_radiation,diffuse_radiation,"
-            "wind_gusts_10m"
+            "wind_gusts_10m,sunshine_duration"
             "&wind_speed_unit=kmh"
             f"&forecast_hours={FORECAST_HOURS}&past_hours={CALENDAR_PAST_HOURS}"
-            f"&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,precipitation_probability_max"
+            "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,"
+            "precipitation_sum,precipitation_probability_max,sunshine_duration"
             f"&models=meteoswiss_icon_seamless"
             f"&timezone=Europe/Zurich&timeformat=unixtime"
         )
@@ -199,6 +205,7 @@ class IconForecastClient:
         wind_gusts = _optional_series(hourly, "wind_gusts_10m")
         shortwave_radiation = _optional_series(hourly, "shortwave_radiation")
         diffuse_radiation = _optional_series(hourly, "diffuse_radiation")
+        sunshine = _optional_series(hourly, "sunshine_duration")
         weather_codes = _series(hourly, "weather_code")
         daylight = _series(hourly, "is_day")
         snowfall = _series(hourly, "snowfall")
@@ -215,6 +222,7 @@ class IconForecastClient:
         daily_mean_temps = _series(daily, "temperature_2m_mean")
         daily_precip = _series(daily, "precipitation_sum")
         daily_precip_prob = _series(daily, "precipitation_probability_max")
+        daily_sunshine = _optional_series(daily, "sunshine_duration")
         daily_extrema: dict[str, dict[str, Any]] = {}
         # Open-Meteo daily buckets use the response's fixed offset, even
         # across DST. Preserve their date labels; hourly timestamps use IANA.
@@ -248,6 +256,7 @@ class IconForecastClient:
                 "temperature_min": _value(daily_min_temps, i),
                 "precipitation": _value(daily_precip, i, 0),
                 "precipitation_probability": _value(daily_precip_prob, i, 0, 100),
+                "sunshine_duration": _value(daily_sunshine, i, 0, 86400),
                 "temperature_mean": _value(daily_mean_temps, i),
                 "aggregation": "provider_daily",
                 "hours": 24,
@@ -282,6 +291,7 @@ class IconForecastClient:
                 "daily_precipitation_probability": daily_values.get(
                     "precipitation_probability"
                 ),
+                "daily_sunshine_duration": daily_values.get("sunshine_duration"),
                 "temperature": _value(temps, i),
                 "daily_temperature_max": daily_values.get("temperature_max"),
                 "daily_temperature_min": daily_values.get("temperature_min"),
@@ -297,6 +307,7 @@ class IconForecastClient:
                 "wind_gust_speed": _value(wind_gusts, i, 0),
                 "shortwave_radiation": _value(shortwave_radiation, i, 0),
                 "diffuse_radiation": _value(diffuse_radiation, i, 0),
+                "sunshine_duration": _value(sunshine, i, 0, 3600),
                 "condition": weather_condition(code, is_day),
                 "snowfall": _value(snowfall, i, 0),
                 "freezing_level_height": _value(freezing_level, i),

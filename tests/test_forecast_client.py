@@ -26,6 +26,7 @@ async def test_icon_client_preserves_model_partial_values_and_session(aioclient_
                 "shortwave_radiation": [0, 185.5],
                 "diffuse_radiation": [0, 42],
                 "wind_gusts_10m": [16.2, 0],
+                "sunshine_duration": [0, 534],
                 "weather_code": [0, 999],
                 "is_day": [0, 1],
             }
@@ -39,6 +40,8 @@ async def test_icon_client_preserves_model_partial_values_and_session(aioclient_
         assert [row["shortwave_radiation"] for row in rows] == [0, 185.5]
         assert [row["diffuse_radiation"] for row in rows] == [0, 42]
         assert [row["wind_gust_speed"] for row in rows] == [16.2, 0]
+        assert [row["sunshine_duration"] for row in rows] == [0, 534]
+        assert rows[0]["daily_sunshine_duration"] is None
         assert rows[0]["condition"] == "clear-night"
         assert rows[1]["condition"] is None
         assert rows[0]["daily_temperature_min"] is None
@@ -58,9 +61,10 @@ async def test_icon_client_preserves_model_partial_values_and_session(aioclient_
     assert "timeformat=unixtime" in url
     query = aioclient_mock.mock_calls[0][1].query
     assert query["wind_speed_unit"] == "kmh"
-    assert {"shortwave_radiation", "diffuse_radiation", "wind_gusts_10m"} <= set(
-        query["hourly"].split(",")
-    )
+    assert {
+        "shortwave_radiation", "diffuse_radiation", "wind_gusts_10m", "sunshine_duration",
+    } <= set(query["hourly"].split(","))
+    assert "sunshine_duration" in query["daily"].split(",")
 
 
 def test_extra_hourly_fields_keep_their_interval_and_preserve_missing_data(freezer):
@@ -72,6 +76,7 @@ def test_extra_hourly_fields_keep_their_interval_and_preserve_missing_data(freez
         "temperature_2m": [1] * len(times),
         "shortwave_radiation": [111, 22, None, -1, True, "nan", "inf", 0],
         "diffuse_radiation": None,
+        "sunshine_duration": [200, 3601, -1, None, True, "nan", 3600, 0],
         # Older payloads can omit wind_gusts_10m entirely.
     }
     rows = IconForecastClient(47.45, 8.56).parse_response({"hourly": hourly})
@@ -85,6 +90,9 @@ def test_extra_hourly_fields_keep_their_interval_and_preserve_missing_data(freez
         row["diffuse_radiation"] is row["wind_gust_speed"] is None for row in rows
     )
     assert all(row["temperature"] == 1 for row in rows)
+    assert [row["sunshine_duration"] for row in rows] == [
+        None, None, None, None, None, 3600, 0, None
+    ]
 
 
 @pytest.mark.parametrize(

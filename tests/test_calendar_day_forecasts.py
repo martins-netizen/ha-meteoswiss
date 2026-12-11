@@ -38,6 +38,9 @@ def response(now, day, offset):
         "precipitation_probability": [
             100 if stamp == first else 30 if stamp == last else 10 for stamp in stamps
         ],
+        "sunshine_duration": [
+            3600 if stamp == first else 2400 if stamp == last else 1800 for stamp in stamps
+        ],
     }
     provider_start = datetime.fromisoformat(day).replace(
         tzinfo=timezone(timedelta(seconds=offset))
@@ -53,6 +56,7 @@ def response(now, day, offset):
                 "temperature_2m_mean": [0],
                 "precipitation_sum": [9999],
                 "precipitation_probability_max": [100],
+                "sunshine_duration": [2700],
             },
         },
         first,
@@ -89,6 +93,7 @@ def test_complete_swiss_day_includes_both_fold_hours_and_correct_rain_midnight(
     assert target["daily_temperature_mean"] == pytest.approx(5 - 2 / hours)
     assert target["daily_precipitation"] == hours + 6
     assert target["daily_precipitation_probability"] == 30
+    assert target["daily_sunshine_duration"] == (hours - 1) * 1800 + 2400
     day_offset = (datetime.fromisoformat(day).date() - now.astimezone(ZONE).date()).days
     value, attrs = summarize_forecast(rows, now, day_offset, "precipitation")
     assert value == hours + 6
@@ -121,6 +126,7 @@ def test_complete_swiss_day_includes_both_fold_hours_and_correct_rain_midnight(
         ("precipitation", -1, ("daily_precipitation",)),
         ("precipitation", float("nan"), ("daily_precipitation",)),
         ("precipitation_probability", 101, ("daily_precipitation_probability",)),
+        ("sunshine_duration", 3601, ("daily_sunshine_duration",)),
     ],
 )
 def test_a_missing_hour_invalidates_only_its_own_day_metric(
@@ -169,6 +175,7 @@ def test_aligned_native_daily_values_remain_preferred(freezer):
     today = rows[0]
     assert today["daily_temperature_max"] == 1000
     assert today["daily_precipitation"] == 9999
+    assert today["daily_sunshine_duration"] == 2700
     assert today["daily_aggregation"] == "provider_daily"
     assert today["daily_hours"] == 24
 
@@ -180,10 +187,12 @@ def test_zero_and_negative_day_values_are_not_missing(freezer):
     data["hourly"]["temperature_2m"] = [-2] * 145
     data["hourly"]["precipitation"] = [0] * 145
     data["hourly"]["precipitation_probability"] = [0] * 145
+    data["hourly"]["sunshine_duration"] = [0] * 145
     rows = IconForecastClient(47.2, 9.3).parse_response(data)
     target = next(row for row in rows if row["local_date"] == "2026-10-25")
     assert target["daily_temperature_max"] == target["daily_temperature_min"] == -2
     assert target["daily_temperature_mean"] == -2
+    assert target["daily_sunshine_duration"] == 0
     assert (
         target["daily_precipitation"] == target["daily_precipitation_probability"] == 0
     )

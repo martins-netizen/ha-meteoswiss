@@ -75,6 +75,24 @@
       },
       "hgt_measured": {
         "default": "mdi:home-thermometer-outline"
+      },
+      "forecast_sunshine_duration_today": {
+        "default": "mdi:weather-sunny"
+      },
+      "forecast_sunshine_duration_tomorrow": {
+        "default": "mdi:weather-sunny"
+      },
+      "forecast_panel_a_irradiance_next_hour": {
+        "default": "mdi:solar-panel"
+      },
+      "forecast_panel_a_irradiation_today": {
+        "default": "mdi:solar-panel"
+      },
+      "forecast_panel_b_irradiance_next_hour": {
+        "default": "mdi:solar-panel"
+      },
+      "forecast_panel_b_irradiation_today": {
+        "default": "mdi:solar-panel"
       }
     },
     "binary_sensor": {

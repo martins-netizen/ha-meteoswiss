@@ -19,6 +19,7 @@ EXPECTED_COORDINATORS = {
     "OpenMeteoPollenCoordinator",
     "MeteoSwissHourlyPrecipitationCoordinator",
     "MeteoSwissHgtCoordinator",
+    "PanelForecastCoordinator",
 }
 EXPECTED_BASE_ENTITIES = {"MeteoSwissEntity", "MeteoSwissCoordinatorEntity"}
 

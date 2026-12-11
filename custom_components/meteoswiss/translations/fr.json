@@ -91,7 +91,16 @@
           "forecast_action": "Lieu de prévision",
           "query": "Code postal ou localité/POI",
           "latitude": "Latitude des données actuelles modélisées",
-          "longitude": "Longitude des données actuelles modélisées"
+          "longitude": "Longitude des données actuelles modélisées",
+          "panel_forecast_enabled": "Prévision du rayonnement sur les modules photovoltaïques",
+          "panel_a_tilt": "Inclinaison du module A",
+          "panel_a_azimuth": "Orientation du module A",
+          "panel_b_tilt": "Inclinaison du module B",
+          "panel_b_azimuth": "Orientation du module B",
+          "panel_a_peak_power": "Puissance crête installée A (kWp)",
+          "panel_b_peak_power": "Puissance crête installée B (kWp)",
+          "panel_loss_percent": "Pertes du système (%)",
+          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)"
         },
         "data_description": {
           "station_id": "[Carte officielle des stations SwissMetNet]({station_map_url}). Fournit les mesures météorologiques. Les entités existantes sont conservées ; leurs mesures proviennent ensuite de la nouvelle station. L’état météo de cette station est modélisé avec MeteoSwiss ICON via Open-Meteo ; les valeurs numériques restent des mesures.",
@@ -100,7 +109,16 @@
           "forecast_action": "Conservez le lieu affiché, recherchez un code postal/une localité/un POI ou revenez aux coordonnées de base. Le code postal de recherche ne modifie pas celui des alertes.",
           "query": "Saisissez 2 à 128 caractères, par exemple 8302, Säntis ou Gotthardpass. Affinez la recherche pour obtenir au maximum 20 résultats.",
           "latitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant.",
-          "longitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant."
+          "longitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant.",
+          "panel_forecast_enabled": "Récupère l’irradiance pour deux plans de modules au lieu de prévision choisi. La puissance installée de chaque plan permet aussi d’estimer la production.",
+          "panel_a_tilt": "Inclinaison par rapport à l’horizontale. Une valeur de 0 correspond à un plan horizontal.",
+          "panel_a_azimuth": "Orientation de la face du module. Nord 0, est 90, sud 180, ouest 270.",
+          "panel_b_tilt": "Inclinaison par rapport à l’horizontale. Une valeur de 0 correspond à un plan horizontal.",
+          "panel_b_azimuth": "Orientation de la face du module. Nord 0, est 90, sud 180, ouest 270.",
+          "panel_a_peak_power": "Puissance DC nominale de ce plan de modules. Laissez vide ou saisissez 0 pour afficher uniquement l’irradiance.",
+          "panel_b_peak_power": "Puissance DC nominale de ce plan de modules. Laissez vide ou saisissez 0 pour afficher uniquement l’irradiance.",
+          "panel_loss_percent": "Estimation des pertes totales du système, onduleur et câblage compris. La valeur par défaut est de 14 %.",
+          "panel_inverter_power": "Puissance de sortie CA maximale commune aux deux plans. Laissez vide ou saisissez 0 pour désactiver la limite."
         }
       },
       "settings_confirm": {
@@ -125,7 +143,9 @@
       "forecast_catalogue_unavailable": "Le catalogue est temporairement indisponible. Réessayez plus tard ou annulez ; le lieu enregistré est conservé.",
       "forecast_no_matches": "Aucun point correspondant. Vérifiez l’orthographe ou essayez un autre code postal/nom.",
       "forecast_too_many_matches": "Plus de 20 résultats. Précisez le nom ou le code postal.",
-      "already_configured": "Une autre entrée utilise déjà ce lieu météo et ce code postal des alertes."
+      "already_configured": "Une autre entrée utilise déjà ce lieu météo et ce code postal des alertes.",
+      "invalid_panel_geometry": "Saisissez une inclinaison et une orientation valides pour les deux plans.",
+      "invalid_panel_energy": "Saisissez des puissances finies et positives ou nulles et des pertes comprises entre 0 et 100 %."
     },
     "abort": {
       "already_configured": "Cette source de données et cet emplacement sont déjà configurés.",
@@ -145,7 +165,16 @@
           "forecast_action": "Lieu de prévision",
           "query": "Code postal ou localité/POI",
           "latitude": "Latitude des données actuelles modélisées",
-          "longitude": "Longitude des données actuelles modélisées"
+          "longitude": "Longitude des données actuelles modélisées",
+          "panel_forecast_enabled": "Prévision du rayonnement sur les modules photovoltaïques",
+          "panel_a_tilt": "Inclinaison du module A",
+          "panel_a_azimuth": "Orientation du module A",
+          "panel_b_tilt": "Inclinaison du module B",
+          "panel_b_azimuth": "Orientation du module B",
+          "panel_a_peak_power": "Puissance crête installée A (kWp)",
+          "panel_b_peak_power": "Puissance crête installée B (kWp)",
+          "panel_loss_percent": "Pertes du système (%)",
+          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)"
         },
         "data_description": {
           "station_id": "[Carte officielle des stations SwissMetNet]({station_map_url}). Fournit les mesures météorologiques. Les entités existantes sont conservées ; leurs mesures proviennent ensuite de la nouvelle station. L’état météo de cette station est modélisé avec MeteoSwiss ICON via Open-Meteo ; les valeurs numériques restent des mesures.",
@@ -154,7 +183,16 @@
           "forecast_action": "Conservez le lieu affiché, recherchez un code postal/une localité/un POI ou revenez aux coordonnées de base. Le code postal de recherche ne modifie pas celui des alertes.",
           "query": "Saisissez 2 à 128 caractères, par exemple 8302, Säntis ou Gotthardpass. Affinez la recherche pour obtenir au maximum 20 résultats.",
           "latitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant.",
-          "longitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant."
+          "longitude": "Coordonnées de base des données actuelles Open-Meteo, de la qualité de l’air/du pollen/des UV modélisés et des prévisions sans point choisi. Un point de prévision explicitement choisi reste indépendant.",
+          "panel_forecast_enabled": "Récupère l’irradiance pour deux plans de modules au lieu de prévision choisi. La puissance installée de chaque plan permet aussi d’estimer la production.",
+          "panel_a_tilt": "Inclinaison par rapport à l’horizontale. Une valeur de 0 correspond à un plan horizontal.",
+          "panel_a_azimuth": "Orientation de la face du module. Nord 0, est 90, sud 180, ouest 270.",
+          "panel_b_tilt": "Inclinaison par rapport à l’horizontale. Une valeur de 0 correspond à un plan horizontal.",
+          "panel_b_azimuth": "Orientation de la face du module. Nord 0, est 90, sud 180, ouest 270.",
+          "panel_a_peak_power": "Puissance DC nominale de ce plan de modules. Laissez vide ou saisissez 0 pour afficher uniquement l’irradiance.",
+          "panel_b_peak_power": "Puissance DC nominale de ce plan de modules. Laissez vide ou saisissez 0 pour afficher uniquement l’irradiance.",
+          "panel_loss_percent": "Estimation des pertes totales du système, onduleur et câblage compris. La valeur par défaut est de 14 %.",
+          "panel_inverter_power": "Puissance de sortie CA maximale commune aux deux plans. Laissez vide ou saisissez 0 pour désactiver la limite."
         }
       },
       "forecast_search": {
@@ -199,7 +237,9 @@
       "forecast_catalogue_unavailable": "Le catalogue est temporairement indisponible. Réessayez plus tard ou annulez ; le lieu enregistré est conservé.",
       "forecast_no_matches": "Aucun point correspondant. Vérifiez l’orthographe ou essayez un autre code postal/nom.",
       "forecast_too_many_matches": "Plus de 20 résultats. Précisez le nom ou le code postal.",
-      "already_configured": "Une autre entrée utilise déjà ce lieu météo et ce code postal des alertes."
+      "already_configured": "Une autre entrée utilise déjà ce lieu météo et ce code postal des alertes.",
+      "invalid_panel_geometry": "Saisissez une inclinaison et une orientation valides pour les deux plans.",
+      "invalid_panel_energy": "Saisissez des puissances finies et positives ou nulles et des pertes comprises entre 0 et 100 %."
     },
     "abort": {
       "already_configured": "Une autre entrée utilise déjà ce lieu météo et ce code postal des alertes.",
@@ -355,6 +395,42 @@
       },
       "hgt_measured": {
         "name": "Degrés-jours 12/20 du dernier jour mesuré"
+      },
+      "forecast_sunshine_duration_today": {
+        "name": "Durée d’ensoleillement prévue aujourd’hui"
+      },
+      "forecast_sunshine_duration_tomorrow": {
+        "name": "Durée d’ensoleillement prévue demain"
+      },
+      "forecast_panel_a_irradiance_next_hour": {
+        "name": "Plan des modules A · irradiance pour l’heure en cours"
+      },
+      "forecast_panel_a_irradiation_today": {
+        "name": "Plan des modules A · irradiation du jour"
+      },
+      "forecast_panel_b_irradiance_next_hour": {
+        "name": "Plan des modules B · irradiance pour l’heure en cours"
+      },
+      "forecast_panel_b_irradiation_today": {
+        "name": "Plan des modules B · irradiation du jour"
+      },
+      "forecast_panel_a_energy_next_hour": {
+        "name": "Production PV plan A (prochaine heure)"
+      },
+      "forecast_panel_a_energy_today": {
+        "name": "Production PV plan A (aujourd’hui)"
+      },
+      "forecast_panel_b_energy_next_hour": {
+        "name": "Production PV plan B (prochaine heure)"
+      },
+      "forecast_panel_b_energy_today": {
+        "name": "Production PV plan B (aujourd’hui)"
+      },
+      "forecast_pv_energy_next_hour": {
+        "name": "Production PV totale (prochaine heure)"
+      },
+      "forecast_pv_energy_today": {
+        "name": "Production PV totale (aujourd’hui)"
       }
     },
     "binary_sensor": {
