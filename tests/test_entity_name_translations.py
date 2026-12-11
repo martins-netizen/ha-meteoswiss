@@ -40,8 +40,10 @@ ALERTS = {"any_alert", "critical_alert", "upcoming_alert"}
 OPTIONAL_PANEL_KEYS = {
     f"forecast_panel_{surface}_{metric}"
     for surface in ("a", "b")
-    for metric in ("irradiance_next_hour", "irradiation_today")
-}
+    for metric in (
+        "irradiance_next_hour", "irradiation_today", "energy_next_hour", "energy_today"
+    )
+} | {"forecast_pv_energy_next_hour", "forecast_pv_energy_today"}
 # Retain the old catalogue entries without inventing active entities for them.
 INACTIVE_KEYS = {
     "soil_temperature_5cm", "soil_temperature_10cm", "soil_temperature_20cm",
