@@ -50,8 +50,11 @@ follows solely from this promotion; documentation changes no HA installation.
    Keep the tested minimum aligned with `hacs.json` and review transitive
    dependency updates explicitly.
    The required `tests` gate also requires the complete
-   [test-lock advisory check](DEPENDENCY_ADVISORIES.md). Active advisories and
-   unknown results block it; the daily/manual audit uses identical steps.
+   [test-lock advisory check](DEPENDENCY_ADVISORIES.md). The daily/manual audit
+   always fails on active advisories or unknown results. Regular CI can consider
+   only the [documented owner decision](DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
+   for the exact isolated fixture. Recheck the source, both roles, the audit
+   and the decision deadline immediately before merging or releasing.
    Resolve service outages or coordinate a compatible input/lock update without
    ignoring advisories, overriding HA pins or dropping platform selections.
 4. Before release, verify the installed source/commit and create a restorable

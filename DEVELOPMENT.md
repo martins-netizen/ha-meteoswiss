@@ -29,8 +29,9 @@ The next release requires **HA Core 2026.12.2 or newer** for the
 [Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
 ordinary `orjson` imports to `meteorjson` while retaining the original distribution.
 Both test locks therefore still include `orjson`. The
-[advisory check](docs/DEPENDENCY_ADVISORIES.md) continues to block on any active
-advisory or unknown result.
+[advisory scanner](docs/DEPENDENCY_ADVISORIES.md) fails on any active or
+unknown result. Only the exact isolated test inventory can receive a
+[time-limited owner decision](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture).
 
 Published 8.3.5 through 8.4.2 declared HA 2026.11.0 as their minimum. Published
 [8.3.4](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
@@ -240,19 +241,22 @@ of the generated files.
 ## Complete test-lock vulnerability gate
 
 The separate `Test dependency advisories` job queries known vulnerability
-metadata for every package/version in the two fixture locks and the typing lock, including
-foreign-platform markers. The existing required `tests` aggregate requires its
+metadata for every package/version in the two fixture locks, the typing lock
+and `requirements_ci_build.txt`, including foreign-platform markers. The existing required `tests` aggregate requires its
 success alongside both HA fixtures, Hassfest and universal-lock verification.
-Every active advisory and every unknown result fails the job; no package or
-advisory ignore switch exists. Fixed version floors remain necessary and do not
-replace this check.
+The scanner has no ignore switch. Unknowns, changed findings and missing
+evidence always block a review. The first attempt fails on active findings.
+Only an independent owner decision for the exact reviewed orjson findings
+can authorize the next full attempt. Version floors remain mandatory.
 
 The isolated network job installs only the existing hash-pinned compiler/parser
-subset after the same bootstrap security check. It uses no integration data or
-GitHub/API secret and does not install an HA fixture. The HA compatibility
-jobs remain offline for uv. A separate daily/manual `Dependency audit` workflow
-uses identical steps, `contents: read`, pinned actions and no persisted checkout
-credentials. Actual scheduled execution and notification delivery need
+subset after the same bootstrap security check. Before checkout the regular
+job reads commit comments with the ephemeral read-only GitHub token and
+records the response digest. The PyPI scanner receives no token, uses no
+integration data and installs no HA fixture. The HA jobs keep uv offline.
+The daily/manual `Dependency audit` runs the same scanner without the review
+path. Both workflows retain `contents: read`, pinned actions and no persisted
+checkout credentials. Actual scheduled execution and notification delivery need
 separate evidence, as recorded below.
 
 Manual hosted acceptance passed on 13 November 2026 in
