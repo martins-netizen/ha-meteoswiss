@@ -169,6 +169,9 @@ class GitHub:
             f'"{self.publisher.TAG}"', f'"{self.publisher._source_version}"'
         )
         self.hacs = json.loads((ROOT / "hacs.json").read_text())
+        # These frozen publishers compare two historical HACS manifests.
+        if self.publisher.TAG in {"8.3.5b4", "8.3.5b5"}:
+            self.hacs["homeassistant"] = "2026.11.0"
         self.source_hacs = dict(self.hacs)
         self.notes = (ROOT / f"docs/RELEASE_{self.publisher.TAG}.md").read_text()
         self.rows = [
@@ -830,9 +833,11 @@ def test_beta835b4_checks_codeql_aggregate_provenance_when_emitted(publisher, ch
 
 @pytest.mark.parametrize("publisher", [("v1.11", "8.3.5b3", "8.3.5b4", "29d9bc73b2ad0dedc91c73cf167f46223330d22a"),
                                        ("v1.12", "8.3.5b4", "8.3.5b5", "6873c0390cb276dc6afa2c347d055e995d7bf956")], indirect=True)
-def test_beta835b4_preserves_the_core_security_minimum(publisher):
+@pytest.mark.parametrize("different_minimum", ["2026.8.3", "2026.12.2"])
+def test_beta835b4_preserves_the_core_security_minimum(publisher, different_minimum):
     fake = GitHub(publisher)
-    fake.source_hacs["homeassistant"] = fake.hacs["homeassistant"] = "2026.8.3"
+    assert fake.source_hacs["homeassistant"] == fake.hacs["homeassistant"] == "2026.11.0"
+    fake.source_hacs["homeassistant"] = fake.hacs["homeassistant"] = different_minimum
     with pytest.raises(publisher.PublicationError):
         run(fake, write=True)
     assert not fake.writes()
