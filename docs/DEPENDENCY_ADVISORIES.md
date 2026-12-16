@@ -107,6 +107,9 @@ The job waits for both test roles and still scans the locks if a role fails.
    repository, event, ref and exact source. Retrying failed jobs alone
    cannot supply fresh evidence for both roles. The full audit runs again.
 
+The aggregate verifies the run, attempt, commit and expiration again.
+If Docker Hub is unavailable the runner can pull the identical Python
+image digest via Google's public Docker Hub cache at `mirror.gcr.io`.
 The decision and test evidence must be less than 24 hours old. The exception
 ends at **2026-12-29 23:00 UTC**. Missing or ambiguous approval blocks it.
 To withdraw a decision, remove the comment. Completed GitHub checks retain
