@@ -86,31 +86,47 @@ detector works. No public package index is used by this probe.
 
 ## Local compatibility checks
 
-Run these commands from the repository root in an activated, isolated virtual
-environment using the supported patched Python and pip described above. Create
-a separate environment for each HA fixture. If the bootstrap check fails,
-update or recreate that environment using its supported Python/package manager;
-do not bypass the check or modify Home Assistant's managed runtime.
+Run only a reviewed commit in a disposable Linux x86-64 checkout with Docker,
+a non-root user and patched Python 3.14.11. The runner exports the committed
+tree from `HEAD`. Uncommitted changes are excluded. Check the working tree
+before starting. The Docker daemon is a privileged host resource. Never use
+this recipe to run untrusted changes on a workstation with credentials.
 
-This is the shared local recipe for the README, quality evidence and maintenance
-guide. It follows the compatibility job's security, translation and coverage
-checks:
+The runner and the acquisition container need network access to pull the
+digest-pinned Python image and fetch hash-pinned files. The source builds
+run offline without the original orjson wheel. A separate offline interpreter
+installs that wheel and checks its native file. Before the test interpreter
+initializes site packages, a read-only empty mount hides the original package.
+Its distribution metadata stays visible. Each job exercises five negative
+controls and verifies the mask, package records, import identity and Home
+Assistant JSON round trip before and after the suite. The fixture is read-only
+throughout testing. The test container has loopback only.
+
+A Python patch change stops both roles until the image, digest and fixtures
+are reviewed. Review changes to the archive, tools and isolation scripts
+against the tested Git tree independently. A passing isolation check grants
+no advisory exception. The full audit still blocks on active or unknown
+results. This mechanism is confined to the test fixture.
+
+The five hash-pinned build wheels in `requirements_ci_build.txt` are audited
+alongside the universal locks. Only PyRIC and habluetooth may build from
+source in the offline environment.
 
 ```sh
-export UV_OFFLINE=true
+export UV_OFFLINE=true HA_VERSION=2026.12.2
 python scripts/check_ci_security.py bootstrap
-python -m pip install --disable-pip-version-check --require-hashes --constraint requirements_ci_security.txt -r requirements_test.txt
-python -m pip check
-python scripts/check_ci_security.py installed --ha-version 2026.12.2
-python -m compileall -q custom_components/meteoswiss tests
-python scripts/check_translations.py
-python -m pytest -q --cov=custom_components.meteoswiss --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
-python scripts/check_quality_coverage.py
+(
+  set -eu
+  export RUNNER_TEMP="$(mktemp -d)"
+  trap 'rm -rf -- "$RUNNER_TEMP"' EXIT
+  export GITHUB_STEP_SUMMARY="$RUNNER_TEMP/coverage.md"
+  LOCKFILE=requirements_test_min.txt bash .github/ha-isolation/run.sh minimum
+  LOCKFILE=requirements_test.txt bash .github/ha-isolation/run.sh current
+  cat "$GITHUB_STEP_SUMMARY"
+)
 ```
 
-For the minimum-HA job, substitute `requirements_test_min.txt` and keep `2026.12.2`.
-Install each requirements file in its own fresh environment. The official
-test package version must match HA. The plugin registers itself.
+The official test package version must match HA. The plugin registers itself.
 [`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
 `tests/ha_helpers.py` supplies configuration-entry, clock and Recorder helpers.
 `pytest.ini` disables the separate respx plugin so
@@ -121,15 +137,11 @@ Writable HA test configuration uses a temporary directory in both fixtures.
 
 CI checks the entire integration and the retry call-site contract with strict
 mypy in the **current** HA environment. Passing the integration directory
-includes new Python modules automatically. From the repository root, use the
-same interpreter and install the checker together with the current
-fixture so pip validates their shared dependencies.
-This step accepts only hash-pinned wheels and stops if a compatible wheel is missing.
+includes new Python modules automatically. The current role adds the hashed typing
+wheels to its fixture and verifies resolution against both locks offline.
+It runs the following command inside that container.
 
 ```sh
-python -m pip install --disable-pip-version-check --only-binary :all: --require-hashes \
-  --constraint requirements_ci_security.txt -r requirements_test.txt -r requirements_typing.txt
-python -m pip check
 python -m mypy --strict --explicit-package-bases --follow-imports=silent \
   custom_components/meteoswiss tests/typing/retry_contract.py
 ```

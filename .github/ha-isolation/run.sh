@@ -1,38 +1,42 @@
 #!/bin/bash
-# Draft-only isolation experiment. No repository credentials enter any container.
+# No repository credentials enter any container. Each role gets a private fixture.
 set -euo pipefail
-root=$(mktemp -d "$RUNNER_TEMP/orjson-probe.XXXXXXXX")
-mkdir "$root"/{inputs,fixture,empty,origin,packages,probe,source}
-touch "$root/blank"
-git archive HEAD | tar -x -C "$root/source"
-cp .github/orjson-probe/* scripts/check_ci_security.py "$root/probe/"
-case "$1" in
-    minimum) cp requirements_test_min.txt "$root/inputs/fixture.txt" ;;
-    current)
-        cp requirements_test.txt "$root/inputs/fixture.txt"
-        cp requirements_typing.txt "$root/inputs/typing.txt"
-        ;;
+[[ ${HA_VERSION:-} == 2026.12.2 && ${UV_OFFLINE:-} == true ]]
+case "$1:${LOCKFILE:-}" in
+    minimum:requirements_test_min.txt|current:requirements_test.txt) ;;
     *) exit 2 ;;
 esac
-cp requirements_ci_security.txt "$root/inputs/constraints.txt"
+root=$(mktemp -d "${RUNNER_TEMP:?}/ha-isolation.XXXXXXXX")
+trap 'rm -rf -- "$root"' EXIT
+mkdir "$root"/{inputs,fixture,empty,origin,packages,probe,source}
+touch "$root/blank"
+# Record the actual checkout, including GitHub's prospective merge tree.
+printf 'Verified input revision %s tree %s role %s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$1"
+git archive HEAD | tar -x -C "$root/source"
+cp "$root/source"/.github/ha-isolation/{build.sh,check.py,fetch.py,original.sh,suite.sh} \
+    "$root/source/scripts/check_ci_security.py" "$root/probe/"
+cp "$root/source/$LOCKFILE" "$root/inputs/fixture.txt"
+if [[ $1 == current ]]; then
+    cp "$root/source/requirements_typing.txt" "$root/inputs/typing.txt"
+fi
+cp "$root/source/requirements_ci_security.txt" "$root/inputs/constraints.txt"
 # Hash-pin the bootstrap and build wheels needed by the two sdists.
-cat > "$root/inputs/build.txt" <<'BUILD'
-pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb
-setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
-wheel==0.48.0 --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab
-poetry-core==2.5.0 --hash=sha256:98ee465b66f7e14bb9fbe68fb5e00d0cff184f036993ec94610ae4b5612f3add
-cython==3.3.2 --hash=sha256:0b2b865e94b0464bc3e1b4aeee4b9224b19727e26ba2b53c535eb6c9729c1822
-BUILD
+cp "$root/source/requirements_ci_build.txt" "$root/inputs/build.txt"
 
 image='python:3.14.11-trixie@sha256:40c1ebb9cd00eeb3d5d741f460f7dadeda104d878ea6ee80d3168273e37096f5'
+# Stop for review when setup-python selects a newer security patch.
+[[ $(python -I -S -c 'import platform; print(platform.python_version())') == 3.14.11 ]] || {
+    echo "Review the pinned Python image against the runner patch" >&2
+    exit 1
+}
 docker pull "$image"
 private="rw,exec,nosuid,nodev,mode=0700,uid=$(id -u),gid=$(id -g)"
 common=(docker run --rm --pull=never --read-only --user "$(id -u):$(id -g)"
     --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=512
     --tmpfs "/tmp:$private,size=3g"
-    -e HOME=/tmp -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_NO_CACHE_DIR=1
+    -e UV_OFFLINE=true -e HOME=/tmp -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_NO_CACHE_DIR=1
     -e PYTHONDONTWRITEBYTECODE=1 -v "$root/probe:/probe:ro")
-offline=("${common[@]}" --network=none -e UV_OFFLINE=true -e PIP_NO_INDEX=1)
+offline=("${common[@]}" --network=none -e PIP_NO_INDEX=1)
 
 echo "Acquire hash-locked inputs without running source builds"
 "${common[@]}" -v "$root/inputs:/inputs:ro" -v "$root/packages:/packages" \
@@ -71,6 +75,11 @@ reject "hook" "${mask[@]}" -v "$root/blank:$site/meteorjson_orjson_startup.pth:r
 reject "staging or cache" "${mask[@]}" -v "$root/empty:/packages:ro"
 reject "native copy" "${mask[@]}" -v "$root$site/orjson/orjson.cpython-314-x86_64-linux-gnu.so:/tmp/copy.dat:ro"
 
-echo "Run the full suite offline. This result is not a release decision."
+echo "Run the full suite offline with a read-only fixture"
 "${testbox[@]}" "${mask[@]}" -v "$root/source:/source:ro" \
-    "$image" bash /probe/suite.sh "$1"
+    -e HA_VERSION -e LOCKFILE -e XDG_CACHE_HOME=/tmp/test-cache -e UV_NO_CACHE=1 \
+    "$image" bash /probe/suite.sh "$1" | tee "$root/suite.log"
+# Keep GitHub's summary file outside the test container.
+sed -n '/^| Module | Lines | Branches | Combined |$/,/^Combined integration coverage:/p' \
+    "$root/suite.log" >> "$GITHUB_STEP_SUMMARY"
+printf 'Isolation suite complete for %s\n' "$1"

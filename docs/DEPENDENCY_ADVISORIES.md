@@ -6,7 +6,8 @@ CI checks both HA/pytest-homeassistant fixtures (minimum and current at
 **2026.12.2**) and the mypy toolchain. Re-run the complete audit for each
 candidate. [Fixture and integrity contract](../DEVELOPMENT.md#current-fixture-update).
 
-The `Test dependency advisories` CI job checks all three universal lockfiles.
+The `Test dependency advisories` CI job checks all three universal lockfiles
+and the five pinned wheels in `requirements_ci_build.txt`.
 The existing required `tests` aggregate also requires this job to succeed.
 A separate `Dependency audit` workflow schedules the same read-only steps daily
 at 05:17 UTC and supports manual dispatch. GitHub controls actual scheduling and
@@ -17,8 +18,8 @@ workflow notifications; this does not create an automatic update or merge.
 The checker reuses the strict hash-lock parser. It includes every selection,
 including Windows/macOS markers, and deduplicates only identical package/version
 pairs. Each HA lock contains 139 selections. The typing lock adds five distinct
-pairs across its six selections, for **144 distinct package/version pairs**
-overall. Inputs are bounded and symlink locks are rejected.
+pairs across its six selections. The isolated builder adds five more, for
+**149 distinct package/version pairs** overall. Inputs are bounded and symlink locks are rejected.
 
 [Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
 `orjson` imports to `meteorjson`. Both locks retain `orjson==3.13.0` as required

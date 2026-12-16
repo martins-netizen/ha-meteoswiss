@@ -35,7 +35,7 @@ def raw(payload):
 
 
 def locks(root, first="sample==1.0", second="sample==1.0"):
-    for path, pin in zip(audit.LOCKS, (first, second, first), strict=True):
+    for path, pin in zip(audit.LOCKS, (first, second, first, first), strict=True):
         (root / path).write_text(pin + " --hash=sha256:" + HASH + "\n")
 
 
@@ -43,8 +43,12 @@ def test_real_lock_inventory_includes_all_host_platforms():
     counts, packages = audit.locked_packages(audit.ROOT)
     assert counts == {
         "requirements_test.txt": 139, "requirements_test_min.txt": 139, "requirements_typing.txt": 6,
+        "requirements_ci_build.txt": 5,
     }
-    assert len(packages) == 144
+    assert len(packages) == 149
+    for pair in (("pip", "26.3.1"), ("setuptools", "84.2.1"), ("wheel", "0.48.0"),
+                 ("poetry-core", "2.5.0"), ("cython", "3.3.2")):
+        assert packages[pair] == ["requirements_ci_build.txt"]
     assert packages[("mypy", "2.4.0")] == ["requirements_typing.txt"]
     both_locks = ["requirements_test.txt", "requirements_test_min.txt"]
     for name in ("homeassistant", "pytest-homeassistant"):
