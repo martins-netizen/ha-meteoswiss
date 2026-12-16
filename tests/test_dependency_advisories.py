@@ -42,12 +42,16 @@ def locks(root, first="sample==1.0", second="sample==1.0"):
 def test_real_lock_inventory_includes_all_host_platforms():
     counts, packages = audit.locked_packages(audit.ROOT)
     assert counts == {
-        "requirements_test.txt": 139, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
+        "requirements_test.txt": 139, "requirements_test_min.txt": 139, "requirements_typing.txt": 6,
     }
-    assert len(packages) == 157
+    assert len(packages) == 144
     assert packages[("mypy", "2.4.0")] == ["requirements_typing.txt"]
-    assert ("homeassistant", "2026.11.0") in packages
-    assert ("homeassistant", "2026.12.2") in packages
+    both_locks = ["requirements_test.txt", "requirements_test_min.txt"]
+    for name in ("homeassistant", "pytest-homeassistant"):
+        assert packages[(name, "2026.12.2")] == both_locks
+    assert packages[("meteorjson", "3.13.0")] == both_locks
+    assert packages[("meteorjson-orjson", "0.1.0")] == both_locks
+    assert packages[("orjson", "3.13.0")] == both_locks
     assert any(name.startswith("pyobjc-") for name, _ in packages)
     assert any(name.startswith("winrt-") for name, _ in packages)
 

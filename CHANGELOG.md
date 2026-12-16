@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Raise the minimum Home Assistant Core version to **2026.12.2** for the next
+  release. Update Core first to get the [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
+  Existing MeteoSwiss entries and published releases are unchanged.
+
 ## [8.4.2] — stable candidate
 
 - Continue an existing circular wind direction series when a deleted registry

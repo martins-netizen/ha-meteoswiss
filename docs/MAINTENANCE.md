@@ -33,9 +33,9 @@ follows solely from this promotion; documentation changes no HA installation.
    protection. External PRs follow the [unprivileged CodeQL review procedure](CODEQL_FORK_REVIEW.md);
    a skipped analysis is not a successful security scan.
 3. Follow the [local compatibility checks](../DEVELOPMENT.md#local-compatibility-checks)
-   in separate environments for `requirements_test_min.txt` (HA 2026.11.0)
-   and `requirements_test.txt` (HA 2026.12.2). Use the matching official test
-   package in both environments.
+   in separate environments for `requirements_test_min.txt` and
+   `requirements_test.txt`. Both currently use HA and the official test package
+   at 2026.12.2. Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.2`.
    Apply the Python/pip bootstrap,
    hash-checked generated lockfiles, `pip check`, certifi constraint,
    installed-version check and offline uv policy before

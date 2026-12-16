@@ -17,7 +17,7 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 | A warning card uses an old label or misses Wind/Drought | Review the actual dashboard/automation dictionaries and filters using the migration guide. |
 | The integration is missing after installation | On HA 2026.11+, continue Marketplace setup or add a new entry through Devices & services. Restart after updates or an older HACS download, then reload the browser. Existing users must not create a second entry. |
 | Marketplace/HACS search does not show this fork | Refresh the catalogue/page and verify the repository name. Use the [documented fallback](GETTING_STARTED.md#if-the-repository-is-not-listed) if needed. |
-| No newer version is offered | Check the release's HA requirement and the installed repository. For releases after 8.3.4, use HA 2026.11.0 or newer and check Settings → Updates. On older HA, check the published 8.3.4 release in HACS. |
+| No newer version is offered | Check the installed repository and the release's HA requirement. For the next release, update HA to 2026.12.2 or newer, then check Settings → Updates. |
 | A repair notice names an invalid saved forecast location | From 8.3.1b1, use its settings link to correct or explicitly reset that entry's forecast choice. See [the repair guide](REPAIRS.md). Temporary provider outages do not trigger this notice. |
 
 Do not delete/re-add the integration to troubleshoot. Report installed version,
@@ -26,8 +26,8 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-New releases require HA 2026.11.0 or newer. Published 8.3.4 declared HA 2026.8.3
-as its minimum. See the [version-specific installation guide](GETTING_STARTED.md).
+The next release requires HA 2026.12.2 or newer. The
+[installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch
 and Open-Meteo is required. HA's TLS verification remains enabled. Observation,

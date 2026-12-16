@@ -2,7 +2,7 @@
 
 **Status:** implemented CI/security control introduced after PR #106 and
 verified on the actual #107 merge. The dated evidence below retains that scope.
-CI checks the two HA/pytest-homeassistant fixtures (**2026.11.0** and
+CI checks both HA/pytest-homeassistant fixtures (minimum and current at
 **2026.12.2**) and the mypy toolchain. Re-run the complete audit for each
 candidate. [Fixture and integrity contract](../DEVELOPMENT.md#current-fixture-update).
 
@@ -16,10 +16,13 @@ workflow notifications; this does not create an automatic update or merge.
 
 The checker reuses the strict hash-lock parser. It includes every selection,
 including Windows/macOS markers, and deduplicates only identical package/version
-pairs. The minimum and current HA locks contain 138 and 139 selections,
-respectively. The three locks contain 157 distinct package/version pairs at
-the current pins. Inputs are bounded and
-symlink locks are rejected.
+pairs. Each HA lock contains 139 selections. The typing lock adds five distinct
+pairs across its six selections, for **144 distinct package/version pairs**
+overall. Inputs are bounded and symlink locks are rejected.
+
+[Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
+`orjson` imports to `meteorjson`. Both locks retain `orjson==3.13.0` as required
+by Core and `webrtc-models`. Its advisories still count in the full audit.
 
 For each pair, it requests PyPI's [release-specific JSON metadata](https://docs.pypi.org/api/json/#get-a-release)
 and verifies the returned package and version. PyPI supplies known advisories in

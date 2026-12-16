@@ -24,10 +24,17 @@ published version.
 
 ## Supported Home Assistant versions
 
-New releases require **HA 2026.11.0 or newer**. Published stable 8.3.4
-declared HA 2026.8.3 as its minimum. For HA 2026.8.3 through 2026.10.x, use
-the [8.3.4 release instructions](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
-and upgrade HA before moving to a newer MeteoSwiss release.
+The next release requires **HA Core 2026.12.2 or newer** for the
+[December security update](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
+[Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
+ordinary `orjson` imports to `meteorjson` while retaining the original distribution.
+Both test locks therefore still include `orjson`. The
+[advisory check](docs/DEPENDENCY_ADVISORIES.md) continues to block on any active
+advisory or unknown result.
+
+Published 8.3.5 through 8.4.2 declared HA 2026.11.0 as their minimum. Published
+[8.3.4](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
+declared HA 2026.8.3. The following comparison explains the earlier move to 2026.11.
 
 Older Home Assistant Core releases pinned dependencies affected by published
 security advisories. Core 2026.10.4 still used Pillow 12.3.0, which is affected
@@ -66,8 +73,8 @@ rejects outdated pip or certifi, verifies the selected HA version and reports
 the uv policy before tests run. Prerelease package versions fail this check.
 These floors follow the [Python security announcement](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576).
 
-The minimum fixture uses **HA 2026.11.0** and the current fixture uses
-**HA 2026.12.2**. Both use the corresponding official **pytest-homeassistant**
+The minimum and current fixtures both use **HA 2026.12.2** with separate
+lockfiles and environments. Each uses the corresponding official **pytest-homeassistant**
 release and the uv version pinned by that Core release. The installed check
 requires **uv 0.13.4 or newer** in both jobs. The compatibility job sets
 [`UV_OFFLINE=true`](https://docs.astral.sh/uv/reference/environment/#uv_offline)
@@ -101,10 +108,10 @@ python -m pytest -q --cov=custom_components.meteoswiss --cov-branch --cov-report
 python scripts/check_quality_coverage.py
 ```
 
-For the minimum-HA job, substitute `requirements_test_min.txt` and `2026.11.0`.
+For the minimum-HA job, substitute `requirements_test_min.txt` and keep `2026.12.2`.
 Install each requirements file in its own fresh environment. The official
 test package version must match HA. The plugin registers itself.
-[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.11.0/packages/pytest-homeassistant)
+[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
 `tests/ha_helpers.py` supplies configuration-entry, clock and Recorder helpers.
 `pytest.ini` disables the separate respx plugin so
 HA can install its httpx alias first, and sets function-scoped asyncio fixtures.
@@ -167,16 +174,17 @@ when preparing a MeteoSwiss release. Pair Core with its matching official test
 package and regenerate the universal hash lock from the fixture input. The
 [2026.12.2 release](https://github.com/home-assistant/core/releases/tag/2026.12.2)
 and [test-package source](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
-define the current pair. The minimum fixture continues to check 2026.11.0.
+define the current pair. Keep the minimum fixture at 2026.12.2 when updating
+the current fixture independently.
 
 The existing two-environment security, graph, translation, regression, coverage,
-universal-lock and advisory checks remain required. The current compatibility
-check is named `HA 2026.12.2`. The aggregate `tests` check still requires both
-fixtures. New operator helpers must check that exact name on the reviewed head.
+universal-lock and advisory checks remain required. The aggregate `tests`
+check requires both `HA 2026.12.2 (minimum)` and `HA 2026.12.2`. New operator
+helpers must verify both exact names on the reviewed head.
 Frozen publishers and release-specific evidence retain their original commit,
 workflow names and checks; do not rewrite them to publish a different source.
-This is test maintenance, with no integration runtime, version, minimum-HA or
-published-package change.
+The new minimum applies to the next package. The integration code, version
+and existing releases are unchanged.
 The station reload regression checks that exact entity IDs and the personal
 name in HA's entity registry survive a station change. It also checks the
 friendly name, which includes the device name in both supported fixtures.
@@ -198,7 +206,7 @@ The bootstrap pip version remains controlled by the pre-installation security
 check; it is not supplied by either fixture lockfile.
 
 Regenerate deliberately in an isolated maintenance environment with a patched
-uv (at least 0.13.4; generated and verified with 0.13.6), outside the frozen
+uv (at least 0.13.4, currently pinned to 0.13.8), outside the frozen
 minimum fixture. These commands need network access; CI tests retain
 `UV_OFFLINE=true` throughout:
 
