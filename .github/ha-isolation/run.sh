@@ -83,3 +83,13 @@ echo "Run the full suite offline with a read-only fixture"
 sed -n '/^| Module | Lines | Branches | Combined |$/,/^Combined integration coverage:/p' \
     "$root/suite.log" >> "$GITHUB_STEP_SUMMARY"
 printf 'Isolation suite complete for %s\n' "$1"
+# Only the host can publish these receipts. A failed command exits before here.
+case "$1" in
+    minimum) output=minimum ;;
+    current) output=current ;;
+    *) exit 2 ;;
+esac
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+    printf '%s=%s:%s:%s:%s:%s:%s\n' "$output" "$1" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+        "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(date -u +%s)" >> "$GITHUB_OUTPUT"
+fi
