@@ -17,7 +17,7 @@ python -m pytest -q --cov=custom_components.meteoswiss --cov-branch \
 python scripts/check_quality_coverage.py
 python scripts/check_quality_rules.py verify
 if [[ $1 == current ]]; then
-    python -m pip install --dry-run --require-hashes --constraint requirements_ci_security.txt \
+    python -m pip install --only-binary :all: --dry-run --require-hashes --constraint requirements_ci_security.txt \
         -r requirements_test.txt -r requirements_typing.txt
     python -m mypy --strict --explicit-package-bases --follow-imports=silent \
         custom_components/meteoswiss tests/typing/retry_contract.py
