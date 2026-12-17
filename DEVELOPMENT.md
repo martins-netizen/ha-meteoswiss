@@ -24,7 +24,7 @@ published version.
 
 ## Supported Home Assistant versions
 
-The next release requires **HA Core 2026.12.2 or newer** for the
+MeteoSwiss 8.5.0 and 8.5.0b1 require **HA Core 2026.12.2 or newer** for the
 [December security update](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
 [Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
 ordinary `orjson` imports to `meteorjson` while retaining the original distribution.

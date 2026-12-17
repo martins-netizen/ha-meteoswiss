@@ -1,50 +1,44 @@
 # Coordinator examples for contributors
 
-**Guide version:** 1.9 · **Updated:** 19 November 2026
-**Scope:** approved #131 source, including the
-[completed canonical placement](COORDINATOR_CANONICAL_COMPLETION.md). The single
-actual HGT class now resides in `coordinator.py`, with its former module as a
-same-class re-export; measured-HGT scheduling and ownership remain. Native
-source and actual-merge checks are complete. The
-[release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
-establishes availability; [cumulative notes](RELEASE_8.3.5.md) and
-[dated evidence](RELEASE_EVIDENCE_8.3.5.md) distinguish source, package and
-publication stages. Accepted b7 operator scope is not reopened. This guide does
-not change HA configuration or polling; see [architecture](ARCHITECTURE.md)
-and [sensors](SENSORS.md).
+To add a dashboard value, first find the coordinator that owns its data.
+A hiking destination changes the weather and solar forecasts. Current
+observations, warnings and pollen still use their own sources.
+See [architecture](ARCHITECTURE.md) and [sensors](SENSORS.md).
+
+**Historical context.** The [coordinator placement review](COORDINATOR_CANONICAL_COMPLETION.md)
+covers the nine classes in the source reviewed for #131. The
+[release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases),
+[cumulative notes](RELEASE_8.3.5.md) and [dated evidence](RELEASE_EVIDENCE_8.3.5.md)
+document publication separately. Version 8.5.0 adds an optional coordinator
+for solar panels.
 
 ## Choose the existing data family
 
-The canonical correction defines all nine concrete coordinator classes in
+The integration defines ten coordinator classes in
 [coordinator.py](../custom_components/meteoswiss/coordinator.py).
 [hgt_ogd_coordinator.py](../custom_components/meteoswiss/hgt_ogd_coordinator.py)
-retains an explicit compatibility re-export of that same HGT class. Setup creates
-entry-owned instances in [typed runtime data](../custom_components/meteoswiss/runtime_data.py).
-Nine class definitions do not mean that every entry creates nine different
-classes: current-weather providers are alternatives, while hourly precipitation
-and its archive use two instances of the same class.
+re-exports the same measured heating degree day class for compatibility.
+Setup stores entry-owned instances in [typed runtime data](../custom_components/meteoswiss/runtime_data.py).
+It chooses one current-weather provider. The hourly rain import and its
+archive use two instances of one class when Recorder is available.
 
-| Class | Example and location role | Refresh schedule in entry setup | Source boundary / consumers |
+| Class | What it provides | Normal refresh | Who uses it |
 |---|---|---|---|
-| MeteoSwissDataUpdateCoordinator | Latest measured temperature and ten-minute rain at KLO, the observation station. | Configured current-weather interval; default/minimum 600 seconds. | Bounded station metadata/CSV logic remains in this class; weather and observation sensors share its result. |
-| OpenMeteoDataUpdateCoordinator | Alternative modelled current conditions at the configured coordinates, not a KLO instrument reading. | Same configured current-weather interval; default/minimum 600 seconds. | OpenMeteoCurrentClient in openmeteo.py; alternative weather/sensor consumers. |
-| MeteoSwissForecastCoordinator | ICON forecast and today/tomorrow summaries at forecast coordinates, independently of the observation station. | 3600 seconds. | IconForecastClient in forecast.py; weather.get_forecasts and eight scalar forecast sensors share the data. |
-| MeteoSwissStationConditionCoordinator | A modelled condition at Altdorf's measurement-station coordinates/height, while a Säntis forecast remains separate. | Normally 600 seconds; refresh earlier at the provider interval boundary. | StationConditionClient in station_condition.py; only the original station weather entity's condition, with numeric observations retained. A failure affects no measured readings. |
-| MeteoSwissAlertsCoordinator | App v3 warnings for the separately configured warning postcode, for example 8302. | 600 seconds. | MeteoSwissAlertsAPI in alerts.py; warning entities use validated alerts/validity windows. |
-| MeteoSwissPollenCoordinator | Actual measured pollen at the independently selected pollen station, for example PZH. | 3600 seconds. | MeteoSwissPollenClient in pollen_meteoswiss.py; measured-pollen sensors. |
-| OpenMeteoPollenCoordinator | Modelled pollen/AQ and optional UV at existing base coordinates, independent of a weather-forecast POI; not measured-pollen station data. | 1800 seconds. | OpenMeteoPollenClient in pollen_openmeteo.py; modelled pollen/AQ/UV entities. |
-| MeteoSwissHourlyPrecipitationCoordinator | Official completed-hour precipitation and its archive for the observation station. | now assets hourly; historical/recent assets every seven days, with a thirteen-calendar-month lookback. | Source/parser in precipitation.py, Recorder projection in precipitation_recorder.py; external statistics, no replacement current-hour entity. |
-| MeteoSwissHgtCoordinator | Official observed HGT 12/20 daily/monthly/annual products for the measurement station. | Six hours after verified success; transient failures retry after 60 seconds with bounded backoff to 15 minutes. | hgt_ogd.py, shared station manager and native Recorder adapter; distinct observed-day sensor and station-specific histories. Optional, entry-owned polling; sources/snapshots/ownership are shared per station. |
+| `MeteoSwissDataUpdateCoordinator` | Latest measured temperature, wind and ten-minute rain at the observation station | Configured interval, default and minimum 600 seconds | Station weather entity and observation sensors |
+| `OpenMeteoDataUpdateCoordinator` | Modelled current conditions at the configured base | Same current-weather interval | Alternative current-weather entity and sensors |
+| `MeteoSwissForecastCoordinator` | ICON predictions for the selected destination or the base | Hourly | Weather forecasts, daily summaries, sunshine, radiation, gusts and calculated heating degree days |
+| `PanelForecastCoordinator` | Optional irradiance for each distinct panel orientation at the forecast location | Hourly | Panel sensors and, with capacity configured, electrical production estimates and the Energy dashboard |
+| `MeteoSwissStationConditionCoordinator` | Modelled condition at the weather station’s coordinates and height | Normally 600 seconds, sooner at a provider interval boundary | Station weather icon. A failed request leaves numeric observations intact. |
+| `MeteoSwissAlertsCoordinator` | App v3 warnings for the independently configured postcode | 600 seconds | Warning entities and validity windows |
+| `MeteoSwissPollenCoordinator` | Measured pollen at the chosen pollen station | Hourly | Pollen measurement sensors |
+| `OpenMeteoPollenCoordinator` | Modelled pollen, air quality and optional UV at the base | 1,800 seconds | Air quality, pollen and UV sensors |
+| `MeteoSwissHourlyPrecipitationCoordinator` | Completed rain hours for the observation station | Current files hourly, recent and historical files every seven days with a thirteen-month lookback | Station-specific Recorder statistics |
+| `MeteoSwissHgtCoordinator` | Official daily, monthly and annual heating degree days for the observation station | Six hours after verified success. Transient failures retry after a minute, backing off to 15 minutes. | Last observed day and station-specific histories |
 
-These are attempted-refresh schedules, not a guarantee that the provider has
-published a new value. Cache hits do not extend their original expiry. Source
-measurement time, retrieval time, cache lifetime and polling interval are
-different concepts. Current setup obtains forecast coordinates from HA home
-for station entries, or the configured coordinates for Open-Meteo entries;
-the saved-selection backend now independently routes ICON to a confirmed
-catalogue point through the implemented setup/Reconfigure flow. See
-[source/time contracts](ARCHITECTURE.md#sources-and-time) and
-[polling/options migration](ARCHITECTURE.md#polling-and-options-migration).
+A refresh can return a cached observation. Reading from the cache does not
+extend its expiry. Keep measurement time, retrieval time and refresh interval
+distinct. See [source and time contracts](ARCHITECTURE.md#sources-and-time)
+and [polling options](ARCHITECTURE.md#polling-and-options-migration).
 
 ## Example: consume one existing forecast, without another request
 
@@ -72,9 +66,9 @@ request ICON once per sensor or turn a missing probability into zero.
 
 ## Example: exercise a source without a Home Assistant coordinator
 
-Inside an async test or a bounded developer probe, borrow the caller's existing
-verified session. The test harness supplies a mocked session/response; it needs
-no HA object to construct the source client:
+For an offline test, pass a session with mocked responses and coordinates
+from an independent synthetic fixture. Keep the fixture separate from Home
+Assistant settings. The caller owns the session.
 
 ```python
 from aiohttp import ClientSession
@@ -82,17 +76,17 @@ from aiohttp import ClientSession
 from .forecast import IconForecastClient
 
 
-async def read_icon_source(session: ClientSession):
-    client = IconForecastClient(47.451253, 8.579761, session)
+async def read_icon_source(
+    session: ClientSession, *, latitude: float, longitude: float
+):
+    client = IconForecastClient(latitude, longitude, session)
     return await client.async_get_data()
 ```
 
-The example coordinates are the public catalogue record for Kloten postal code 8302,
-not private HA-home coordinates. This does not select that point in an existing
-entry. The caller owns the session; the client must not close it. Normal HA
-entities reuse their coordinator instead of invoking this probe. Source errors
-remain payload-free and cancellation propagates. The complete mocked examples
-are [ICON client tests](../tests/test_forecast_client.py),
+The client makes a request through the supplied session. A real session would
+send the coordinates to Open-Meteo. Normal entities use the entry’s coordinator.
+Source errors hide response contents and cancellation propagates.
+See [ICON client tests](../tests/test_forecast_client.py),
 [alternative-current tests](../tests/test_openmeteo_client.py),
 [measured-pollen tests](../tests/test_measured_client.py) and
 [modelled-pollen/AQ/UV tests](../tests/test_pollen_openmeteo_client.py).
@@ -101,20 +95,23 @@ are [ICON client tests](../tests/test_forecast_client.py),
 
 | Scenario | Expected result and example evidence |
 |---|---|
-| KLO publishes a trailing incomplete row. | Keep the latest valid observation and its real measurement time; do not mark old data as newly measured. An expired observation eventually fails freshness. See [observation-gap tests](../tests/test_observation_gaps.py). |
+| The station file ends with an incomplete row. | Keep the latest valid observation and its real measurement time; do not mark old data as newly measured. An expired observation eventually fails freshness. See [observation-gap tests](../tests/test_observation_gaps.py). |
 | Warning request fails, then recovers. | Warning availability fails and subsequently recovers; the outage is not an empty all-clear. A successfully validated empty feed is different. See [warning/lifecycle tests](../tests/test_reliability.py). |
 | Measured pollen contains a valid zero but another species is absent. | Zero remains zero; the missing species remains unknown while a valid source stays available. A source-wide failure is unavailable. See [measured-pollen tests](../tests/test_measured_client.py). |
 | AQ is valid but the optional UV request fails. | AQ/pollen stay usable; UV is unavailable. A valid UV response without a number instead yields unknown. UV value/status use the same AQ cache result and original 1800-second TTL. See [UV/TTL tests](../tests/test_pollen_openmeteo_client.py) and [entity semantics](../tests/test_uv_availability.py). |
 
 ## Example: import and correct a completed rain hour
 
-An official CSV row ending at 07:00 UTC with 0.4 mm becomes a statistic
-starting at 06:00 UTC, with mean/min/max all 0.4. A later valid correction to
-0.7 mm updates that same station/hour. The identifier stays
-meteoswiss:klo_precipitation_hourly; another station must not share its history.
-The source parser returns start/amount; only the Recorder adapter projects it
-into HA statistics metadata and queues the import. Queue acceptance is not a
-synchronous database-commit confirmation.
+Suppose a test CSV contains 0.4 mm for the hour ending at 07:00 UTC.
+The statistic starts at 06:00 UTC and has a mean, minimum and maximum of
+0.4 mm. A correction to 0.7 mm updates the same station and hour.
+
+The identifier follows the pattern
+`meteoswiss:<station_id>_precipitation_hourly`. Use the identifier from the
+[Recorder adapter](../custom_components/meteoswiss/precipitation_recorder.py).
+Each station keeps its own history. The parser returns the start and amount.
+The adapter queues the import. A queued import can still be awaiting a database
+commit.
 
 If one archive file fails, keep valid files and report a partial import. If
 all data is invalid, fail the update and queue nothing.
@@ -150,7 +147,9 @@ definitions alone are not a complete Silver/Gold or architectural-purity claim.
 The [saved-location contract](SAVED_FORECAST_LOCATION.md) supplies versioned
 encode/decode and resolve_forecast_target helpers. Setup resolves a saved
 selection offline, then passes its latitude, longitude and optional elevation
-to the existing MeteoSwissForecastCoordinator. For a public source-only probe:
+to the weather forecast coordinator. The optional panel coordinator uses
+the same target. To check this routing in a test, pass a confirmed synthetic
+selection and a session with mocked responses.
 
 ```python
 async def selected_forecast_example(session, confirmed_location):
@@ -165,8 +164,7 @@ async def selected_forecast_example(session, confirmed_location):
     return await client.async_get_data()
 ```
 
-The caller supplies a deliberate selection from the catalogue; never take the
-first search result automatically. This probe creates no HA entry or session.
+Require an explicit selection, even if there is only one search result. This probe creates no HA entry or session.
 Known height is sent explicitly; absent height leaves automatic DEM active.
 Warnings, observations and modelled AQ/pollen are not rerouted by this helper.
 The implemented HA flows own confirmed persistence and user-visible reconfiguration;

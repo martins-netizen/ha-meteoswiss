@@ -8,8 +8,9 @@ and attribution. It is not an official MeteoSwiss product.
 
 ## Why this follow-up
 
-Testing 8.3.0b1 confirmed the Säntis station/POI choices, but its device and
-combined weather row still labelled the resulting predictions as Kloten.
+In the 8.3.0b1 test, selecting a station or point of interest worked.
+The device and combined weather row still showed the observation station’s
+name for the destination forecast.
 This package contains the reviewed display separation from PR #61, source
 **781ba3a41fafc2e8dd5bc5f867f55c646c4a2412**, plus the b2 version fields.
 Its 36 other component files, HACS metadata and workflows match that source.
@@ -20,18 +21,18 @@ It keeps the earlier location/POI, forecast-sensor and architecture work.
 - **Current-condition device:** retains the station/base-source values and
   original weather entity. SwissMetNet readings are observations; the optional
   Open-Meteo current source remains modelled current conditions.
-- **Named forecast device:** for example **MeteoSwiss Säntis (Forecast)**,
-  translated in English/German/French/Italian. It groups the eight existing
-  forecast scalars and daily HGT with a new forecast-only weather entity.
-- **Forecast weather entity:** its current model hour and hourly/daily
-  predictions all use ICON for the selected point. It never combines Kloten
-  measurements with Säntis predictions. Missing model fields remain missing.
+- **Named forecast device:** the name includes the selected place. The
+  English, German, French and Italian versions group the eight existing
+  forecast values, daily HGT and a separate forecast weather entity here.
+- **Forecast weather entity:** the current model hour and hourly and daily
+  predictions all use ICON for the selected point. Missing model fields stay
+  empty. The original weather entity retains the observations.
 
-The forecast group reuses the existing HGT device identity. Existing entity,
-unique and statistic IDs, personal names/options and areas are retained.
-An old technical ID may still contain Kloten. User-chosen names are respected
-and can override automatic labels. Changing a selected place updates this
-entry's forecast context, not separate historical series per place.
+The forecast group reuses the existing HGT device identity. The update retains
+entity IDs, unique IDs, statistic IDs, custom names, settings and areas.
+An older entity ID may still include the previous place name. A custom name
+takes precedence over an automatic label. Changing the location updates this
+entry’s forecasts without creating a separate history for each place.
 
 ## One change for forecast cards and actions
 
@@ -60,8 +61,9 @@ do not span the exact Swiss calendar day are withheld. Around **25 October
 forecasts remain usable. Complete hourly probability windows keep their
 correct UTC-offset timestamps. No fabricated zero or partial-day estimate.
 
-Provider place names are not a multilingual alias index: **Murten/3280** works;
-Morat/Môrat is not yet an alias. See [location selection](FORECAST_LOCATION_SETUP.md).
+In this beta, the catalogue accepts the provider’s place name and postcode.
+Other language variants of the same name may be missing. See the
+[current search guide](FORECAST_LOCATION_SETUP.md) for newer releases.
 
 ## Install and check only in the existing temporary HA
 

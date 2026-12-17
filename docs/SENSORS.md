@@ -1,5 +1,10 @@
 # Sensor reference
 
+For **8.5.0**, see the [sunshine and solar forecast guide](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes)
+for the next full hour, the whole day and the Energy dashboard.
+The measured sunshine sensor below reports minutes over a ten-minute interval.
+The forecast sensors report hours of sunshine per day.
+
 ## Current contracts and 8.3.5 scope
 
 Published b7 supplies the official measured-HGT, circular-wind, native metadata
@@ -121,10 +126,17 @@ Soil-temperature sensor descriptions are not part of the current platform.
 
 ### Completed hourly precipitation statistics
 
-With Recorder loaded, the station importer writes external statistics under
-`meteoswiss:<station>_precipitation_hourly`, for example
-`meteoswiss:klo_precipitation_hourly`. These completed-hour totals are a separate
-series, not the ten-minute sensor's history.
+With Recorder loaded, the station importer stores completed-hour totals
+separately from the ten-minute sensor's history.
+
+To chart these totals, open **Settings → Tools → Statistics** and search for
+`precipitation_hourly`. Find the row for your measurement station. Its ID
+follows the pattern `meteoswiss:<station>_precipitation_hourly`, where `<station>`
+stands for the lowercase station code. If the **Statistic ID** column is
+hidden, try a wider screen. Copy the full ID into your **Statistics graph**
+card under `entities`. Set `period: hour` and `stat_types: [mean]` to show
+one amount per completed hour. A daily mean would average the hourly amounts.
+
 The importer shifts interval ends to UTC interval starts, applies corrections
 without duplicate hours and does not invent zeros for gaps. The archive looks
 back 13 calendar months at initial import and normally weekly; the current-hourly
@@ -199,8 +211,8 @@ The separately selected pollen station refreshes hourly. Seven keys are supplied
 `ms_pollen_ash`, `ms_pollen_grass`, `ms_pollen_oak`. Their columns are `kabetuh0`, `kaalnuh0`,
 `kacoryh0`, `kafaguh0`, `kafraxh0`, `khpoach0`, `kaquerh0`.
 
-The public PZH hourly file and OGD parameter inventory were checked on
-17 October 2026: oak is a supported measured series. Ambrosia and mugwort are
+A public hourly pollen file and the OGD parameter inventory confirmed on
+17 October 2026 that the source measures oak pollen. Ambrosia and mugwort are
 not present in that hourly schema; their existing Open-Meteo entities remain
 modelled. Older/partial CSVs without oak retain valid existing values and leave
 only the missing oak value unknown. Existing six unique IDs stay unchanged;

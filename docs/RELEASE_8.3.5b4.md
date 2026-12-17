@@ -34,11 +34,10 @@ history comes from the separate official products and can begin earlier than
 daily history. Revisions update the affected amount and cumulative known sums;
 omitted old dates block an incomplete source rather than authorising deletion.
 
-Use a native **Statistics graph** with `change` and the corresponding daily,
-monthly or annual external ID. The live sensor lists available IDs, for example
-`meteoswiss:klo_hgt_12_20_daily`. The one-value Statistic card has different
-sparse-row aggregation and is not the default calendar-total recommendation.
-See [sources, chart examples, missing data and corrections](HGT_OGD_PLAN.md).
+Open the live sensor and copy the external ID for the period you need.
+In a **Statistics graph** card, use that ID with `change` and the matching
+daily, monthly or annual period. The single-value Statistic card aggregates
+sparse data differently. See [chart examples and corrections](HGT_OGD_PLAN.md).
 
 The feature needs Recorder and a MeteoSwiss measurement-station entry. It is
 not fabricated for an Open-Meteo current-weather entry. Disabling only the live

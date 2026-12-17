@@ -2,96 +2,96 @@
   "config": {
     "step": {
       "user": {
-        "title": "Configurazione integrazione meteo",
-        "description": "Scegli una fonte di dati meteo e una stazione di misurazione dei pollini. Sceglierai la località dei dati meteo nel passaggio successivo.",
+        "title": "Scegli le fonti per meteo e pollini",
+        "description": "Scegli la fonte del meteo attuale e la stazione che misura i pollini. Poi imposta la località per il meteo e il codice postale per le allerte.",
         "data": {
-          "data_source": "Fonte dati",
-          "pollen_station": "Stazione di misurazione dei pollini"
+          "data_source": "Meteo attuale",
+          "pollen_station": "Stazione di misura dei pollini"
         },
         "data_description": {
-          "pollen_station": "Scegli la stazione di misurazione dei pollini indipendentemente dalla stazione meteo e dal codice postale degli avvisi. La scelta non modifica la località delle previsioni modellate dei pollini. Potrai cambiarla in Configura.",
-          "data_source": "Scegli le misure di una stazione MeteoSvizzera o i dati Open-Meteo per delle coordinate. Entrambi usano le previsioni MeteoSvizzera ICON Seamless tramite Open-Meteo."
+          "pollen_station": "Questa stazione fornisce solo i valori misurati dei pollini. Puoi cambiarla in «Configura». Meteo, allerte e previsioni dei pollini restano indipendenti.",
+          "data_source": "Scegli le misure di una stazione o i dati meteo calcolati per le coordinate inserite. Entrambe le fonti usano le previsioni ICON Seamless di MeteoSvizzera tramite Open-Meteo."
         }
       },
       "meteoswiss": {
-        "title": "Configurazione MeteoSwiss STAC",
-        "description": "Seleziona una stazione meteo svizzera e il codice postale per le allerte meteo.",
+        "title": "Stazione meteo e allerte",
+        "description": "Scegli la stazione meteo e, separatamente, il codice postale per le allerte. Per le previsioni viene proposto il luogo impostato in Home Assistant. Puoi cambiarlo nel passaggio successivo.",
         "data": {
-          "postal_code": "Codice postale",
+          "postal_code": "Codice postale per le allerte",
           "station_id": "Stazione meteo"
         },
         "data_description": {
-          "postal_code": "Codice postale svizzero di quattro cifre, solo per gli avvisi di pericoli naturali. Non seleziona né la località delle previsioni meteo né la stazione di misurazione dei pollini.",
-          "station_id": "[Carta ufficiale delle stazioni SwissMetNet]({station_map_url}). Fornisce temperatura, vento e pioggia misurati. La località delle previsioni ICON si sceglie dopo. Pollini modellizzati, qualità dell’aria e UV mantengono le coordinate di casa HA. La condizione meteo di questa stazione è modellata con MeteoSwiss ICON tramite Open-Meteo; i valori numerici restano misurazioni."
+          "postal_code": "Inserisci un codice postale svizzero di quattro cifre per le allerte meteo e i pericoli naturali. Questo codice non modifica i dati meteo, le previsioni o i valori dei pollini.",
+          "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). La stazione misura temperatura, vento e pioggia. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Pollini modellizzati, qualità dell’aria e UV si riferiscono al luogo impostato in Home Assistant."
         }
       },
       "openmeteo": {
-        "title": "Configurazione Open-Meteo",
-        "description": "Inserisci le coordinate di base per tempo attuale, pollini modellizzati, qualità dell’aria e UV. Scegli poi la località delle previsioni ICON; il codice postale delle allerte resta separato.",
+        "title": "Coordinate Open-Meteo e allerte",
+        "description": "Inserisci le coordinate per il meteo attuale, i pollini modellizzati, la qualità dell’aria e gli UV. Per le previsioni ICON puoi mantenerle o scegliere un’altra località nel passaggio successivo. Le allerte dipendono dal codice postale.",
         "data": {
-          "postal_code": "Codice postale per le allerte meteo",
+          "postal_code": "Codice postale per le allerte",
           "latitude": "Latitudine",
           "longitude": "Longitudine"
         },
         "data_description": {
-          "postal_code": "Codice postale svizzero di quattro cifre, solo per gli avvisi di pericoli naturali. Non seleziona né la località delle previsioni meteo né la stazione di misurazione dei pollini.",
-          "latitude": "Latitudine di base in gradi decimali (WGS84, da -90 a 90). Con la longitudine serve per tempo attuale, pollini modellizzati, qualità dell’aria e UV. La località delle previsioni viene scelta dopo.",
-          "longitude": "Longitudine della stessa località meteo in gradi decimali (WGS84, da -180 a 180). Queste coordinate non cambiano né il codice postale degli avvisi né la stazione di misurazione dei pollini."
+          "postal_code": "Inserisci un codice postale svizzero di quattro cifre per le allerte meteo e i pericoli naturali. Questo codice non modifica i dati meteo, le previsioni o i valori dei pollini.",
+          "latitude": "Inserisci la latitudine in gradi decimali (WGS84), da −90 a 90.",
+          "longitude": "Inserisci la longitudine dello stesso punto in gradi decimali (WGS84), da −180 a 180. La stazione dei pollini e il codice postale delle allerte restano invariati."
         }
       },
       "forecast_location": {
-        "title": "Località delle previsioni meteo",
-        "description": "Località attuale delle previsioni: {current_location}. Scegli un codice postale, una località o un POI per le previsioni ICON e i sensori derivati. Osservazioni, qualità dell’aria/pollini/UV modellizzati, pollini misurati e codice postale delle allerte mantengono località distinte.",
+        "title": "Scegli la località delle previsioni",
+        "description": "Località attuale delle previsioni: {current_location}. Puoi consultare il meteo alla meta di un’escursione senza cambiare misure, allerte, pollini modellizzati, qualità dell’aria o UV. Anche le ore di sole e la produzione fotovoltaica seguono questa scelta. Per il fotovoltaico scegli il luogo dell’impianto.",
         "data": {
           "action": "Località delle previsioni",
-          "query": "Codice postale o località/POI"
+          "query": "Codice postale, località o punto di interesse"
         },
         "data_description": {
-          "action": "Mantieni la località di base originale o cerca nel catalogo ufficiale. Un punto selezionato esplicitamente viene salvato solo dopo la conferma.",
-          "query": "Inserisci da 2 a 128 caratteri, ad esempio 8302, Säntis o Gotthardpass. Restringi la ricerca fino a un massimo di 20 risultati."
+          "action": "Mantieni le coordinate di base o cerca nel catalogo ufficiale di MeteoSvizzera. Conferma il punto scelto per salvarlo.",
+          "query": "Inserisci un codice postale svizzero di quattro cifre o un nome (da 2 a 128 caratteri). Puoi usare accenti e le grafie ae, oe o ue. Con oltre 20 risultati, specifica meglio il nome."
         }
       },
       "forecast_search": {
-        "title": "Cerca una località di previsione",
-        "description": "Cerca un codice postale svizzero di quattro cifre oppure un nome di località/POI, ad esempio 8302, Säntis o Gotthardpass. La ricerca avviene localmente nel catalogo ufficiale di MeteoSvizzera. Seleziona le previsioni, non la copertura delle allerte.",
+        "title": "Cerca la località delle previsioni",
+        "description": "Home Assistant cerca localmente nel catalogo ufficiale di MeteoSvizzera. La località vale per le previsioni meteo, le ore di sole e la produzione fotovoltaica. Per il fotovoltaico cerca il luogo dell’impianto. Le allerte mantengono il proprio codice postale.",
         "data": {
-          "query": "Codice postale o località/POI"
+          "query": "Codice postale, località o punto di interesse"
         },
         "data_description": {
-          "query": "Inserisci da 2 a 128 caratteri. Sono supportati accenti e grafie ae/oe/ue. Restringi la ricerca fino a un massimo di 20 risultati."
+          "query": "Inserisci un codice postale svizzero di quattro cifre o un nome (da 2 a 128 caratteri). Puoi usare accenti e le grafie ae, oe o ue. Con oltre 20 risultati, specifica meglio il nome."
         }
       },
       "forecast_select": {
-        "title": "Seleziona il punto di previsione",
-        "description": "Seleziona esplicitamente il punto desiderato. Le etichette mostrano nome, categoria, altitudine del catalogo sul livello del mare e coordinate. Una stazione e un POI omonimo sono punti distinti.",
+        "title": "Scegli il punto di previsione",
+        "description": "Confronta nome, tipo di punto, altitudine e coordinate. Una stazione e un punto di interesse con lo stesso nome possono trovarsi a quote diverse.",
         "data": {
           "point": "Punto di previsione"
         },
         "data_description": {
-          "point": "Verifica categoria e altitudine. Un punto di codice postale è una coordinata di previsione assegnata, non un ufficio postale o l’indirizzo esatto di casa. Nessun risultato è preselezionato."
+          "point": "Scegli un risultato. Nessun punto è preselezionato. Un punto di previsione associato a un codice postale può non coincidere con il tuo indirizzo o con l’ufficio postale."
         }
       },
       "forecast_confirm": {
-        "title": "Conferma la località di previsione",
-        "description": "Località di previsione: {location}. Il codice postale delle allerte resta {postal_code}; questo non garantisce la copertura delle allerte per il POI. Cambiano solo previsioni ICON e sensori derivati/gradi-giorno. Osservazioni attuali e altre località restano invariate. Invia per applicare.",
+        "title": "Verifica la località delle previsioni",
+        "description": "Località delle previsioni: {location}. Vale per le previsioni ICON e i valori derivati, inclusi ore di sole, produzione fotovoltaica e gradi giorno di riscaldamento calcolati. Dati attuali e altre fonti restano invariati. Le allerte per il codice postale {postal_code} potrebbero non coprire questo punto.",
         "data": {
-          "search_again": "Cerca un’altra località"
+          "search_again": "Cerca di nuovo"
         },
         "data_description": {
-          "search_again": "Attiva per tornare alla ricerca senza salvare. Altrimenti invia per confermare la località visualizzata."
+          "search_again": "Attiva questa opzione e invia per ripetere la ricerca senza salvare. Per confermare, lasciala disattivata e invia."
         }
       },
       "reconfigure": {
-        "title": "MeteoSwiss – località e stazioni",
-        "description": "Scegli insieme stazione meteo, stazione di misurazione dei pollini e località di previsione. Località di previsione attuale: {current_location}. Il codice postale delle allerte è indipendente. Per avviare la ricerca, inserisci la località in questo modulo e invialo per vedere i risultati. Le modifiche vengono salvate dopo la conferma del punto scelto. Gli aggiornamenti sono automatici.",
+        "title": "Meteo, pollini, allerte e previsioni solari",
+        "description": "Località attuale delle previsioni: {current_location}. Per il meteo alla meta di un’escursione cambia solo questa località. Anche le ore di sole e la produzione fotovoltaica seguono questa scelta. Per il fotovoltaico scegli il luogo dell’impianto.\n\nSe mantieni la località, l’invio salva subito le modifiche. Dopo una ricerca o il ritorno alle coordinate di base, conferma la scelta. I dati si aggiornano automaticamente.",
         "data": {
-          "station_id": "Stazione di misurazione meteorologica",
-          "pollen_station": "Stazione di misurazione dei pollini",
-          "postal_code": "Codice postale delle allerte",
+          "station_id": "Stazione meteo",
+          "pollen_station": "Stazione di misura dei pollini",
+          "postal_code": "Codice postale per le allerte",
           "forecast_action": "Località di previsione",
-          "query": "Codice postale o località/POI",
-          "latitude": "Latitudine dei dati attuali modellati",
-          "longitude": "Longitudine dei dati attuali modellati",
+          "query": "Codice postale, località o punto di interesse",
+          "latitude": "Latitudine di base",
+          "longitude": "Longitudine di base",
           "panel_forecast_enabled": "Previsione dell’irraggiamento sui moduli fotovoltaici",
           "panel_a_tilt": "Inclinazione del modulo A",
           "panel_a_azimuth": "Orientamento del modulo A",
@@ -103,69 +103,69 @@
           "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
         },
         "data_description": {
-          "station_id": "[Carta ufficiale delle stazioni SwissMetNet]({station_map_url}). Fornisce misurazioni meteorologiche. Le entità esistenti vengono mantenute; dopo la modifica i valori provengono dalla nuova stazione. La condizione meteo di questa stazione è modellata con MeteoSwiss ICON tramite Open-Meteo; i valori numerici restano misurazioni.",
-          "pollen_station": "Modifica soltanto i pollini misurati. I pollini modellati e la qualità dell’aria mantengono la località di base.",
-          "postal_code": "Codice postale svizzero di quattro cifre per le allerte. Non seleziona la stazione meteo né il punto di previsione.",
-          "forecast_action": "Mantieni la località visualizzata, cerca codice postale/località/POI oppure torna alle coordinate di base. Il codice postale di ricerca non modifica quello delle allerte.",
-          "query": "Inserisci da 2 a 128 caratteri, ad esempio 8302, Säntis o Gotthardpass. Restringi la ricerca fino a un massimo di 20 risultati.",
-          "latitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "longitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "panel_forecast_enabled": "Scarica l’irradianza per due piani di moduli nella località di previsione selezionata. La potenza installata di ciascun piano consente di stimare anche la produzione.",
-          "panel_a_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_a_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
-          "panel_b_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
-          "panel_a_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
-          "panel_b_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
-          "panel_loss_percent": "Stima delle perdite totali del sistema, inclusi inverter e cablaggio. Il valore predefinito è il 14%.",
-          "panel_inverter_power": "Potenza massima di uscita CA condivisa dai due piani. Lascia vuoto o inserisci 0 per disattivare il limite."
+          "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
+          "pollen_station": "Questa scelta cambia solo le misure dei pollini. I pollini modellizzati, la qualità dell’aria e gli UV continuano a usare le coordinate di base.",
+          "postal_code": "Inserisci un codice postale svizzero di quattro cifre per le allerte meteo e i pericoli naturali. Questo codice non modifica i dati meteo, le previsioni o i valori dei pollini.",
+          "forecast_action": "Mantieni il punto, torna alle coordinate di base o scegli la ricerca. Inserisci un nome o un codice postale qui sotto e invia per vedere i risultati. Il codice postale delle allerte resta invariato.",
+          "query": "Inserisci un codice postale svizzero di quattro cifre o un nome (da 2 a 128 caratteri). Puoi usare accenti e le grafie ae, oe o ue. Con oltre 20 risultati, specifica meglio il nome.",
+          "latitude": "Inserisci la latitudine (WGS84, da −90 a 90). Open-Meteo usa queste coordinate per il meteo attuale, i pollini modellizzati, la qualità dell’aria e gli UV.",
+          "longitude": "Inserisci la longitudine (WGS84, da −180 a 180). Le previsioni usano queste coordinate se non scegli un punto nel catalogo. Un punto già scelto resta invariato.",
+          "panel_forecast_enabled": "Stima l’irraggiamento su due superfici di moduli nella località delle previsioni. Scegli il luogo dell’impianto. Inserisci una potenza maggiore di zero per almeno una superficie per stimare la produzione della prossima ora intera e di oggi.",
+          "panel_a_tilt": "Indica l’inclinazione rispetto all’orizzontale, da 0° per moduli orizzontali a 90° per moduli verticali.",
+          "panel_a_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
+          "panel_b_tilt": "Indica l’inclinazione rispetto all’orizzontale, da 0° per moduli orizzontali a 90° per moduli verticali.",
+          "panel_b_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
+          "panel_a_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
+          "panel_b_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
+          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %.",
+          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti."
         }
       },
       "settings_confirm": {
-        "title": "Conferma località e stazioni",
-        "description": "Applica insieme: meteo/dati attuali {station}; pollini misurati {pollen_station}; previsione {location}; codice postale delle allerte {postal_code}. Un POI di previsione non ne definisce la copertura delle allerte. Invia per salvare tutte le modifiche oppure annulla per conservare le impostazioni precedenti.",
+        "title": "Verifica le impostazioni",
+        "description": "Meteo attuale: {station}\n\nMisura dei pollini: {pollen_station}\n\nPrevisioni meteo, ore di sole e produzione fotovoltaica: {location}\n\nAllerte: codice postale {postal_code}. Le allerte potrebbero non coprire la località delle previsioni.\n\nInvia per salvare tutte le modifiche insieme o annulla per mantenere le impostazioni precedenti.",
         "data": {
-          "search_again": "Cerca un’altra località"
+          "search_again": "Cerca di nuovo"
         },
         "data_description": {
-          "search_again": "Attiva per tornare alla ricerca senza salvare. Altrimenti invia per confermare la località visualizzata."
+          "search_again": "Attiva questa opzione e invia per ripetere la ricerca senza salvare. Per confermare, lasciala disattivata e invia."
         }
       }
     },
     "error": {
-      "cannot_connect": "Impossibile connettersi all'API meteo",
-      "station_not_found": "Stazione non trovata",
-      "invalid_location": "Coordinate non valide",
-      "invalid_postal_code": "Inserisci un codice postale svizzero di quattro cifre, ad esempio 8302.",
-      "invalid_pollen_station": "Scegli una stazione di misurazione dei pollini dall’elenco.",
-      "invalid_forecast_selection": "Scegli una località valida in questa finestra. Sostituisci la selezione salvata non valida oppure ripristina le coordinate di base.",
-      "invalid_forecast_query": "Inserisci da 2 a 128 caratteri: codice postale di quattro cifre o nome di località/POI.",
-      "forecast_catalogue_unavailable": "Il catalogo è temporaneamente non disponibile. Riprova più tardi o annulla; la località salvata viene mantenuta.",
-      "forecast_no_matches": "Nessun punto corrispondente. Verifica l’ortografia o prova un altro codice postale/nome.",
-      "forecast_too_many_matches": "Più di 20 risultati. Specifica meglio nome o codice postale.",
-      "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
-      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici.",
-      "invalid_panel_energy": "Inserisci valori di potenza finiti e non negativi e perdite comprese tra 0 e 100%."
+      "cannot_connect": "Il servizio meteo non è raggiungibile. Controlla la connessione e riprova.",
+      "station_not_found": "Stazione non trovata. Scegli una stazione dall’elenco aggiornato.",
+      "invalid_location": "Controlla le coordinate in gradi decimali. La latitudine deve essere compresa tra −90 e 90 e la longitudine tra −180 e 180.",
+      "invalid_postal_code": "Per le allerte inserisci un codice postale svizzero di quattro cifre.",
+      "invalid_pollen_station": "Scegli una stazione di misura dei pollini dall’elenco.",
+      "invalid_forecast_selection": "Scegli un punto di previsione dall’elenco. Se il punto salvato non è valido, scegline un altro o torna alle coordinate di base.",
+      "invalid_forecast_query": "Inserisci un codice postale svizzero di quattro cifre o un nome di luogo da 2 a 128 caratteri.",
+      "forecast_catalogue_unavailable": "Il catalogo non è disponibile. Riprova più tardi o annulla. La località salvata resta invariata.",
+      "forecast_no_matches": "Nessun punto di previsione trovato. Controlla l’ortografia o prova un altro nome o codice postale.",
+      "forecast_too_many_matches": "Oltre 20 risultati. Precisa il nome o inserisci un codice postale di quattro cifre.",
+      "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
+      "invalid_panel_geometry": "Per entrambe le superfici inserisci un’inclinazione da 0° a 90° e un orientamento da 0° a 360°.",
+      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %."
     },
     "abort": {
-      "already_configured": "Questa fonte di dati e questa località sono già configurate.",
-      "reconfigure_successful": "Impostazioni salvate.",
-      "configuration_changed": "Altre impostazioni sono state salvate durante questa finestra. Nessuna modifica di questa finestra è stata applicata. Riapri le impostazioni e riprova."
+      "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
+      "reconfigure_successful": "Impostazioni di MeteoSwiss salvate.",
+      "configuration_changed": "Le impostazioni sono cambiate mentre il modulo era aperto. Le tue modifiche non sono state salvate. Riapri il modulo e riprova."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "MeteoSwiss – località e stazioni",
-        "description": "Scegli insieme stazione meteo, stazione di misurazione dei pollini e località di previsione. Località di previsione attuale: {current_location}. Il codice postale delle allerte è indipendente. Per avviare la ricerca, inserisci la località in questo modulo e invialo per vedere i risultati. Le modifiche vengono salvate dopo la conferma del punto scelto. Gli aggiornamenti sono automatici.",
+        "title": "Meteo, pollini, allerte e previsioni solari",
+        "description": "Località attuale delle previsioni: {current_location}. Per il meteo alla meta di un’escursione cambia solo questa località. Anche le ore di sole e la produzione fotovoltaica seguono questa scelta. Per il fotovoltaico scegli il luogo dell’impianto.\n\nSe mantieni la località, l’invio salva subito le modifiche. Dopo una ricerca o il ritorno alle coordinate di base, conferma la scelta. I dati si aggiornano automaticamente.",
         "data": {
-          "station_id": "Stazione di misurazione meteorologica",
-          "pollen_station": "Stazione di misurazione dei pollini",
-          "postal_code": "Codice postale delle allerte",
+          "station_id": "Stazione meteo",
+          "pollen_station": "Stazione di misura dei pollini",
+          "postal_code": "Codice postale per le allerte",
           "forecast_action": "Località di previsione",
-          "query": "Codice postale o località/POI",
-          "latitude": "Latitudine dei dati attuali modellati",
-          "longitude": "Longitudine dei dati attuali modellati",
+          "query": "Codice postale, località o punto di interesse",
+          "latitude": "Latitudine di base",
+          "longitude": "Longitudine di base",
           "panel_forecast_enabled": "Previsione dell’irraggiamento sui moduli fotovoltaici",
           "panel_a_tilt": "Inclinazione del modulo A",
           "panel_a_azimuth": "Orientamento del modulo A",
@@ -177,73 +177,73 @@
           "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
         },
         "data_description": {
-          "station_id": "[Carta ufficiale delle stazioni SwissMetNet]({station_map_url}). Fornisce misurazioni meteorologiche. Le entità esistenti vengono mantenute; dopo la modifica i valori provengono dalla nuova stazione. La condizione meteo di questa stazione è modellata con MeteoSwiss ICON tramite Open-Meteo; i valori numerici restano misurazioni.",
-          "pollen_station": "Modifica soltanto i pollini misurati. I pollini modellati e la qualità dell’aria mantengono la località di base.",
-          "postal_code": "Codice postale svizzero di quattro cifre per le allerte. Non seleziona la stazione meteo né il punto di previsione.",
-          "forecast_action": "Mantieni la località visualizzata, cerca codice postale/località/POI oppure torna alle coordinate di base. Il codice postale di ricerca non modifica quello delle allerte.",
-          "query": "Inserisci da 2 a 128 caratteri, ad esempio 8302, Säntis o Gotthardpass. Restringi la ricerca fino a un massimo di 20 risultati.",
-          "latitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "longitude": "Coordinate di base dei dati attuali Open-Meteo, di qualità dell’aria/pollini/UV modellati e delle previsioni senza punto scelto. Un punto di previsione scelto esplicitamente resta indipendente.",
-          "panel_forecast_enabled": "Scarica l’irradianza per due piani di moduli nella località di previsione selezionata. La potenza installata di ciascun piano consente di stimare anche la produzione.",
-          "panel_a_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_a_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
-          "panel_b_tilt": "Inclinazione rispetto all’orizzontale. Un valore di 0 indica una superficie orizzontale.",
-          "panel_b_azimuth": "Direzione della faccia del modulo. Nord 0, est 90, sud 180, ovest 270.",
-          "panel_a_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
-          "panel_b_peak_power": "Potenza nominale CC di questo piano di moduli. Lascia vuoto o inserisci 0 per visualizzare solo l’irradianza.",
-          "panel_loss_percent": "Stima delle perdite totali del sistema, inclusi inverter e cablaggio. Il valore predefinito è il 14%.",
-          "panel_inverter_power": "Potenza massima di uscita CA condivisa dai due piani. Lascia vuoto o inserisci 0 per disattivare il limite."
+          "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
+          "pollen_station": "Questa scelta cambia solo le misure dei pollini. I pollini modellizzati, la qualità dell’aria e gli UV continuano a usare le coordinate di base.",
+          "postal_code": "Inserisci un codice postale svizzero di quattro cifre per le allerte meteo e i pericoli naturali. Questo codice non modifica i dati meteo, le previsioni o i valori dei pollini.",
+          "forecast_action": "Mantieni il punto, torna alle coordinate di base o scegli la ricerca. Inserisci un nome o un codice postale qui sotto e invia per vedere i risultati. Il codice postale delle allerte resta invariato.",
+          "query": "Inserisci un codice postale svizzero di quattro cifre o un nome (da 2 a 128 caratteri). Puoi usare accenti e le grafie ae, oe o ue. Con oltre 20 risultati, specifica meglio il nome.",
+          "latitude": "Inserisci la latitudine (WGS84, da −90 a 90). Open-Meteo usa queste coordinate per il meteo attuale, i pollini modellizzati, la qualità dell’aria e gli UV.",
+          "longitude": "Inserisci la longitudine (WGS84, da −180 a 180). Le previsioni usano queste coordinate se non scegli un punto nel catalogo. Un punto già scelto resta invariato.",
+          "panel_forecast_enabled": "Stima l’irraggiamento su due superfici di moduli nella località delle previsioni. Scegli il luogo dell’impianto. Inserisci una potenza maggiore di zero per almeno una superficie per stimare la produzione della prossima ora intera e di oggi.",
+          "panel_a_tilt": "Indica l’inclinazione rispetto all’orizzontale, da 0° per moduli orizzontali a 90° per moduli verticali.",
+          "panel_a_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
+          "panel_b_tilt": "Indica l’inclinazione rispetto all’orizzontale, da 0° per moduli orizzontali a 90° per moduli verticali.",
+          "panel_b_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
+          "panel_a_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
+          "panel_b_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
+          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %.",
+          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti."
         }
       },
       "forecast_search": {
-        "title": "Cerca una località di previsione",
-        "description": "Cerca un codice postale svizzero di quattro cifre oppure un nome di località/POI, ad esempio 8302, Säntis o Gotthardpass. La ricerca avviene localmente nel catalogo ufficiale di MeteoSvizzera. Seleziona le previsioni, non la copertura delle allerte.",
+        "title": "Cerca la località delle previsioni",
+        "description": "Home Assistant cerca localmente nel catalogo ufficiale di MeteoSvizzera. La località vale per le previsioni meteo, le ore di sole e la produzione fotovoltaica. Per il fotovoltaico cerca il luogo dell’impianto. Le allerte mantengono il proprio codice postale.",
         "data": {
-          "query": "Codice postale o località/POI"
+          "query": "Codice postale, località o punto di interesse"
         },
         "data_description": {
-          "query": "Inserisci da 2 a 128 caratteri. Sono supportati accenti e grafie ae/oe/ue. Restringi la ricerca fino a un massimo di 20 risultati."
+          "query": "Inserisci un codice postale svizzero di quattro cifre o un nome (da 2 a 128 caratteri). Puoi usare accenti e le grafie ae, oe o ue. Con oltre 20 risultati, specifica meglio il nome."
         }
       },
       "forecast_select": {
-        "title": "Seleziona il punto di previsione",
-        "description": "Seleziona esplicitamente il punto desiderato. Le etichette mostrano nome, categoria, altitudine del catalogo sul livello del mare e coordinate. Una stazione e un POI omonimo sono punti distinti.",
+        "title": "Scegli il punto di previsione",
+        "description": "Confronta nome, tipo di punto, altitudine e coordinate. Una stazione e un punto di interesse con lo stesso nome possono trovarsi a quote diverse.",
         "data": {
           "point": "Punto di previsione"
         },
         "data_description": {
-          "point": "Verifica categoria e altitudine. Un punto di codice postale è una coordinata di previsione assegnata, non un ufficio postale o l’indirizzo esatto di casa. Nessun risultato è preselezionato."
+          "point": "Scegli un risultato. Nessun punto è preselezionato. Un punto di previsione associato a un codice postale può non coincidere con il tuo indirizzo o con l’ufficio postale."
         }
       },
       "forecast_confirm": {
-        "title": "Conferma località e stazioni",
-        "description": "Applica insieme: meteo/dati attuali {station}; pollini misurati {pollen_station}; previsione {location}; codice postale delle allerte {postal_code}. Un POI di previsione non ne definisce la copertura delle allerte. Invia per salvare tutte le modifiche oppure annulla per conservare le impostazioni precedenti.",
+        "title": "Verifica le impostazioni",
+        "description": "Meteo attuale: {station}\n\nMisura dei pollini: {pollen_station}\n\nPrevisioni meteo, ore di sole e produzione fotovoltaica: {location}\n\nAllerte: codice postale {postal_code}. Le allerte potrebbero non coprire la località delle previsioni.\n\nInvia per salvare tutte le modifiche insieme o annulla per mantenere le impostazioni precedenti.",
         "data": {
-          "search_again": "Cerca un’altra località"
+          "search_again": "Cerca di nuovo"
         },
         "data_description": {
-          "search_again": "Attiva per tornare alla ricerca senza salvare. Altrimenti invia per confermare la località visualizzata."
+          "search_again": "Attiva questa opzione e invia per ripetere la ricerca senza salvare. Per confermare, lasciala disattivata e invia."
         }
       }
     },
     "error": {
-      "cannot_connect": "Impossibile connettersi all'API meteo",
-      "station_not_found": "Stazione non trovata",
-      "invalid_location": "Coordinate non valide",
-      "invalid_postal_code": "Inserisci un codice postale svizzero di quattro cifre, ad esempio 8302.",
-      "invalid_pollen_station": "Scegli una stazione di misurazione dei pollini dall’elenco.",
-      "invalid_forecast_selection": "Scegli una località valida in questa finestra. Sostituisci la selezione salvata non valida oppure ripristina le coordinate di base.",
-      "invalid_forecast_query": "Inserisci da 2 a 128 caratteri: codice postale di quattro cifre o nome di località/POI.",
-      "forecast_catalogue_unavailable": "Il catalogo è temporaneamente non disponibile. Riprova più tardi o annulla; la località salvata viene mantenuta.",
-      "forecast_no_matches": "Nessun punto corrispondente. Verifica l’ortografia o prova un altro codice postale/nome.",
-      "forecast_too_many_matches": "Più di 20 risultati. Specifica meglio nome o codice postale.",
-      "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
-      "invalid_panel_geometry": "Inserisci un’inclinazione e un orientamento validi per entrambe le superfici.",
-      "invalid_panel_energy": "Inserisci valori di potenza finiti e non negativi e perdite comprese tra 0 e 100%."
+      "cannot_connect": "Il servizio meteo non è raggiungibile. Controlla la connessione e riprova.",
+      "station_not_found": "Stazione non trovata. Scegli una stazione dall’elenco aggiornato.",
+      "invalid_location": "Controlla le coordinate in gradi decimali. La latitudine deve essere compresa tra −90 e 90 e la longitudine tra −180 e 180.",
+      "invalid_postal_code": "Per le allerte inserisci un codice postale svizzero di quattro cifre.",
+      "invalid_pollen_station": "Scegli una stazione di misura dei pollini dall’elenco.",
+      "invalid_forecast_selection": "Scegli un punto di previsione dall’elenco. Se il punto salvato non è valido, scegline un altro o torna alle coordinate di base.",
+      "invalid_forecast_query": "Inserisci un codice postale svizzero di quattro cifre o un nome di luogo da 2 a 128 caratteri.",
+      "forecast_catalogue_unavailable": "Il catalogo non è disponibile. Riprova più tardi o annulla. La località salvata resta invariata.",
+      "forecast_no_matches": "Nessun punto di previsione trovato. Controlla l’ortografia o prova un altro nome o codice postale.",
+      "forecast_too_many_matches": "Oltre 20 risultati. Precisa il nome o inserisci un codice postale di quattro cifre.",
+      "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
+      "invalid_panel_geometry": "Per entrambe le superfici inserisci un’inclinazione da 0° a 90° e un orientamento da 0° a 360°.",
+      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %."
     },
     "abort": {
-      "already_configured": "Un’altra voce usa già questa località meteo e questo codice postale delle allerte.",
-      "configuration_changed": "Altre impostazioni sono state salvate durante questa finestra. Nessuna modifica di questa finestra è stata applicata. Riapri le impostazioni e riprova."
+      "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
+      "configuration_changed": "Le impostazioni sono cambiate mentre il modulo era aperto. Le tue modifiche non sono state salvate. Riapri il modulo e riprova."
     }
   },
   "title": "MeteoSwiss",
@@ -496,8 +496,8 @@
     },
     "data_source": {
       "options": {
-        "openmeteo": "Open-Meteo: meteo alle coordinate",
-        "meteoswiss": "MeteoSvizzera: misure di una stazione"
+        "openmeteo": "Modello Open-Meteo alle coordinate inserite",
+        "meteoswiss": "Misure di una stazione MeteoSvizzera"
       }
     },
     "forecast_point_type": {
@@ -506,15 +506,15 @@
         "2": "Codice postale",
         "3": "Punto di interesse",
         "unknown_height": "Altitudine non disponibile",
-        "legacy": "Coordinate di base iniziali",
-        "invalid": "Selezione salvata non valida"
+        "legacy": "Coordinate di base",
+        "invalid": "Punto salvato non valido"
       }
     },
     "forecast_location_action": {
       "options": {
-        "keep": "Mantieni la località di previsione attuale",
-        "search": "Cerca codice postale, località o POI",
-        "base": "Torna alle coordinate di base iniziali"
+        "keep": "Mantieni la località attuale",
+        "search": "Cerca un codice postale, una località o un punto di interesse",
+        "base": "Torna alle coordinate di base"
       }
     }
   },
@@ -552,8 +552,8 @@
   },
   "issues": {
     "invalid_forecast_location": {
-      "title": "Controlla il luogo di previsione per {entry_title}",
-      "description": "Il luogo di previsione salvato non può essere letto. Le previsioni per questa voce non sono disponibili; misurazioni meteo, polline e allerte mantengono le proprie impostazioni.\n\n[Apri le impostazioni MeteoSwiss]({configuration_url}) e scegli **Configura** per **{entry_title}**. Seleziona un altro luogo di previsione oppure torna esplicitamente alle coordinate di base originali, quindi conferma la modifica. Questo avviso scompare dopo il salvataggio di impostazioni valide.\n\nMantieni la voce di integrazione esistente."
+      "title": "Scegli la località delle previsioni per {entry_title}",
+      "description": "Il punto salvato non è leggibile. Le previsioni per questa voce non sono disponibili. Le misure meteo, i pollini e le allerte mantengono le proprie impostazioni.\n\n[Apri le impostazioni di MeteoSwiss]({configuration_url}) e scegli **Configura** per **{entry_title}**. Scegli un nuovo punto o torna alle coordinate di base e conferma. Mantieni la voce esistente. L’avviso scompare dopo il salvataggio di impostazioni valide."
     },
     "wind_statistics_blocked": {
       "title": "Verificare le statistiche del vento",

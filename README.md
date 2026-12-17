@@ -2,9 +2,10 @@
 
 <img src="custom_components/meteoswiss/brand/icon.png" alt="Weather icon of the maintained fork" width="96" height="96">
 
-**Swiss weather, forecasts and natural-hazard warnings in Home Assistant,
-alongside pollen and air quality.** Use them in your own dashboards and
-automations, with bundled translations and a documented path for existing users.
+**Will it rain on tomorrow’s hike?** Check the hourly forecast for your
+destination while keeping your weather observations, pollen readings and
+warnings close to home. [Choose what each location controls](#four-places-what-each-one-is-used-for)
+or [set up the integration](docs/GETTING_STARTED.md).
 
 This fork continues [LNKtwo/ha-meteoswiss](https://github.com/LNKtwo/ha-meteoswiss)
 and brings reviewed corrections together in one maintained version. The original
@@ -12,6 +13,9 @@ project provides the foundation; its MIT licence and attribution are retained.
 This is an independent community project, not an official MeteoSwiss product.
 
 **Start with the [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest).**
+The [8.5.0 guide](docs/RELEASE_8.5.0.md) explains expected sunshine,
+optional PV forecasts and comparison with measured production in Energy.
+
 The [8.4.2 maintenance notes](docs/RELEASE_8.4.2.md) cover circular wind
 statistics and retained Recorder histories. The [8.4.1 notes](docs/RELEASE_8.4.1.md)
 cover startup during a current-weather outage.
@@ -72,7 +76,7 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 
 | Package | Required HA Core |
 |---|---|
-| Development branch and next release | 2026.12.2 or newer |
+| 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
 | 8.4.2 series, 8.4.1, 8.4.0 series, 8.3.6, 8.3.6b1, 8.3.5 and 8.3.5b1–b7 | 2026.11.0 or newer |
 | Earlier stable 8.3.4 | 2026.8.3 or newer |
 
@@ -89,58 +93,43 @@ show the stable release's minimum beside an installed beta; the
 
 ## Four places: what each one is used for
 
-**HA home, pollen measurements, weather measurements and weather forecasts can
-refer to four different places.** Each has a specific purpose:
+Imagine you are planning a hike. You want to know how warm it is at home now
+and whether you will need a rain jacket on the trail tomorrow.
 
-| Place | What it is used for | Example |
-|---|---|---|
-| **1. HA home location** | The HA base coordinates are used for **modelled air quality, modelled pollen and optional UV via Open-Meteo**. They also define the **MeteoSwiss weather-forecast location** when you keep or explicitly return to the original base coordinates. | Your configured home position in **Kloten**. |
-| **2. Pollen measurement station** | **Measured pollen concentrations** from the selected MeteoSwiss pollen station. Independent of weather measurements and weather forecasts. You might want to choose a station near your HA home location. | **Zürich (PZH)**. |
-| **3. Weather measurement station** | **Measured current temperature, wind, rain and other observations**, shown on the station device and its original weather entity. You might want to choose a station near your HA home location. | **Zürich/Kloten**. |
-| **4. Weather forecast location** | **ICON predictions:** hourly/daily forecasts, eight today/tomorrow sensors and calculated heating degree days. The separate forecast weather entity also shows the chosen point's **current model hour**, which is a prediction rather than a station measurement. | A selected town/postcode point or **Säntis** POI. |
+1. In **Settings → Devices & services → MeteoSwiss → Configure**, leave both
+   stations, the warning postcode and any current-weather coordinates as they are.
+2. Under **Forecast location**, choose **Search by postcode, place or point of interest**.
+   Search for your destination, check the category and elevation, then confirm.
+3. Use the **station** weather entity for current readings at home. On the
+   **forecast** device, check tomorrow’s hourly forecast for the hike.
+   [Choose the right entity for each card](docs/FORECAST_DISPLAY.md).
 
-The station weather row can also show a **modelled condition for the measuring station's own location**.
-Its numeric values remain measurements; the condition is identified separately
-as modelled. See [the source and failure behaviour](docs/STATION_WEATHER_CONDITION.md).
+**One entry has one forecast location.** Changing it also moves the sunshine,
+heating degree day and optional solar production forecasts, including the
+estimate in the Energy dashboard. If you rely on a home solar forecast, keep
+that entry pointed at your panels. Check warnings for the trail separately.
 
-Find nearby SwissMetNet stations on the official
-[MeteoSwiss measurement-network map](https://www.meteoswiss.admin.ch/services-and-publications/applications/measuring-networks.html),
-then select the station by name in HA. The [setup guide](docs/GETTING_STARTED.md#3-select-pollen-weather-and-warning-locations)
-also explains the map-link help included in stable 8.3.2.
+| Location | What it controls |
+|---|---|
+| **Home or base** | Modelled air quality, pollen and optional UV. Also the weather forecast until you select another point. |
+| **Pollen station** | Measured pollen concentrations. Choose the station that best represents your area. |
+| **Weather station** | Measured temperature, wind and rain. The [weather symbol](docs/STATION_WEATHER_CONDITION.md) is modelled for that station. |
+| **Forecast location** | Hourly and daily predictions, including the model estimate for the current hour. A postcode result uses the point assigned by the provider. |
 
-For example: **HA home in Kloten, pollen measurements from Zürich, weather
-measurements from Zürich/Kloten and weather forecasts for Säntis.** Changing
-the forecast to Säntis changes its ICON predictions and calculated HGT. The
-Kloten observations, selected pollen measurement station and modelled
-AQ/pollen/UV at the base location retain their own places.
+The **warning postcode** has a separate job. It selects the area for warnings.
+Typing a postcode into the forecast search leaves this setting unchanged.
 
-**Measured pollen and modelled pollen are different:** the pollen station
-supplies measurements; modelled pollen uses the base coordinates. If you choose
-an explicit forecast point, that point replaces the base location **only for
-the ICON weather forecast role**.
+With station observations, the base is your Home Assistant home location.
+With **Open-Meteo model at your coordinates**, the coordinates you enter set the
+base and supply modelled current weather. Change the HA home location in
+Home Assistant’s general settings.
 
-**Warnings use a separate warning postcode**, for example **8302** for Kloten.
-A postcode entered in the forecast search selects a forecast point; the warning
-postcode selects the warning area. Enter them independently, even when both
-are 8302. Choosing Säntis for the forecast does not move the warning postcode
-or establish warnings for that mountain. A town/postcode forecast point is a
-provider-assigned point, not the exact coordinates of your home.
-
-The alternative **Open-Meteo current-weather source** uses modelled current
-conditions at its entered coordinates in place of a weather measurement station.
-These entered coordinates also become that entry's base location for
-AQ/pollen/UV and its default weather forecast. An explicit forecast selection
-still changes only the ICON forecast role.
-
-The existing entry's **Configure (gear)** brings the **weather measuring
-station, measured-pollen station and forecast location into one dialog**,
-alongside the independent warning postcode. A postcode/town/POI search continues
-inside that flow; cancelling preserves previous choices. The HA home location
-remains a general HA setting. See the [unified settings and clock-change guide](docs/CALENDAR_AND_LOCATION_SETTINGS.md).
-
-The [selection guide](docs/FORECAST_LOCATION_SETUP.md) and
-[data/settings reference](docs/USAGE.md) explain the roles. The named
-forecast device/card change is covered in [display and migration](docs/FORECAST_DISPLAY.md).
+Find a station on the official
+[MeteoSwiss measurement-network map](https://www.meteoswiss.admin.ch/services-and-publications/applications/measuring-networks.html).
+See [first setup](docs/GETTING_STARTED.md#3-select-pollen-weather-and-warning-locations),
+[change or restore a forecast point](docs/FORECAST_LOCATION_SETUP.md#existing-entry),
+[settings and clock changes](docs/CALENDAR_AND_LOCATION_SETTINGS.md)
+and the [data reference](docs/USAGE.md).
 
 ## Why choose this fork?
 
@@ -172,10 +161,11 @@ Read the [plain-language overview](docs/GETTING_STARTED.md#what-this-fork-provid
 ## Quality goals: Bronze, Silver and Gold
 
 The [matrix](docs/QUALITY_SCALE.md) covers all **51 Home Assistant rules through
-Gold**: 20 Bronze, 10 Silver and 21 Gold. The
-[reviewed source](docs/COORDINATOR_CANONICAL_COMPLETION.md) includes the single
-canonical definition of all nine coordinators, native timing/privacy contracts,
-fixed-service lifecycle, complete metadata and four-language evidence.
+Gold**, comprising 20 Bronze, 10 Silver and 21 Gold. The
+[8.3.5 review](docs/COORDINATOR_CANONICAL_COMPLETION.md) covered the nine
+coordinators at that time, timing and privacy, service lifecycle, metadata
+and four languages. Version 8.5.0 adds a tenth, optional coordinator for
+[solar forecasts](docs/COORDINATOR_EXAMPLES.md#choose-the-existing-data-family).
 The earlier missed ninth-coordinator judgment and its concrete correction stay
 visible in the [dated evidence](docs/RELEASE_EVIDENCE_8.3.5.md).
 
@@ -214,8 +204,9 @@ The [developer guide](DEVELOPMENT.md#strict-type-checking) shows how to run them
 ## Release status
 
 The [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
-lists available packages. Follow the [8.4.2 update guide](docs/RELEASE_8.4.2.md#update-an-existing-installation)
-once that release appears there.
+lists available packages. Once 8.5.0 appears there, follow the
+[8.5.0 update guide](docs/RELEASE_8.5.0.md#update-an-existing-installation).
+Keep your existing MeteoSwiss entry when updating from 8.4.2 or 8.5.0b1.
 
 Stable 8.3.6 supports a direct update from 8.3.5 or 8.3.6b1. The
 [release evidence](docs/RELEASE_EVIDENCE_8.3.6.md) records the station and
@@ -237,7 +228,7 @@ package, repeated migration or new observation window is required.
   for today/tomorrow, including matching maximum-probability rain windows.
 - [Hourly solar radiation and gust forecasts](docs/FORECAST_SENSORS.md#solar-radiation-and-peak-gusts)
   in a 24-hour outlook.
-- The development version adds [forecast sunshine, photovoltaic module
+- Version 8.5.0 adds [forecast sunshine, photovoltaic module
   irradiance and electrical production](docs/FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes).
 - Active/upcoming weather and natural-hazard warnings through the MeteoSwiss
   postcode feed, with explicit feed availability. This includes flood (BAFU)
@@ -271,8 +262,10 @@ An existing installation must first be checked for its source and installed
 commit/version. Do not remove or recreate the integration/config entry.
 For installation or update:
 
-1. Back up Home Assistant and keep the recovery key. Existing users first read
-   the [migration and warning-consumer checks](docs/MIGRATION.md).
+1. Create and verify a full Home Assistant backup, download a copy and
+   keep the encryption key safe. To return to an earlier version,
+   [restore the backup](docs/RELEASE_8.5.0.md#restore-the-previous-version).
+   Existing users first read the [migration and warning-consumer checks](docs/MIGRATION.md).
 2. On **HA 2026.11+**, open **Settings → Marketplace**, acknowledge the community-code
    notice if prompted, and search for **MeteoSwiss**. Verify
    **martins-netizen/ha-meteoswiss**. For 8.3.4 on older HA, open **HACS**.
@@ -335,4 +328,3 @@ include the installed fork version/commit, HA version, relevant states and
 redacted logs. Do not upload full private backups or credentials.
 Existing development PRs remain the review record.
 Provider outages must remain distinguishable from a valid empty/no-danger value.
-

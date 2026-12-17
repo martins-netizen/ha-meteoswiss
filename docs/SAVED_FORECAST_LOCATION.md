@@ -1,34 +1,35 @@
 # Saved forecast location and ICON routing
 
-**Guide version:** 1.2 · **Updated:** 24 October 2026
-**Status:** included in the 8.3 runtime accepted as b4. Source clients,
-saved identities/height routing and the four-language setup/Configure flow
-are integrated. See [selection](FORECAST_LOCATION_SETUP.md) and
-[current release evidence](RELEASE_READINESS.md). Do not edit HA storage manually.
+Use **Configure** to [choose or restore your forecast location](FORECAST_LOCATION_SETUP.md#existing-entry).
+Home Assistant saves the selection with the existing entry. You can leave
+its storage files alone. The [release record](RELEASE_READINESS.md)
+documents earlier checks.
 
 ## What a selected location means
 
-A confirmed catalogue point supplies the location of the **weather forecast**.
-For example, a Säntis selection requests ICON forecasts for that point and its
-catalogue altitude. It does not turn Kloten observations into mountain weather.
+Suppose you have selected a point on tomorrow’s hiking route. After a
+restart, the forecast still refers to that destination. The measurements and
+warnings you configured for home remain there.
 
-| Data family | Location after an explicit forecast selection |
+| Data | Location |
 |---|---|
-| ICON hourly/daily forecasts, eight forecast scalars and calculated HGT | Selected catalogue point; known catalogue height sent explicitly |
-| MeteoSwiss observations and precipitation archive | Existing observation station |
-| Alternative modelled current weather | Existing configured base coordinates |
-| Modelled air quality/pollen and optional UV | Existing base coordinates, independently of the forecast POI |
-| Measured pollen | Existing measured-pollen station |
-| App v3 warnings | Separately confirmed existing warning postcode |
+| Hourly and daily weather, sunshine, radiation, gusts and calculated heating degree days | Selected forecast point, including its catalogue elevation when available |
+| Optional panel irradiance and production, including the Energy dashboard estimate | Same forecast point. For a home solar forecast, select the location of your panels. |
+| Weather observations and completed rain hours | Your observation station |
+| Alternative Open-Meteo current weather | The coordinates entered for current weather |
+| Modelled air quality, pollen and optional UV | Your base coordinates |
+| Measured pollen | Your pollen monitoring station |
+| Warnings | Your independently chosen warning postcode. Check warnings for the hiking route separately. |
 
-Global HA coordinates, existing entity/unique IDs, device groups and statistics
-are retained. Weather and forecast-derived entities expose a local
-forecast_location attribute with the selected name, category and catalogue
-height, or an invalid-selection status. Existing names are not automatically
-rewritten. An explicit POI forecast never supplies the current-condition
-fallback on the existing weather entity. Current-condition inputs and the
-existing measured-rain fallback still work. The legacy same-location forecast
-fallback remains unchanged when no selection has been saved.
+To verify the selection, open the forecast weather entity. Its
+`forecast_location` attribute shows the selected name, category and
+catalogue elevation when available. At the base location this attribute
+is absent. The original station weather entity keeps reporting current
+conditions for the station. See [how to choose the right card](FORECAST_DISPLAY.md).
+
+A forecast change preserves your Home Assistant home coordinates, existing
+entity and unique IDs, custom names and history. The forecast history follows
+the entry as you switch destinations.
 
 ## Offline, versioned selection contract
 
@@ -50,20 +51,20 @@ cryptographically authenticate a provider record.
 
 Ordinary setup and reload read this saved selection **without fetching the
 catalogue**. A temporary catalogue outage cannot move an already selected point.
-An entry with no forecast_location key follows the existing base-coordinate
-logic, including independent legacy-coordinate fallbacks. Polling-setting
-migration does not create or infer a forecast selection from the station or PLZ.
+An entry without a `forecast_location` key uses its base coordinates.
+For station observations these come from Home Assistant’s home location.
+For modelled current weather they come from the configured coordinates.
+Older entries fall back to Home Assistant independently for each missing
+coordinate. Polling migration leaves the selection alone.
 
-A present but invalid selection disables only the forecast request. It cannot
-silently fall back to HA coordinates or another point. Current observations,
-warnings and pollen retain their own availability. Diagnostics distinguish
-legacy, catalogue and invalid status. Recovery requires a valid explicit
-selection and reload; the reconfiguration dialog provides that user path.
-The storage package itself writes no selections into existing entries; the
-new dialog writes only after explicit confirmation. Old 8.2.0 does
-not understand this additive key: downgrading would restore that version's
-legacy forecast-location behaviour, so it is not a same-location rollback for
-an entry deliberately moved to a POI.
+If the saved selection is invalid, weather and solar forecasts for that entry
+are unavailable. Current observations, warnings and pollen retain their own
+availability. Diagnostics distinguish `legacy`, `catalogue` and `invalid`.
+
+To recover, open **Configure**. Choose a new forecast point or **Use the base
+coordinates again**, then confirm. This reloads the entry without deleting it.
+Version 8.2.0 ignored the added key, so a downgrade to that version used
+the original base even after a destination had been saved.
 
 ## Height and request/cache identity
 
@@ -98,14 +99,16 @@ Regression tests cover JSON round trips for all point roles, missing/zero/
 negative height, invalid selections, exact request parameters, elevation cache
 isolation, both current-weather providers, real HA setup/reload/unload,
 forecast-service output, local metadata, private diagnostics and recovery after
-a corrected selection. A [dated public-point client probe](evidence/selected_forecast_location_2026-10-23.json)
-at 18:42:00 UTC on 23 October 2026 returned 120 hourly rows and daily aggregates
-for Kloten postal code, Säntis, Gotthardpass and Albert-Heim-Hütte SAC using their
-catalogue heights. This is source/request compatibility evidence, not a
-forecast-accuracy comparison. The HA tests use controlled source responses; they are
-not a complete operator installation audit. The original October practical
-selection exercises are historical; later completed bounded operator reports
-are not reopened. Current dialogs have native regression evidence. The
-[canonical coordinator correction](COORDINATOR_CANONICAL_COMPLETION.md) and
-future stable packaging require no new source switch, location exercise or
-operator observation window; see the [stable guide](ACCEPTANCE_8.3.5.md).
+a corrected selection.
+
+**Historical source check, 23 October 2026.** The
+[dated provider probe](evidence/selected_forecast_location_2026-10-23.json)
+at 18:42:00 UTC returned 120 hourly rows and daily aggregates for a postal
+point and three points of interest using their catalogue heights.
+The original record preserves the public catalogue details. This checked
+request compatibility. Forecast accuracy and the operation of a particular
+Home Assistant installation were outside its scope.
+
+For the historical implementation and acceptance records, see the
+[coordinator review](COORDINATOR_CANONICAL_COMPLETION.md) and the
+[8.3.5 guide](ACCEPTANCE_8.3.5.md).

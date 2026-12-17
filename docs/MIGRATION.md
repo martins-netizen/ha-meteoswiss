@@ -77,9 +77,10 @@ references or use official completed-hour statistics where appropriate.
 Setup/reload removes only this integration's exact retired entity;
 it does not purge history or statistics.
 
-**The official precipitation archive remains.** Its statistic ID is
-`meteoswiss:<station>_precipitation_hourly`, for example
-`meteoswiss:klo_precipitation_hourly`. The provider timestamp marks the
+**The official precipitation archive remains.** Keep the existing statistic ID
+in your charts. To check it, find your measurement station's
+[hourly series](SENSORS.md#completed-hourly-precipitation-statistics) and compare
+the full ID with the one in your card. The provider timestamp marks the
 **end** of an hour, whereas HA stores the corresponding **start**, in UTC.
 For example, a provider reference of 12:00 UTC covers 11:00–12:00 UTC and is
 stored with a start of 11:00 UTC. Do not confuse a provider reference with an

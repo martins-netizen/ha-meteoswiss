@@ -1,19 +1,17 @@
 # Forecast sensors
 
-**Guide version:** 1.12 · **Updated:** 26 November 2026
-
-The daily summaries have been available since [8.3.0](RELEASE_8.3.0.md).
-[8.4.0](RELEASE_8.4.0.md) includes the two solar radiation sensors, the
-24-hour peak gust sensor and the corresponding hourly series.
+Planning tomorrow’s hike? Open **Settings → Devices & services → MeteoSwiss**
+and select the forecast device for your destination. Check the hourly weather
+for the hours you plan to walk. Check the [chance of rain](#what-does-an-80-probability-mean),
+[peak gusts](#solar-radiation-and-peak-gusts) and [expected sunshine](#sunshine-and-photovoltaic-module-planes).
+Changing the forecast leaves your warning area unchanged.
 
 ## What you get
 
-Eight daily summary sensors make the location forecast available to ordinary
-HA cards and automations. The hourly solar and wind outlooks are described below. They belong to
-the named forecast device alongside HGT and a separate forecast weather entity,
-retaining IDs and personal names. Names ship in
-English, German, French and Italian. No extra integration, API key or second
-forecast request is needed.
+The [eight daily summary sensors](RELEASE_8.3.0.md) give you four values each
+for today and tomorrow. They share the ICON request with the weather forecast,
+the calculated heating degree days (HGT) and the
+[solar radiation and gust sensors](RELEASE_8.4.0.md).
 
 | Sensor | Today | Tomorrow | Unit |
 |---|---|---|---|
@@ -22,30 +20,23 @@ forecast request is needed.
 | Precipitation | Whole-day forecast amount | Whole-day forecast amount | mm |
 | Highest hourly precipitation probability | Current and upcoming hours | All hours tomorrow | % |
 
-These are **predictions**, not measured daily records. Today's temperature
-extremes may already have occurred. Today's rainfall prediction includes the
-elapsed part of the day; it is not the amount still expected or already measured.
-Native aligned daily fields supply those three full-day values. They are never
-reconstructed from only the remaining rolling hours.
+At 14:25, today’s forecast rain amount includes the morning, even if the rain
+has already passed. The probability sensor considers the current and remaining
+hours. Use the hourly forecast to judge conditions during the hike itself.
+All times below are Swiss local time.
 
-**Complete Swiss calendar days:** Open-Meteo’s native daily buckets use one
-fixed UTC offset per response. If such a bucket does not match the Swiss
-midnight-to-midnight period, the source derives the affected day from complete
-hourly coverage of the **23, 24 or 25 physical hours** of that Swiss day. The
-same request includes the elapsed part of today. Daily scalar values, HGT and
-the weather entity share the validated result. Missing/invalid/gapped fields
-remain unknown independently, and zero remains zero. Attributes `aggregation`
-(`provider_daily` or `hourly_calendar_day`) and `day_hours` distinguish the basis.
-These are hourly-sampled model aggregates; no finer-resolution extrema are
-claimed. For the original b1/b2 limitation and its correction see
-[calendar-day behaviour](CALENDAR_AND_LOCATION_SETTINGS.md).
+A Swiss calendar day can have 23, 24 or 25 hours. If the provider’s day does
+not match the local day, the integration uses all hours from midnight to
+midnight. A gap leaves the affected value unknown. The `day_hours` and
+`aggregation` attributes show the day length and whether a value came from
+the daily summary (`provider_daily`) or the hourly forecast
+(`hourly_calendar_day`). See [how clock changes work](CALENDAR_AND_LOCATION_SETTINGS.md).
 
-The source remains **MeteoSwiss ICON Seamless via Open-Meteo**, at the existing
-forecast location. An explicitly saved catalogue point routes these sensors and calculated HGT; local forecast_location attributes identify
-its name, category and height. The translated setup/Configure dialog selects it; see [the selection guide](FORECAST_LOCATION_SETUP.md)
-and [saved-location contract](SAVED_FORECAST_LOCATION.md). Warning postcode,
-forecast location and observation station
-have distinct purposes; see [getting started](GETTING_STARTED.md).
+The source is **MeteoSwiss ICON Seamless via Open-Meteo**.
+Use [Configure](FORECAST_LOCATION_SETUP.md) to change the forecast point.
+For a saved catalogue point, `forecast_location` identifies the place,
+category and elevation. See [saved locations](SAVED_FORECAST_LOCATION.md)
+and [getting started](GETTING_STARTED.md).
 
 ## Solar radiation and peak gusts
 
@@ -80,73 +71,85 @@ the [Open-Meteo MeteoSwiss ICON data](https://open-meteo.com/en/docs/meteoswiss-
 
 ## Sunshine and photovoltaic module planes
 
-In development, the forecast device shows expected sunshine today and tomorrow
-in hours. Today's sensor has a `daily_forecast` series with up to five
-calendar days. The regular ICON request includes the sunshine fields.
+From 8.5.0, **Expected sunshine duration today** and **Expected sunshine
+duration tomorrow** show hours of sunshine. Today’s `daily_forecast` covers
+up to five Swiss calendar days. These estimates use the usual ICON request.
+You can use them without solar panels.
 
-To add photovoltaic module forecasts, enable **Forecast irradiance on PV
-modules** under **Configure**. Enter the inclination from horizontal and the
-compass bearing of each module face. The defaults are 10° with bearings 90°
-(east) and 270° (west). Both forecasts use the configured weather forecast
-location.
+**Check the forecast location before estimating rooftop production.** If you
+selected a hiking destination, [switch back to the location of your panels](FORECAST_LOCATION_SETUP.md#existing-entry).
+The optional solar forecast and the Energy dashboard use the same point as
+the weather forecast.
 
-Each plane supplies an irradiance sensor in W/m² with `hourly_forecast`
-for 24 physical hours starting with the current clock hour and an irradiation
-sensor in kWh/m² with `daily_forecast` for up to five calendar days.
-Today's total includes model values for the elapsed part of the day. Partial
-days have a null value. Open-Meteo projects the direct light onto the module
-surface using the solar position and adds diffuse and reflected light.
-The module forecasts have their own hourly requests, one per distinct
-orientation and tilt.
+1. Open **Configure** on the existing entry and turn on **Forecast irradiance
+   on PV modules**.
+2. A *plane* is a group of panels with the same tilt and direction. Enter
+   **Module tilt A** from horizontal and **Module azimuth A** clockwise from
+   north. Repeat for plane B.
+   The defaults are 10° tilt for both planes, with A facing east (90°) and B
+   west (270°).
+3. For one roof face, enter the same tilt and direction for both planes and
+   leave B’s installed capacity blank. Identical orientations share one
+   hourly Open-Meteo request. For two different orientations, each has its
+   own request.
+
+The **irradiance** sensor shows mean solar power on the panels this hour
+in W/m². Its `hourly_forecast` spans 24 hours. **Irradiation** is the energy
+per square metre over the day in kWh/m². The `daily_forecast` covers up to
+five calendar days. A partial day has no total.
 
 ### Electrical production
 
-To enable the electrical forecast, enter the **Installed module capacity
-(kWp)** for each applicable plane in the same configuration dialog. Use the
-total DC nameplate capacity of the modules assigned to that plane. A plane
-with a blank or zero capacity still provides its irradiance forecast.
+Enter **Installed module capacity A (kWp)** and, if needed, **Installed module
+capacity B (kWp)**. Use the rated DC power for each plane. A blank or zero
+capacity leaves the sunlight forecast available and excludes that plane from
+electrical production.
 
-**System losses (%)** accepts values from 0 to 100 and applies to both planes.
-Leaving it blank uses a 14% loss assumption. An optional **Inverter output
-limit (kW)** caps the combined hourly production. Individual plane forecasts
-include the configured losses and give the contribution before the shared
-inverter cap. The estimate reuses the existing irradiance forecast. Tree or
-chimney shade and module temperature can only be reflected in the fixed loss
-setting.
+Set **System losses (%)** for both planes. Enter 0–100% or leave the field
+blank for 14%. The optional **Inverter output limit (kW)** caps the combined
+output after losses. Leave it blank or enter zero for no limit. Select
+**Keep the current location** if the point already matches your
+panels and submit the form.
 
-The forecast device provides electrical production in kWh for the next full
-clock hour and for today, per plane and for the combined system. At 14:25 the
-next-hour state covers 15:00–16:00. The `hourly_forecast` attribute begins with
-14:00–15:00 and spans 24 physical hours. The `daily_forecast` attribute gives
-values for up to five complete Swiss calendar days. Today's estimate includes
-forecast values for the elapsed hours. The combined forecast uses planes
-with a configured capacity and requires each of them to have a value for the
-interval. Incomplete intervals have a null value and a valid night-time zero
-remains zero.
+**Example for a single roof face.** At 14:25, you want to know how much
+electricity your roof could generate between 15:00 and 16:00. Suppose the
+forecast for a 4.0 kWp array averages 500 W/m² for that hour. That is half the
+reference irradiance of 1,000 W/m². With 10% losses and no inverter limit,
+the estimate is **4.0 kW × 0.50 × 0.90 × 1 h = 1.80 kWh**.
+Actual production can vary as shade and panel temperature change.
+
+| At 14:25 | What the forecast covers |
+|---|---|
+| **Total PV yield (next hour)** | 15:00–16:00. This is the second value in `hourly_forecast`, which starts at 14:00. |
+| **Total PV yield (today)** | The entire calendar day, including estimates for the hours already past. |
+| Individual plane yields | Production after losses, before the shared inverter limit. |
+
+Production estimates are in kWh. The 24-hour series starts with the current
+hour. The daily series covers up to five days. A combined hour needs a value
+from every plane with a positive capacity. Missing hours leave gaps and
+incomplete days have no total. A night-time forecast of zero is valid.
 
 To show the forecast alongside measured production, open **Settings →
-Dashboards → Energy**, edit the existing solar production entry, and choose
-**MeteoSwiss** under **Solar production forecast**. The solar production
-entry uses your inverter or energy meter for measured energy. The forecast
-sensors are also available in regular dashboards and automations.
+Dashboards → Energy** and edit the existing solar production entry. Under
+**Solar production forecast**, select the checkbox for your MeteoSwiss
+entry once for the combined forecast and save. It may show a custom name.
+Keep your inverter or meter as the source of measured energy. The forecast
+sensors also work on regular dashboards and in automations without a meter.
 
 ## What does an 80% probability mean?
 
-The sensor contains the highest **single hourly probability** in its period.
-It is not the probability of rain at any time during the entire day, an average,
-or a probability obtained by combining hourly values. Today considers the
-current and later hours, so an elapsed morning peak drops out in the afternoon.
+Suppose you plan to finish your hike by noon. **Highest hourly precipitation
+probability tomorrow** shows **80%**. Open the sensor and check `peak_start`
+and `peak_end`. If the peak is **14:00–15:00**, the 80% applies to that hour.
+Check the morning hours separately. They may still have rain in the forecast.
 
-The matching time appears in attributes. State `80` with
-`peak_start: 2026-10-23T14:00:00+02:00` and
-`peak_end: 2026-10-23T15:00:00+02:00` means **80% between 14:00 and 15:00**.
-It does not promise rain starts at 14:00. Adjacent equally high hours form one
-window. Separate equally high windows are all retained in `peak_periods`;
-`peak_start`/`peak_end` describe the first one. A complete series with 0% returns
-numeric zero and no peak time. Missing or invalid hours produce `unknown`.
+Adjacent hours tied for the highest probability form one window.
+`peak_periods` lists all tied windows, while `peak_start` and `peak_end`
+describe the first. A complete series with a maximum of 0% has no peak time.
+Missing or invalid hours produce `unknown`.
 
 [Open-Meteo's hourly convention](https://open-meteo.com/en/docs) assigns
-precipitation probability to the **preceding hour**: a row stamped 15:00 describes
+precipitation probability to the **preceding hour**. A row stamped 15:00 covers
 14:00–15:00. Tomorrow's 00:00 row closes today's last hour. The calculation uses
 physical UTC hours and Swiss calendar boundaries, including 23-/25-hour days.
 Local times carry UTC offsets to distinguish repeated hours.
@@ -154,13 +157,13 @@ Local times carry UTC offsets to distinguish repeated hours.
 ## Attributes and availability
 
 Find entities under **Settings → Devices & services → MeteoSwiss**. Inspect
-attributes in **Settings → Tools → States**. Entity IDs depend on your HA
-language and personal renaming; the internal keys below are stable.
+attributes in **Settings → Tools → States**. The table below covers the
+eight daily summary sensors. Entity IDs vary with language and personal names.
 
 | Attribute | Meaning |
 |---|---|
 | `value_type` | Always `forecast`, distinguishing predictions from observations. |
-| `forecast_date` | Target date in Europe/Zurich. |
+| `forecast_date` | Target date in Swiss local time. |
 | `forecast_period` | `full_day`, or `remaining_hours` for today's probability. |
 | `source` | MeteoSwiss ICON Seamless via Open-Meteo. |
 | `fetched_at` | Snapshot retrieval time in UTC, not model issuance time. |
@@ -181,48 +184,33 @@ Unloading the entry removes those listeners.
 
 ## Calculated HGT follows the Swiss day
 
-Calculated **HGT 12/20 today (forecast)** is a separate entity on the forecast
-device. Approved source #131 publishes its registered value and
-`daily_mean_temperature` at Swiss midnight, rather than waiting for the next
-hourly source update. It selects the new day from the existing daily snapshot
-using `Europe/Zurich`, independently of the server or HA display timezone and
-with the actual 23-/25-hour clock-change days.
+Look for **Heating degree days 12/20 today (forecast)** on the forecast
+device. For the last measured day, look for **Heating degree days 12/20
+last observed day** in the [station data](HGT_OGD_PLAN.md).
 
-One entity-owned local callback is active after the entity is added with a
-successful nonempty snapshot. A source update replaces it; failed/empty data
-cancels it, successful recovery schedules it again, and removal cancels it.
-An invalidated queued callback cannot publish or rearm after removal. The
-clock also works when entry polling is disabled and makes no provider request.
+At midnight Swiss time, the sensor selects the new day’s mean temperature
+from the saved forecast. This works across clock changes and even when
+polling is disabled. A missing mean leaves the new value unknown.
+The HGT sensor follows the success of the last forecast update. The
+three-hour limit for the eight daily summary sensors applies separately.
 
-The HGT sensor retains its existing coordinator-success availability; the
-three-hour scalar-sensor age limit described above is not newly applied to it.
-Its HGT 12/20 formula, IDs, unit, lack of a statistics state class and explicit
-obsolete-archive cleanup remain. It is still a forecast, not official measured
-HGT. A missing new-day mean produces the existing missing-value result rather
-than repeating yesterday as a fresh observation. See the
-[source-correction record](COORDINATOR_CANONICAL_COMPLETION.md) for the
-reproduced defect and validation boundary. Native
-[registered-state regressions](../tests/test_forecast_hgt_state_clock.py) cover
-the local clock and its lifecycle on the supported Core fixtures.
+See the [calculation history](COORDINATOR_CANONICAL_COMPLETION.md) and
+[clock tests](../tests/test_forecast_hgt_state_clock.py) for technical details.
 
 ## Cards, automations and history
 
-Use an ordinary entity card or numeric-state condition with the numeric sensor.
-A template can show probability plus `peak_start`/`peak_end`; use `peak_periods`
-to display every tied window. Check `has_value(entity_id)` before formatting
-numbers, and handle an empty peak list.
+To show the rain forecast on a dashboard, add the highest hourly precipitation
+probability sensor to an entity card. A template can show `peak_start` and
+`peak_end` or list all tied windows from `peak_periods`. Check
+`has_value(entity_id)` before formatting numbers and handle an empty list.
 
-Keys are `forecast_<metric>_<day>`, where `<day>` is `today`/`tomorrow` and
-`<metric>` is `maximum_temperature`, `minimum_temperature`, `precipitation` or
-`probability`. Unique IDs include the config-entry ID. Reloads retain entity
-IDs; no retained observation, weather or statistic ID is changed.
+The eight daily sensors use `forecast_<metric>_<day>` as internal keys.
+The day is `today` or `tomorrow`. The metric is `maximum_temperature`,
+`minimum_temperature`, `precipitation` or `probability`. Choose the entity
+from your forecast device to get its actual Home Assistant ID.
 
-These sensors have **no measurement/total state class**. Their target date moves
-at midnight and predictions change during the day; they must not become measured
-daily totals or long-term rainfall statistics. Normal Recorder history can show
-how a prediction changed. For measured rainfall use the
-[official hourly statistics](SENSORS.md#completed-hourly-precipitation-statistics).
-In the released display correction, forecast cards/actions for an explicit
-catalogue selection use the new forecast weather entity. The original weather
-entity retains current conditions and its ID. Without a catalogue selection,
-its legacy forecast interface remains available; see [migration](FORECAST_DISPLAY.md).
+Recorder history shows how the prediction changed. The target day changes
+at midnight, so these sensors have no measurement or total state class.
+For measured rainfall, use the [official hourly statistics](SENSORS.md#completed-hourly-precipitation-statistics).
+For weather cards and `weather.get_forecasts`, see
+[which entity to use](FORECAST_DISPLAY.md).
