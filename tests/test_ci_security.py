@@ -25,8 +25,8 @@ def secure_environment(monkeypatch):
     versions = {
         "pip": "26.2.2",
         "certifi": "2026.10.19",
-        "homeassistant": "2026.11.0",
-        "uv": "0.13.6",
+        "homeassistant": "2026.12.2",
+        "uv": "0.13.8",
     }
 
     def installed_version(name):
@@ -67,7 +67,7 @@ def test_rejects_stale_wrong_minor_or_prerelease_python(secure_environment, monk
 def test_installed_rejects_stale_or_prerelease_ca_bundle(secure_environment, certifi):
     secure_environment["certifi"] = certifi
     with pytest.raises(security.SecurityBaselineError):
-        security.check_security("installed", "2026.11.0")
+        security.check_security("installed", "2026.12.2")
 
 
 @pytest.mark.parametrize("value", [None, "", "false", "0"])
@@ -79,15 +79,15 @@ def test_uv_requires_offline_mode_even_when_patched(secure_environment, monkeypa
     else:
         monkeypatch.setenv("UV_OFFLINE", value)
     with pytest.raises(security.SecurityBaselineError, match="UV_OFFLINE"):
-        security.check_security("installed", "2026.11.0")
+        security.check_security("installed", "2026.12.2")
 
 
 @pytest.mark.parametrize(
     "ha,uv",
     [
         ("2026.8.3", "0.11.31"),
-        ("2026.11.0", "0.11.31"),
-        ("2026.11.0", "0.12.23"),
+        ("2026.12.2", "0.11.31"),
+        ("2026.12.2", "0.12.23"),
         ("2026.11.2", "0.13.3"),
     ],
 )
@@ -106,12 +106,12 @@ def test_installed_ha_must_match_the_matrix(secure_environment):
 def test_missing_required_distribution_fails_closed(secure_environment, name):
     del secure_environment[name]
     with pytest.raises(security.SecurityBaselineError, match="missing"):
-        security.check_security("installed", "2026.11.0")
+        security.check_security("installed", "2026.12.2")
 
 
 def test_installed_ha_uses_patched_uv(secure_environment):
-    report = security.check_security("installed", "2026.11.0")
-    assert report["uv"] == "0.13.6"
+    report = security.check_security("installed", "2026.12.2")
+    assert report["uv"] == "0.13.8"
     assert report["UV_OFFLINE"] == "true"
 
 
@@ -120,9 +120,16 @@ def test_advertised_minimum_matches_ci_and_fixture_pins():
     minimum = json.loads((root / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
     workflow_path = root / ".github/workflows/ci.yml"
     workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-    matrix = workflow["jobs"]["compatibility"]["strategy"]["matrix"]["include"]
+    job = workflow["jobs"]["compatibility"]
+    matrix = job["strategy"]["matrix"]["include"]
+    assert job["name"] == "HA ${{ matrix.ha }}${{ matrix.suffix }}"
+    assert {case["requirements"]: case["suffix"] for case in matrix} == {
+        "requirements_test_min.txt": " (minimum)",
+        "requirements_test.txt": "",
+    }
     fixtures = {case["requirements"]: case["ha"] for case in matrix}
     assert len(matrix) == 2
+    assert minimum == "2026.12.2"
     assert fixtures["requirements_test_min.txt"] == minimum
     assert security.stable_version(fixtures["requirements_test.txt"]) >= security.stable_version(minimum)
     for lock_name, ha in fixtures.items():
@@ -138,7 +145,7 @@ def test_advertised_minimum_matches_ci_and_fixture_pins():
 def test_newer_final_releases_are_accepted(secure_environment, monkeypatch):
     secure_environment.update(pip="27.0", certifi="2026.10.23", uv="0.13.5")
     monkeypatch.setattr(security.sys, "version_info", (3, 14, 11, "final", 0))
-    assert security.check_security("installed", "2026.11.0")["uv"] == "0.13.5"
+    assert security.check_security("installed", "2026.12.2")["uv"] == "0.13.5"
 
 
 def test_cli_failure_is_nonzero_and_does_not_expose_paths(secure_environment, monkeypatch, capsys):

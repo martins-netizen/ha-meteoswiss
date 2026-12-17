@@ -35,19 +35,27 @@ def raw(payload):
 
 
 def locks(root, first="sample==1.0", second="sample==1.0"):
-    for path, pin in zip(audit.LOCKS, (first, second, first), strict=True):
+    for path, pin in zip(audit.LOCKS, (first, second, first, first), strict=True):
         (root / path).write_text(pin + " --hash=sha256:" + HASH + "\n")
 
 
 def test_real_lock_inventory_includes_all_host_platforms():
     counts, packages = audit.locked_packages(audit.ROOT)
     assert counts == {
-        "requirements_test.txt": 137, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
+        "requirements_test.txt": 139, "requirements_test_min.txt": 139, "requirements_typing.txt": 6,
+        "requirements_ci_build.txt": 5,
     }
-    assert len(packages) == 155
+    assert len(packages) == 149
+    for pair in (("pip", "26.3.1"), ("setuptools", "84.2.1"), ("wheel", "0.48.0"),
+                 ("poetry-core", "2.5.0"), ("cython", "3.3.2")):
+        assert packages[pair] == ["requirements_ci_build.txt"]
     assert packages[("mypy", "2.4.0")] == ["requirements_typing.txt"]
-    assert ("homeassistant", "2026.11.0") in packages
-    assert ("homeassistant", "2026.12.0") in packages
+    both_locks = ["requirements_test.txt", "requirements_test_min.txt"]
+    for name in ("homeassistant", "pytest-homeassistant"):
+        assert packages[(name, "2026.12.2")] == both_locks
+    assert packages[("meteorjson", "3.13.0")] == both_locks
+    assert packages[("meteorjson-orjson", "0.1.0")] == both_locks
+    assert packages[("orjson", "3.13.0")] == both_locks
     assert any(name.startswith("pyobjc-") for name, _ in packages)
     assert any(name.startswith("winrt-") for name, _ in packages)
 
@@ -409,7 +417,23 @@ def test_ci_requires_advisories_and_daily_job_uses_identical_audit_steps():
         assert (subprocess.run(["bash", "-c", step["run"]], env=env).returncode == 0) is (result == "success")
     assert step["env"]["ADVISORIES"] == "${{ needs.advisories.result }}"
     assert ci["permissions"] == daily["permissions"] == {"contents": "read"}
-    assert ci["jobs"]["advisories"]["steps"] == daily["jobs"]["advisories"]["steps"]
+    regular = ci["jobs"]["advisories"]
+    assert regular["needs"] == "compatibility" and regular["if"] == "${{ !cancelled() }}"
+    steps = regular["steps"]
+    original = daily["jobs"]["advisories"]["steps"]
+    # Same bootstrap, parser and full scan. Only the regular job can evaluate a receipt.
+    assert steps[1:-1] == original[:-1]
+    assert steps[0]["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "github.token" not in str(steps[1:]) and "github.token" not in str(original)
+    assert "check_isolation_review" not in str(original)
+    assert steps[-1]["name"] == original[-1]["name"]
+    assert original[-1]["run"] + " || status=$?" in steps[-1]["run"]
+    assert original[-1]["run"].startswith("python -m scripts.check_dependency_advisories --json > ")
+    assert steps[-1]["run"].count("python -m scripts.check_dependency_advisories") == 1
+    assert 'expiry=$(python -I -S scripts/check_isolation_review.py)' in steps[-1]["run"]
+    assert steps[-1]["id"] == "audit"
+    assert regular["outputs"]["decision"] == "${{ steps.audit.outputs.decision }}"
+    assert not any(step.get("continue-on-error") for step in steps)
     assert ci["jobs"]["advisories"]["timeout-minutes"] == 15
     assert ci["jobs"]["compatibility"]["env"]["UV_OFFLINE"] == "true"
     trigger = daily.get("on", daily.get(True))

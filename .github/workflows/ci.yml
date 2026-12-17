@@ -19,11 +19,38 @@ concurrency:
 jobs:
   advisories:
     name: Test dependency advisories
+    needs: compatibility
+    outputs:
+      decision: ${{ steps.audit.outputs.decision }}
+    # A broken matrix must still run the full audit. It cannot claim an exception.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       UV_OFFLINE: "true"
     steps:
+      - name: Read commit review metadata before checkout
+        id: review
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+        env:
+          REVIEW_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Never execute repository code with this token. No redirects or pagination.
+          [[ "$REVIEW_SHA" =~ ^[0-9a-f]{40}$ ]]
+          out="$RUNNER_TEMP/commit-review.json"
+          url="https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$REVIEW_SHA/comments?per_page=100"
+          if code=$(curl -q -fsS --proto '=https' --max-time 20 --max-filesize 1048576 \
+              -H @- -H 'Accept: application/vnd.github+json' \
+              -o "$out" -w '%{http_code}' "$url" <<< "Authorization: Bearer $GH_TOKEN") && [[ "$code" == 200 ]]; then
+            digest=$(sha256sum "$out" | cut -d ' ' -f 1)
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            echo "Read review metadata for $REVIEW_SHA"
+          else
+            rm -f -- "$out"
+            echo "Review metadata unavailable. Only a clean audit can pass."
+          fi
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,7 +67,30 @@ jobs:
           python scripts/check_test_lockfiles.py compiler > "$RUNNER_TEMP/meteoswiss-audit-parser.txt"
           python -m pip install --disable-pip-version-check --require-hashes --no-deps -r "$RUNNER_TEMP/meteoswiss-audit-parser.txt"
       - name: Check every package version in the HA and typing locks
-        run: python -m scripts.check_dependency_advisories --json > "$RUNNER_TEMP/meteoswiss-dependency-audit.json"
+        id: audit
+        env:
+          REVIEW_DIGEST: ${{ steps.review.outputs.digest }}
+          MATRIX_RESULT: ${{ needs.compatibility.result }}
+          MINIMUM_RECEIPT: ${{ needs.compatibility.outputs.minimum }}
+          CURRENT_RECEIPT: ${{ needs.compatibility.outputs.current }}
+          REVIEW_ACTOR: ${{ github.triggering_actor }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          python -m scripts.check_dependency_advisories --json > "$RUNNER_TEMP/meteoswiss-dependency-audit.json" || status=$?
+          if [[ "$status" == 0 ]]; then
+            expiry=$(( $(date -u +%s) + 86400 ))
+          else
+            echo "Full advisory audit exited with $status"
+            [[ "$status" == 1 ]] || exit "$status"
+            CHECKED_SHA=$(git rev-parse HEAD)
+            CHECKED_TREE=$(git rev-parse 'HEAD^{tree}')
+            export CHECKED_SHA CHECKED_TREE
+            expiry=$(python -I -S scripts/check_isolation_review.py)
+          fi
+          [[ "$expiry" =~ ^[1-9][0-9]{9}$ ]]
+          echo "decision=$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$expiry" >> "$GITHUB_OUTPUT"
 
   lockfiles:
     name: Universal test locks
@@ -68,15 +118,22 @@ jobs:
         run: python scripts/check_test_lockfiles.py verify
 
   compatibility:
-    name: HA ${{ matrix.ha }}
+    name: HA ${{ matrix.ha }}${{ matrix.suffix }}
+    outputs:
+      minimum: ${{ steps.isolation.outputs.minimum }}
+      current: ${{ steps.isolation.outputs.current }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - ha: '2026.11.0'
+          - ha: '2026.12.2'
+            suffix: ' (minimum)'
             requirements: requirements_test_min.txt
-          - ha: '2026.12.0'
+            role: minimum
+          - ha: '2026.12.2'
+            suffix: ''
             requirements: requirements_test.txt
+            role: current
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -94,56 +151,18 @@ jobs:
         with:
           python-version: "3.14"
           check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            ${{ matrix.requirements }}
-            requirements_ci_security.txt
-            requirements_typing.txt
+          cache: ''
 
       - name: Check Python and pip before installing dependencies
         run: python scripts/check_ci_security.py bootstrap
 
-      - name: Install test dependencies
-        run: >-
-          python -m pip install --disable-pip-version-check
-          --require-hashes
-          --constraint requirements_ci_security.txt
-          -r "${{ matrix.requirements }}"
-
-      - name: Check installed test dependency graph
-        run: python -m pip check
-
-      - name: Check installed security baseline and offline uv policy
-        run: python scripts/check_ci_security.py installed --ha-version "${{ matrix.ha }}"
-
-      - name: Compile Python sources
-        run: python -m compileall -q custom_components/meteoswiss tests
-
-      - name: Check bundled translations and versions
-        run: python scripts/check_translations.py
-
-      - name: Run regression tests with line and branch coverage
-        run: |
-          quality_prefix="$(python scripts/check_quality_rules.py prepare)"
-          pytest -q --cov=custom_components.meteoswiss --cov-branch \
-            --cov-report=term-missing --cov-report=json:coverage.json \
-            --junitxml="$(python scripts/check_quality_rules.py junit-path)" \
-            --junit-prefix="$quality_prefix"
-
-      - name: Enforce per-module coverage and report the whole integration
-        run: python scripts/check_quality_coverage.py >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify the 51-rule evidence index against this native run
-        run: python scripts/check_quality_rules.py verify
-
-      - name: Check the integration and retry contract with strict mypy
-        if: matrix.requirements == 'requirements_test.txt'
-        run: |
-          python -m pip install --disable-pip-version-check --only-binary :all: --require-hashes \
-            --constraint requirements_ci_security.txt -r requirements_test.txt -r requirements_typing.txt
-          python -m pip check
-          python -m mypy --strict --explicit-package-bases --follow-imports=silent \
-            custom_components/meteoswiss tests/typing/retry_contract.py
+      - name: Run the full HA suite and quality checks in the isolated fixture
+        id: isolation
+        env:
+          ROLE: ${{ matrix.role }}
+          HA_VERSION: ${{ matrix.ha }}
+          LOCKFILE: ${{ matrix.requirements }}
+        run: bash .github/ha-isolation/run.sh "$ROLE"
 
   hassfest:
     runs-on: ubuntu-latest
@@ -163,7 +182,7 @@ jobs:
           -v "$PWD:/github/workspace:ro"
           ghcr.io/home-assistant/hassfest@sha256:4b1adfb1e0a37710af0390708eb8000230b80b2193ccffbeed0a901fa9765181
 
-  # Preserve the required branch-protection check name while testing both HAs.
+  # Preserve the required branch-protection check name for both compatibility jobs.
   tests:
     if: always()
     needs: [compatibility, hassfest, lockfiles, advisories]
@@ -177,3 +196,14 @@ jobs:
           LOCKFILES: ${{ needs.lockfiles.result }}
           ADVISORIES: ${{ needs.advisories.result }}
         run: test "$COMPATIBILITY" = success && test "$HASSFEST" = success && test "$LOCKFILES" = success && test "$ADVISORIES" = success
+      - name: Require an unexpired decision from this exact attempt
+        env:
+          DECISION: ${{ needs.advisories.outputs.decision }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:"
+          [[ "$DECISION" == "$prefix"* ]]
+          expiry=${DECISION#"$prefix"}
+          [[ "$expiry" =~ ^[1-9][0-9]{9}$ ]]
+          [[ $(date -u +%s) -lt "$expiry" ]]

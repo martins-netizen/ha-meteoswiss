@@ -72,13 +72,14 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 
 | Package | Required HA Core |
 |---|---|
+| Development branch and next release | 2026.12.2 or newer |
 | 8.4.2 series, 8.4.1, 8.4.0 series, 8.3.6, 8.3.6b1, 8.3.5 and 8.3.5b1–b7 | 2026.11.0 or newer |
 | Earlier stable 8.3.4 | 2026.8.3 or newer |
 
-The 2026.11 baseline addresses known vulnerabilities in libraries pinned by
-older Core versions. Keep Core maintained; the minimum is not permanent
-security clearance. CI checks **2026.11.0** and **2026.12.0** with matching
-fixtures. [Support rationale](DEVELOPMENT.md#supported-home-assistant-versions).
+**Update Home Assistant Core to 2026.12.2 or newer** for the
+[JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/),
+even if you keep your existing MeteoSwiss release. The minimum and current
+[CI environments](DEVELOPMENT.md#supported-home-assistant-versions) both use 2026.12.2.
 
 On supported HA, open **Settings → Marketplace**, search **MeteoSwiss** and
 check **martins-netizen/ha-meteoswiss**. Existing HACS installations migrate
@@ -223,8 +224,8 @@ forecast checks on 8.3.6b1 and the subsequent upgrade to stable 8.3.6.
 The [cumulative release notes](docs/RELEASE_8.3.5.md) cover measured HGT, consented
 obsolete-forecast cleanup, circular wind history, translated names/shared
 lifecycle, bounded precipitation, diagnostics privacy and local state clocks.
-The minimum remains **2026.11.0**, current compatibility **2026.12.0**. An older
-HA can consult 8.3.4's [tagged setup guide](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md).
+For historical 8.3.4 installations, see the
+[tagged setup guide](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md).
 Completed b3 cleanup and b5/b6/b7 operator reports stay closed; no intermediate
 package, repeated migration or new observation window is required.
 

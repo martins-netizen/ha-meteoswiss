@@ -33,9 +33,9 @@ follows solely from this promotion; documentation changes no HA installation.
    protection. External PRs follow the [unprivileged CodeQL review procedure](CODEQL_FORK_REVIEW.md);
    a skipped analysis is not a successful security scan.
 3. Follow the [local compatibility checks](../DEVELOPMENT.md#local-compatibility-checks)
-   in separate environments for `requirements_test_min.txt` (HA 2026.11.0)
-   and `requirements_test.txt` (HA 2026.12.0). Use the matching official test
-   package in both environments.
+   in separate environments for `requirements_test_min.txt` and
+   `requirements_test.txt`. Both currently use HA and the official test package
+   at 2026.12.2. Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.2`.
    Apply the Python/pip bootstrap,
    hash-checked generated lockfiles, `pip check`, certifi constraint,
    installed-version check and offline uv policy before
@@ -50,8 +50,11 @@ follows solely from this promotion; documentation changes no HA installation.
    Keep the tested minimum aligned with `hacs.json` and review transitive
    dependency updates explicitly.
    The required `tests` gate also requires the complete
-   [test-lock advisory check](DEPENDENCY_ADVISORIES.md). Active advisories and
-   unknown results block it; the daily/manual audit uses identical steps.
+   [test-lock advisory check](DEPENDENCY_ADVISORIES.md). The daily/manual audit
+   always fails on active advisories or unknown results. Regular CI can consider
+   only the [documented owner decision](DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
+   for the exact isolated fixture. Recheck the source, both roles, the audit
+   and the decision deadline immediately before merging or releasing.
    Resolve service outages or coordinate a compatible input/lock update without
    ignoring advisories, overriding HA pins or dropping platform selections.
 4. Before release, verify the installed source/commit and create a restorable

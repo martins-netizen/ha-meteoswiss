@@ -19,7 +19,10 @@ from packaging.utils import InvalidName, canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from scripts.check_ci_security import SecurityBaselineError, check_security
-from scripts.check_test_lockfiles import LOCKS, ROOT, LockfileError, parse_lock
+from scripts.check_test_lockfiles import LOCKS as TEST_LOCKS
+from scripts.check_test_lockfiles import ROOT, LockfileError, parse_lock
+
+LOCKS = (*TEST_LOCKS, "requirements_ci_build.txt")
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_LOCK_BYTES = 4 * 1024 * 1024

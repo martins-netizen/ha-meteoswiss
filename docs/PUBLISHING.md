@@ -1,5 +1,14 @@
 # Publish the maintained fork
 
+## Next release
+
+Check that `hacs.json`, the minimum CI job and the
+[installation guide](GETTING_STARTED.md) all specify Core **2026.12.2**.
+Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.2` on the reviewed
+commit and the actual package merge. Require all existing release checks,
+including `tests` and the [dependency audit](DEPENDENCY_ADVISORIES.md).
+Published tags retain their original requirements and release procedures.
+
 ## Stable 8.3.6
 
 [Stable 8.3.6](https://github.com/martins-netizen/ha-meteoswiss/releases/tag/8.3.6)
@@ -83,8 +92,7 @@ No publisher connects to HA or changes devices.
 
 Everything below is dated release history, including older fixed profiles and
 their then-current latest/minimum values. Do not rerun those completed releases
-or use an old profile for stable 8.3.5. The current HACS minimum is 2026.11.0;
-older immutable tags retain their own declarations.
+or use an old profile for stable 8.3.5. The HACS minimum for 8.3.5 was 2026.11.0.
 
 
 ## Historical 8.3.5b6 publisher
@@ -114,9 +122,8 @@ acceptance instructions below retain their recorded UI/version context.
 The `hacs/default` catalogue, `hacs.json` and HACS validation names remain.
 A documentation update is not a Marketplace live acceptance result.
 
-For releases after 8.3.4, verify the **HA 2026.11.0** requirement in
-`hacs.json`, the minimum and current CI jobs, and the user-facing upgrade
-guidance before publishing. [Support and security rationale](../DEVELOPMENT.md#supported-home-assistant-versions)
+The releases from 8.3.5 through 8.4.2 declared **HA 2026.11.0** in
+`hacs.json`. See the [current requirements](#next-release) before publishing.
 
 ## Published 8.3.5b4: measured HGT, focused acceptance separate
 
@@ -633,10 +640,10 @@ version or green CI alone is not a published release.
 
 ## HACS and quality boundaries
 
-Use one software owner for `meteoswiss`; do not delete the configured HA entry
-to switch versions. Current `hide_default_branch:true`, country CH and minimum
-HA **2026.11.0** remain; older release minima in the historical procedures above
-retain their dated scope. HACS validation is required for future changes. The separate
+Keep one software owner for `meteoswiss` and retain the configured HA entry
+when switching versions. Keep `hide_default_branch:true` and country CH.
+The [next release](#next-release) requires HA **2026.12.2**.
+HACS validation is required for future changes. The separate
 [catalogue submission](HACS_ACCEPTANCE.md#hacs-catalogue-admission) has now been
 approved and merged; no repeat submission is needed. The Home Assistant Quality
 Scale guides our documented engineering work; official tiers are not assigned
