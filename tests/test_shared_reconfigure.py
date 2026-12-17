@@ -449,10 +449,10 @@ async def test_pv_energy_settings_save_and_clear_in_both_routes(route, entry):
     assert marker.description["suggested_value"] == 14
 
     energy_settings = {
-        "panel_a_peak_power": 11.125,
-        "panel_b_peak_power": 10.5,
+        "panel_a_peak_power": 8.125,
+        "panel_b_peak_power": 9.5,
         "panel_loss_percent": 0,
-        "panel_inverter_power": 20,
+        "panel_inverter_power": 14,
     }
     confirm = await route.submit(
         form,
@@ -474,9 +474,9 @@ async def test_pv_energy_settings_save_and_clear_in_both_routes(route, entry):
     }
     assert suggestions == energy_settings
     route.assert_success(
-        await route.submit(form, {"panel_a_peak_power": 0, "panel_b_peak_power": 10.5})
+        await route.submit(form, {"panel_a_peak_power": 0, "panel_b_peak_power": 9.5})
     )
-    assert entry.options["panel_b_peak_power"] == 10.5
+    assert entry.options["panel_b_peak_power"] == 9.5
     for cleared in ("panel_a_peak_power", "panel_loss_percent", "panel_inverter_power"):
         assert cleared not in entry.options
 
@@ -490,8 +490,8 @@ async def test_nonfinite_pv_energy_can_retry_without_partial_writes(route, entry
     )
     assert updated["errors"] == {"base": "invalid_panel_energy"}
     assert snapshot(entry) == before
-    route.assert_success(await route.submit(updated, {"panel_a_peak_power": 11}))
-    assert entry.options["panel_a_peak_power"] == 11
+    route.assert_success(await route.submit(updated, {"panel_a_peak_power": 8}))
+    assert entry.options["panel_a_peak_power"] == 8
 
 
 @pytest.mark.parametrize("language", ("en", "de", "fr", "it"))

@@ -1,5 +1,6 @@
 """Exercise the photovoltaic yield and HA Energy forecast contract."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
@@ -25,25 +26,29 @@ HOUR = timedelta(hours=1)
 END = datetime(2026, 10, 25, 1, tzinfo=UTC)
 TARGET = ForecastTarget("legacy", 46.95, 7.44)
 
+# Unequal capacities make swapped planes detectable in the synthetic array.
+EAST = PanelGeometry(tilt=25, azimuth=90, peak_power_kwp=8)
+WEST = PanelGeometry(tilt=25, azimuth=270, peak_power_kwp=9)
+
 
 @pytest.mark.parametrize("capacity", [None, 0, -1, True, "", "bad", float("inf")])
 def test_invalid_or_absent_capacity_preserves_irradiance_geometry(capacity):
     planes = panel_geometries({
         **PANEL_OPTIONS,
         "panel_a_peak_power": capacity,
-        "panel_b_peak_power": 11.25,
+        "panel_b_peak_power": 9.25,
     })
     assert planes["a"].tilt == 10
     assert planes["a"].peak_power_kwp is None
-    assert planes["b"].peak_power_kwp == 11.25
+    assert planes["b"].peak_power_kwp == 9.25
 
 
 def test_total_requires_complete_intervals_and_caps_shared_output_after_sum(hass):
     source = PanelForecastCoordinator(
         hass, Mock(), TARGET,
-        {"a": PanelGeometry(10, 136, 11), "b": PanelGeometry(10, 316, 11)},
+        {"a": EAST, "b": WEST},
         loss_percent=0,
-        inverter_power_kw=20,
+        inverter_power_kw=14,
     )
     assert source.energy_wh() == {}
     assert source.energy_wh("unknown") == {}
@@ -51,26 +56,29 @@ def test_total_requires_complete_intervals_and_caps_shared_output_after_sum(hass
         "a": {END: 850, END + HOUR: 0, END + 2 * HOUR: 180},
         "b": {END: 1050, END + HOUR: 0, END + 3 * HOUR: 95},
     }
-    assert source.energy_wh("a") == {END: 9350, END + HOUR: 0, END + 2 * HOUR: 1980}
-    assert source.energy_wh("b") == {END: 11550, END + HOUR: 0, END + 3 * HOUR: 1045}
-    assert source.energy_wh() == {END: 20000, END + HOUR: 0}
+    assert source.energy_wh("a") == {END: 6800, END + HOUR: 0, END + 2 * HOUR: 1440}
+    assert source.energy_wh("b") == {END: 9450, END + HOUR: 0, END + 3 * HOUR: 855}
+    assert source.energy_wh() == {END: 14000, END + HOUR: 0}
 
 
 def test_default_losses_with_only_one_capacity(hass):
     source = PanelForecastCoordinator(
         hass, Mock(), TARGET,
-        {"a": PanelGeometry(10, 136, 11), "b": PanelGeometry(10, 316)},
+        {"a": EAST, "b": replace(WEST, peak_power_kwp=None)},
     )
     source.data = {"a": {END: 500}, "b": {END: 500}}
-    assert source.energy_wh("a") == {END: pytest.approx(4730)}
+    assert source.energy_wh("a") == {END: pytest.approx(3440)}
     assert source.energy_wh("b") == {}
-    assert source.energy_wh() == {END: pytest.approx(4730)}
+    assert source.energy_wh() == {END: pytest.approx(3440)}
 
 
 def test_nonfinite_arithmetic_and_failed_update_do_not_publish_energy(hass):
     source = PanelForecastCoordinator(
         hass, Mock(), TARGET,
-        {"a": PanelGeometry(10, 136, 1e308), "b": PanelGeometry(10, 316, 1e308)},
+        {
+            "a": replace(EAST, peak_power_kwp=1e308),
+            "b": replace(WEST, peak_power_kwp=1e308),
+        },
         loss_percent=0,
     )
     source.data = {
@@ -97,14 +105,14 @@ async def test_identical_radiance_geometry_is_shared_across_different_capacities
     monkeypatch.setattr(coordinator_module, "async_get_json", get_json)
     source = PanelForecastCoordinator(
         hass, Mock(), TARGET,
-        {"a": PanelGeometry(10, 136, 11), "b": PanelGeometry(10, 136, 3)},
+        {"a": EAST, "b": replace(EAST, peak_power_kwp=3)},
         loss_percent=0,
     )
     source.data = await source._async_update_data()
     assert calls == 1
-    assert source.energy_wh("a") == {END: 5500}
+    assert source.energy_wh("a") == {END: 4000}
     assert source.energy_wh("b") == {END: 1500}
-    assert source.energy_wh() == {END: 7000}
+    assert source.energy_wh() == {END: 5500}
 
 
 async def test_dashboard_exposes_wh_at_interval_start_in_utc(hass):
@@ -118,7 +126,7 @@ async def test_dashboard_exposes_wh_at_interval_start_in_utc(hass):
 
     source = PanelForecastCoordinator(
         hass, session, TARGET,
-        {"a": PanelGeometry(10, 136, 11), "b": PanelGeometry(10, 316, 11)},
+        {"a": EAST, "b": WEST},
         loss_percent=0,
     )
     entry.runtime_data.panel_forecast_coordinator = source
@@ -130,7 +138,7 @@ async def test_dashboard_exposes_wh_at_interval_start_in_utc(hass):
     source.data["a"][END + HOUR] = 0.025
     source.data["b"][END] = 200
     assert await async_get_solar_forecast(hass, entry.entry_id) == {
-        "wh_hours": {"2026-10-25T00:00:00+00:00": 3300, "2026-10-25T01:00:00+00:00": 0.275}
+        "wh_hours": {"2026-10-25T00:00:00+00:00": 2600, "2026-10-25T01:00:00+00:00": 0.2}
     }
 
 
@@ -139,8 +147,8 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
 ):
     setup, provider, missing_azimuths = setup_panels
     for key, value in (
-        ("panel_a_peak_power", 11.0),
-        ("panel_b_peak_power", 11.0),
+        ("panel_a_peak_power", 8.0),
+        ("panel_b_peak_power", 9.0),
         ("panel_loss_percent", 50.0),
         ("panel_inverter_power", 1.5),
     ):
@@ -151,10 +159,10 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
     forecast_sources = await async_get_energy_platforms(hass)
     forecast = await forecast_sources[DOMAIN](hass, entry.entry_id)
     assert forecast["wh_hours"]["2026-10-23T11:00:00+00:00"] == 1500
-    for prefix, current, upcoming, daily in (
-        ("panel_a", 0.66, 1.32, 16.5),
-        ("panel_b", 1.32, 2.64, 33),
-        ("pv", 1.5, 1.5, 36),
+    for prefix, capacity, current, upcoming, daily in (
+        ("panel_a", 8, 0.48, 0.96, 12),
+        ("panel_b", 9, 1.08, 2.16, 27),
+        ("pv", None, 1.5, 1.5, 36),
     ):
         hourly_id = sensor_id(hass, entry, f"forecast_{prefix}_energy_next_hour")
         daily_id = sensor_id(hass, entry, f"forecast_{prefix}_energy_today")
@@ -169,7 +177,7 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
             if prefix == "pv":
                 assert state.attributes["inverter_power_kw"] == 1.5
             else:
-                assert state.attributes["peak_power_kwp"] == 11
+                assert state.attributes["peak_power_kwp"] == capacity
         assert next_hour.attributes["hourly_forecast"][0]["value"] == pytest.approx(current)
         assert next_hour.attributes["hourly_forecast"][1]["value"] == pytest.approx(upcoming)
         assert today.attributes["daily_forecast"][0]["value"] == pytest.approx(daily)
@@ -194,7 +202,7 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
     for prefix in ("panel_a", "pv"):
         daily_id = sensor_id(hass, entry, f"forecast_{prefix}_energy_today")
         assert hass.states.get(daily_id).state == "unavailable"
-    assert float(hass.states.get(sensor_id(hass, entry, "forecast_panel_b_energy_today")).state) == 33
+    assert float(hass.states.get(sensor_id(hass, entry, "forecast_panel_b_energy_today")).state) == 27
     assert await forecast_sources[DOMAIN](hass, entry.entry_id) is None
     unavailable = hass.data[DATA_COMPONENT].get_entity(total_hour_id)
     assert unavailable.native_value is None
@@ -205,13 +213,13 @@ async def test_single_capacity_does_not_require_weather_for_the_other_plane(
     hass, setup_panels, monkeypatch
 ):
     setup, _, missing_azimuths = setup_panels
-    monkeypatch.setitem(PANEL_OPTIONS, "panel_a_peak_power", 11)
+    monkeypatch.setitem(PANEL_OPTIONS, "panel_a_peak_power", 8)
     missing_azimuths.add(90)
 
     entry = await setup()
     assert sensor_id(hass, entry, "forecast_panel_b_energy_today") is None
     total = hass.states.get(sensor_id(hass, entry, "forecast_pv_energy_today"))
-    assert float(total.state) == pytest.approx(28.38)
+    assert float(total.state) == pytest.approx(20.64)
     assert total.attributes["loss_percent"] == 14
     assert "inverter_power_kw" not in total.attributes
 
