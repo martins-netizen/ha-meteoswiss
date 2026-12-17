@@ -2,96 +2,96 @@
   "config": {
     "step": {
       "user": {
-        "title": "MeteoSwiss Einrichtung",
-        "description": "Wähle eine Wetterdatenquelle und eine Station für gemessene Pollen. Den Wetterstandort wählst du im nächsten Schritt.",
+        "title": "Wetter und Pollen auswählen",
+        "description": "Wähle die Quelle für das aktuelle Wetter und die Pollenmessstation. Danach legst du den Ort für die Wetterdaten und die PLZ für Warnungen fest.",
         "data": {
-          "data_source": "Datenquelle",
-          "pollen_station": "Station für Pollenmessungen"
+          "data_source": "Aktuelles Wetter",
+          "pollen_station": "Pollenmessstation"
         },
         "data_description": {
-          "pollen_station": "Wähle die Pollenmessstation unabhängig von Wetterstation und Warnungs-Postleitzahl. Die Auswahl ändert den Standort der modellierten Pollenprognose nicht. Du kannst sie später unter Konfigurieren ändern.",
-          "data_source": "Wähle Messwerte einer MeteoSchweiz-Wetterstation oder Open-Meteo-Wetterdaten für Koordinaten. Beide nutzen MeteoSchweiz ICON Seamless für Wetterprognosen über Open-Meteo."
+          "pollen_station": "Diese Station liefert nur die gemessenen Pollenwerte. Du kannst sie unter «Konfigurieren» ändern. Wetter, Warnungen und berechnete Pollenprognosen bleiben unabhängig.",
+          "data_source": "Wähle Messwerte einer Station oder berechnete Wetterdaten für deine Koordinaten. Beide nutzen die Prognose von MeteoSchweiz (ICON Seamless) über Open-Meteo."
         }
       },
       "meteoswiss": {
-        "title": "MeteoSwiss Stations-Einrichtung",
-        "description": "Wähle eine Schweizer Wetterstation und die Postleitzahl für Wetterwarnungen.",
+        "title": "Wetterstation und Warnungen",
+        "description": "Wähle eine Wetterstation und unabhängig davon eine PLZ für Warnungen. Für die Prognose ist der Home Assistant-Standort voreingestellt. Du kannst ihn im nächsten Schritt ändern.",
         "data": {
-          "postal_code": "PLZ (Wetterwarnungen)",
-          "station_id": "Messstation"
+          "postal_code": "PLZ für Warnungen",
+          "station_id": "Wetterstation"
         },
         "data_description": {
-          "postal_code": "Vierstellige Schweizer Postleitzahl nur für Naturgefahrenwarnungen. Sie bestimmt weder den Wetterprognosestandort noch die Pollenmessstation.",
-          "station_id": "[Offizielle SwissMetNet-Stationskarte]({station_map_url}). Liefert gemessene Temperatur, Wind und Regen. Den ICON-Prognoseort wählst du anschliessend. Modellierte Pollen, Luftqualität und UV behalten die HA-Hauskoordinaten. Der Wetterzustand dieser Station wird mit MeteoSwiss ICON über Open-Meteo modelliert; die Zahlenwerte bleiben Messungen."
+          "postal_code": "Gib die vierstellige Schweizer PLZ für Wetter- und Naturgefahrenwarnungen ein. Sie hat keinen Einfluss auf Wetterwerte, Prognosen oder Pollenwerte.",
+          "station_id": "Die [offizielle SwissMetNet-Karte]({station_map_url}) hilft dir bei der Wahl. Die Station misst Temperatur, Wind und Regen. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Berechnete Pollenwerte, Luftqualität und UV beziehen sich auf den Home Assistant-Standort."
         }
       },
       "openmeteo": {
-        "title": "Open-Meteo Einrichtung",
-        "description": "Basiskoordinaten für aktuelles Wetter, modellierte Pollen, Luftqualität und UV eingeben. Den ICON-Prognoseort wählst du anschliessend; die Warnungs-PLZ bleibt getrennt.",
+        "title": "Open-Meteo-Koordinaten und Warnungen",
+        "description": "Gib die Koordinaten für das aktuelle Wetter, berechnete Pollenwerte, Luftqualität und UV ein. Für die ICON-Prognose kannst du sie im nächsten Schritt übernehmen oder einen anderen Ort wählen. Warnungen richten sich nach der PLZ.",
         "data": {
-          "postal_code": "Postleitzahl für Wetterwarnungen",
+          "postal_code": "PLZ für Warnungen",
           "latitude": "Breitengrad",
           "longitude": "Längengrad"
         },
         "data_description": {
-          "postal_code": "Vierstellige Schweizer Postleitzahl nur für Naturgefahrenwarnungen. Sie bestimmt weder den Wetterprognosestandort noch die Pollenmessstation.",
-          "latitude": "Breitengrad des Basisstandorts in Dezimalgrad (WGS84, -90 bis 90). Zusammen mit dem Längengrad für aktuelles Wetter, modellierte Pollen, Luftqualität und UV. Der Prognoseort folgt im nächsten Schritt.",
-          "longitude": "Längengrad desselben Wetterstandorts in Dezimalgrad (WGS84, -180 bis 180). Die Koordinaten ändern weder die Warnungs-PLZ noch die Pollenmessstation."
+          "postal_code": "Gib die vierstellige Schweizer PLZ für Wetter- und Naturgefahrenwarnungen ein. Sie hat keinen Einfluss auf Wetterwerte, Prognosen oder Pollenwerte.",
+          "latitude": "Gib den Breitengrad in Dezimalgrad von −90 bis 90 ein (WGS84).",
+          "longitude": "Gib für denselben Ort den Längengrad in Dezimalgrad von −180 bis 180 ein (WGS84). Pollenmessstation und Warn-PLZ bleiben unverändert."
         }
       },
       "forecast_location": {
-        "title": "Ort für die Wetterprognose",
-        "description": "Bisheriger Prognoseort: {current_location}. Wähle eine Postleitzahl, einen Ort oder POI für ICON-Wetterprognosen und Prognosesensoren. Messwerte, modellierte Luftqualität/Pollen/UV, gemessene Pollen und Warnungs-PLZ behalten ihre getrennten Standorte.",
+        "title": "Prognoseort wählen",
+        "description": "Aktueller Prognoseort: {current_location}. Du kannst das Wetter am Wanderziel ansehen. Messwerte, Warnungen, berechnete Pollenwerte, Luftqualität und UV bleiben wie gewählt. Auch Sonnenstunden und PV-Ertrag folgen dem Prognoseort. Für PV wähle deshalb den Ort der Anlage.",
         "data": {
           "action": "Prognoseort",
-          "query": "Postleitzahl oder Ort/POI"
+          "query": "PLZ, Ort oder Ausflugsziel"
         },
         "data_description": {
-          "action": "Ursprüngliche Basiskoordinaten behalten oder im offiziellen Katalog suchen. Ein ausgewählter Punkt wird erst nach Bestätigung gespeichert.",
-          "query": "Gib 2–128 Zeichen ein, zum Beispiel 8302, Säntis oder Gotthardpass. Verfeinere die Suche, bis höchstens 20 Treffer angezeigt werden."
+          "action": "Behalte die Basiskoordinaten oder suche im offiziellen Verzeichnis von MeteoSchweiz. Ein Suchergebnis wird erst nach deiner Bestätigung gespeichert.",
+          "query": "Gib eine vierstellige Schweizer PLZ oder einen Namen ein (2–128 Zeichen). Auch Akzente und ae, oe oder ue funktionieren. Grenze die Suche bei mehr als 20 Treffern weiter ein."
         }
       },
       "forecast_search": {
         "title": "Prognoseort suchen",
-        "description": "Suche mit vierstelliger Schweizer PLZ oder Orts-/POI-Namen, z. B. 8302, Säntis oder Gotthardpass. Die Suche erfolgt lokal im amtlichen MeteoSchweiz-Katalog. Damit wählst du Wetterprognosen, keine Warnabdeckung.",
+        "description": "Home Assistant durchsucht das offizielle Verzeichnis von MeteoSchweiz lokal. Der Ort gilt für die Wetterprognose, die Sonnenstunden und den PV-Ertrag. Suche für PV den Ort der Anlage. Für Warnungen gilt weiterhin die separate PLZ.",
         "data": {
-          "query": "Postleitzahl oder Ort/POI"
+          "query": "PLZ, Ort oder Ausflugsziel"
         },
         "data_description": {
-          "query": "2–128 Zeichen eingeben. Akzente und ae/oe/ue-Schreibweisen werden unterstützt. Breite Suche verfeinern, bis höchstens 20 Treffer vorliegen."
+          "query": "Gib eine vierstellige Schweizer PLZ oder einen Namen ein (2–128 Zeichen). Auch Akzente und ae, oe oder ue funktionieren. Grenze die Suche bei mehr als 20 Treffern weiter ein."
         }
       },
       "forecast_select": {
         "title": "Prognosepunkt auswählen",
-        "description": "Wähle den gewünschten Punkt bewusst. Die Beschriftung zeigt Name, Punktkategorie, Kataloghöhe über Meer und Koordinaten. Station und gleichnamiger POI sind unterschiedliche Prognosepunkte.",
+        "description": "Vergleiche Name, Art des Punkts, Höhe über Meer und Koordinaten. Eine Station und ein gleichnamiges Ausflugsziel können auf unterschiedlichen Höhen liegen.",
         "data": {
           "point": "Prognosepunkt"
         },
         "data_description": {
-          "point": "Kategorie und Höhe prüfen. Ein PLZ-Punkt ist eine zugeordnete Prognosekoordinate, keine Postfiliale oder genaue Wohnadresse. Kein Treffer ist vorausgewählt."
+          "point": "Wähle einen Treffer aus. Es gibt keine Vorauswahl. Der Prognosepunkt einer PLZ kann von deiner Adresse oder der Poststelle abweichen."
         }
       },
       "forecast_confirm": {
-        "title": "Prognoseort bestätigen",
-        "description": "Prognoseort: {location}. Warnungs-PLZ bleibt {postal_code}; daraus folgt keine Warnabdeckung für den gewählten POI. Nur ICON-Prognosen und abgeleitete Prognosesensoren/Heizgradtage ändern sich. Aktuelle Messwerte und andere Quellenstandorte bleiben erhalten. Zum Übernehmen absenden.",
+        "title": "Prognoseort prüfen",
+        "description": "Prognoseort: {location}. Er gilt für die ICON-Prognose und abgeleitete Werte wie Sonnenstunden, PV-Ertrag und berechnete Heizgradtage. Aktuelle Werte und andere Quellen bleiben unverändert. Warnungen gelten für die PLZ {postal_code} und decken den Prognoseort möglicherweise nicht ab.",
         "data": {
-          "search_again": "Anderen Ort suchen"
+          "search_again": "Erneut suchen"
         },
         "data_description": {
-          "search_again": "Aktivieren, um ohne Speichern zur Suche zurückzukehren. Andernfalls mit Absenden den angezeigten Ort bestätigen."
+          "search_again": "Aktiviere die Option, um beim Absenden ohne Speichern weiterzusuchen. Lass sie ausgeschaltet, um die Auswahl zu bestätigen."
         }
       },
       "reconfigure": {
-        "title": "MeteoSwiss – Standorte und Messstationen",
-        "description": "Wähle Wetter-Messstation, Pollenmessstation und Prognoseort gemeinsam. Bisheriger Prognoseort: {current_location}. Die Warnungs-PLZ ist unabhängig davon. Gib bei einer Suche den Ort direkt in diesem Formular ein und sende es ab, um die Treffer anzuzeigen. Deine Änderungen werden gespeichert, sobald du den gewählten Punkt bestätigst. Aktualisierungen erfolgen automatisch.",
+        "title": "Wetter, Pollen, Warnungen und PV",
+        "description": "Aktueller Prognoseort: {current_location}. Für das Wetter am Wanderziel ändere nur den Prognoseort. Sonnenstunden und PV-Ertrag folgen dieser Wahl. Für PV wähle deshalb den Ort der Anlage.\n\nBehältst du den Ort, speicherst du direkt beim Absenden. Bei der Suche oder Rückkehr zu den Basiskoordinaten bestätigst du zuerst die Auswahl. Die Daten aktualisieren sich automatisch.",
         "data": {
-          "station_id": "MeteoSchweiz-Messstation",
-          "pollen_station": "Station für Pollenmessungen",
-          "postal_code": "Postleitzahl für Warnungen",
+          "station_id": "Wetterstation",
+          "pollen_station": "Pollenmessstation",
+          "postal_code": "PLZ für Warnungen",
           "forecast_action": "Prognoseort",
-          "query": "Postleitzahl oder Ort/POI",
-          "latitude": "Breitengrad für aktuelle Modelldaten",
-          "longitude": "Längengrad für aktuelle Modelldaten",
+          "query": "PLZ, Ort oder Ausflugsziel",
+          "latitude": "Breitengrad des Basisorts",
+          "longitude": "Längengrad des Basisorts",
           "panel_forecast_enabled": "Einstrahlungsprognose für PV-Module",
           "panel_a_tilt": "Modulneigung A",
           "panel_a_azimuth": "Modulausrichtung A",
@@ -103,69 +103,69 @@
           "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)"
         },
         "data_description": {
-          "station_id": "[Offizielle SwissMetNet-Stationskarte]({station_map_url}). Liefert gemessene Wetterwerte. Die bestehenden Entitäten bleiben bei einem Wechsel erhalten; ihre Messwerte stammen ab dann von der neuen Station. Der Wetterzustand dieser Station wird mit MeteoSwiss ICON über Open-Meteo modelliert; die Zahlenwerte bleiben Messungen.",
-          "pollen_station": "Ändert nur gemessene Pollen. Modellierte Pollen und Luftqualität behalten ihren Basisstandort.",
-          "postal_code": "Vierstellige Schweizer PLZ für Warnungen. Sie wählt weder Wetterstation noch Prognosepunkt aus.",
-          "forecast_action": "Angezeigten Prognoseort beibehalten, nach PLZ/Ort/POI suchen oder zu den ursprünglichen Basiskoordinaten zurückkehren. Eine PLZ in der Prognosesuche ändert die Warnungs-PLZ nicht.",
-          "query": "Gib 2–128 Zeichen ein, zum Beispiel 8302, Säntis oder Gotthardpass. Verfeinere die Suche, bis höchstens 20 Treffer angezeigt werden.",
-          "latitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "panel_forecast_enabled": "Ruft die Einstrahlung für zwei Modulflächen am gewählten Prognoseort ab. Mit der installierten Modulleistung je Fläche wird auch der erwartete Ertrag berechnet.",
-          "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_a_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
-          "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_b_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
-          "panel_a_peak_power": "DC-Nennleistung dieser Modulfläche. Leer lassen oder 0 eingeben, um nur die Einstrahlung anzuzeigen.",
-          "panel_b_peak_power": "DC-Nennleistung dieser Modulfläche. Leer lassen oder 0 eingeben, um nur die Einstrahlung anzuzeigen.",
-          "panel_loss_percent": "Geschätzte Systemverluste einschliesslich Wechselrichter und Leitungen. Ohne Eingabe gelten 14 %.",
-          "panel_inverter_power": "Maximale gemeinsame AC-Ausgangsleistung beider Modulflächen. Ohne Eingabe oder bei 0 gilt keine Leistungsgrenze."
+          "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
+          "pollen_station": "Hier änderst du nur die Pollenmessung. Berechnete Pollenwerte, Luftqualität und UV beziehen sich weiter auf die Basiskoordinaten.",
+          "postal_code": "Gib die vierstellige Schweizer PLZ für Wetter- und Naturgefahrenwarnungen ein. Sie hat keinen Einfluss auf Wetterwerte, Prognosen oder Pollenwerte.",
+          "forecast_action": "Behalte den Ort, verwende wieder die Basiskoordinaten oder wähle die Suche. Gib dafür unten einen Namen oder eine PLZ ein und sende das Formular ab. Die PLZ für Warnungen ändert sich dadurch nicht.",
+          "query": "Gib eine vierstellige Schweizer PLZ oder einen Namen ein (2–128 Zeichen). Auch Akzente und ae, oe oder ue funktionieren. Grenze die Suche bei mehr als 20 Treffern weiter ein.",
+          "latitude": "Gib den Breitengrad ein (WGS84, −90 bis 90). Open-Meteo nutzt beide Koordinaten für aktuelles Wetter, berechnete Pollenwerte, Luftqualität und UV.",
+          "longitude": "Gib den Längengrad ein (WGS84, −180 bis 180). Ohne eigene Auswahl gelten beide Koordinaten auch für die Prognose. Ein im Verzeichnis gewählter Prognosepunkt bleibt bestehen.",
+          "panel_forecast_enabled": "Wähle den Ort deiner Anlage als Prognoseort. Du siehst die Einstrahlung für zwei Modulflächen. Mit einer Leistung über 0 auf mindestens einer Fläche erhältst du den geschätzten Ertrag für die nächste volle Stunde und für heute.",
+          "panel_a_tilt": "Gib die Neigung zur Waagrechten ein. 0° bedeutet waagrecht, 90° senkrecht.",
+          "panel_a_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
+          "panel_b_tilt": "Gib die Neigung zur Waagrechten ein. 0° bedeutet waagrecht, 90° senkrecht.",
+          "panel_b_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
+          "panel_a_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
+          "panel_b_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
+          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %.",
+          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt."
         }
       },
       "settings_confirm": {
-        "title": "Orte und Stationen bestätigen",
-        "description": "Diese Auswahl gemeinsam übernehmen: Wetter-/Aktuellquelle {station}; Pollenmessung {pollen_station}; Prognose {location}; Warnungs-PLZ {postal_code}. Ein Prognose-POI legt keine Warnabdeckung für diesen POI fest. Absenden speichert alle vorgemerkten Änderungen; Abbrechen behält die bisherigen Einstellungen.",
+        "title": "Einstellungen prüfen",
+        "description": "Aktuelles Wetter: {station}\n\nPollenmessung: {pollen_station}\n\nWetterprognose, Sonnenstunden und PV-Ertrag: {location}\n\nWarnungen: PLZ {postal_code}. Die Warnungen decken den Prognoseort möglicherweise nicht ab.\n\nAbsenden speichert alle Änderungen gemeinsam. Abbrechen behält die bisherigen Einstellungen.",
         "data": {
-          "search_again": "Anderen Ort suchen"
+          "search_again": "Erneut suchen"
         },
         "data_description": {
-          "search_again": "Aktivieren, um ohne Speichern zur Suche zurückzukehren. Andernfalls mit Absenden den angezeigten Ort bestätigen."
+          "search_again": "Aktiviere die Option, um beim Absenden ohne Speichern weiterzusuchen. Lass sie ausgeschaltet, um die Auswahl zu bestätigen."
         }
       }
     },
     "error": {
-      "cannot_connect": "Konnte nicht zur Wetter-API verbinden",
-      "station_not_found": "Station nicht gefunden",
-      "invalid_location": "Ungültige Koordinaten",
-      "invalid_postal_code": "Gib eine vierstellige Schweizer Postleitzahl ein, z. B. 8302.",
+      "cannot_connect": "Der Wetterdienst ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+      "station_not_found": "Station nicht gefunden. Wähle eine Station aus der aktuellen Liste.",
+      "invalid_location": "Prüfe die Koordinaten in Dezimalgrad. Der Breitengrad muss zwischen −90 und 90 liegen, der Längengrad zwischen −180 und 180.",
+      "invalid_postal_code": "Gib für Warnungen eine Schweizer PLZ mit genau vier Ziffern ein.",
       "invalid_pollen_station": "Wähle eine Pollenmessstation aus der Liste.",
-      "invalid_forecast_selection": "Eine gültige Auswahl aus diesem Dialog wählen. Eine ungültig gespeicherte Auswahl muss ersetzt oder auf Basiskoordinaten zurückgesetzt werden.",
-      "invalid_forecast_query": "2–128 Zeichen eingeben: vierstellige PLZ oder Orts-/POI-Name.",
-      "forecast_catalogue_unavailable": "Der Ortskatalog ist vorübergehend nicht verfügbar. Später erneut versuchen oder abbrechen; der gespeicherte Ort bleibt erhalten.",
-      "forecast_no_matches": "Kein passender Prognosepunkt. Schreibweise prüfen oder eine andere PLZ/einen anderen Namen versuchen.",
-      "forecast_too_many_matches": "Mehr als 20 Treffer. Einen genaueren Namen oder eine Postleitzahl eingeben.",
-      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
-      "invalid_panel_geometry": "Gib für beide Modulflächen eine gültige Neigung und Kompassrichtung ein.",
-      "invalid_panel_energy": "Gib endliche, nicht negative Leistungswerte und Systemverluste zwischen 0 und 100 Prozent ein."
+      "invalid_forecast_selection": "Wähle einen Prognosepunkt aus der Liste. Ist der gespeicherte Punkt ungültig, wähle einen neuen oder verwende wieder die Basiskoordinaten.",
+      "invalid_forecast_query": "Gib eine vierstellige Schweizer PLZ oder einen Ortsnamen mit 2–128 Zeichen ein.",
+      "forecast_catalogue_unavailable": "Das Ortsverzeichnis ist nicht erreichbar. Versuche es später erneut oder brich ab. Der gespeicherte Ort bleibt erhalten.",
+      "forecast_no_matches": "Kein Prognosepunkt gefunden. Prüfe die Schreibweise oder versuche einen anderen Namen oder eine andere PLZ.",
+      "forecast_too_many_matches": "Mehr als 20 Treffer. Gib den Namen genauer ein oder nutze eine vierstellige PLZ.",
+      "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
+      "invalid_panel_geometry": "Gib für beide Modulflächen eine Neigung von 0° bis 90° und eine Ausrichtung von 0° bis 360° ein.",
+      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen."
     },
     "abort": {
-      "already_configured": "Diese Datenquelle und dieser Standort sind bereits eingerichtet.",
-      "reconfigure_successful": "Einstellungen gespeichert.",
-      "configuration_changed": "Während dieses Dialogs wurden andere Einstellungen gespeichert. Aus diesem Dialog wurde nichts übernommen. Öffne die Einstellungen erneut und versuche es nochmals."
+      "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
+      "reconfigure_successful": "MeteoSwiss-Einstellungen gespeichert.",
+      "configuration_changed": "Die Einstellungen wurden inzwischen geändert. Deine Eingaben wurden nicht gespeichert. Öffne das Formular erneut und prüfe die aktuellen Werte."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "MeteoSwiss – Standorte und Messstationen",
-        "description": "Wähle Wetter-Messstation, Pollenmessstation und Prognoseort gemeinsam. Bisheriger Prognoseort: {current_location}. Die Warnungs-PLZ ist unabhängig davon. Gib bei einer Suche den Ort direkt in diesem Formular ein und sende es ab, um die Treffer anzuzeigen. Deine Änderungen werden gespeichert, sobald du den gewählten Punkt bestätigst. Aktualisierungen erfolgen automatisch.",
+        "title": "Wetter, Pollen, Warnungen und PV",
+        "description": "Aktueller Prognoseort: {current_location}. Für das Wetter am Wanderziel ändere nur den Prognoseort. Sonnenstunden und PV-Ertrag folgen dieser Wahl. Für PV wähle deshalb den Ort der Anlage.\n\nBehältst du den Ort, speicherst du direkt beim Absenden. Bei der Suche oder Rückkehr zu den Basiskoordinaten bestätigst du zuerst die Auswahl. Die Daten aktualisieren sich automatisch.",
         "data": {
-          "station_id": "MeteoSchweiz-Messstation",
-          "pollen_station": "Station für Pollenmessungen",
-          "postal_code": "Postleitzahl für Warnungen",
+          "station_id": "Wetterstation",
+          "pollen_station": "Pollenmessstation",
+          "postal_code": "PLZ für Warnungen",
           "forecast_action": "Prognoseort",
-          "query": "Postleitzahl oder Ort/POI",
-          "latitude": "Breitengrad für aktuelle Modelldaten",
-          "longitude": "Längengrad für aktuelle Modelldaten",
+          "query": "PLZ, Ort oder Ausflugsziel",
+          "latitude": "Breitengrad des Basisorts",
+          "longitude": "Längengrad des Basisorts",
           "panel_forecast_enabled": "Einstrahlungsprognose für PV-Module",
           "panel_a_tilt": "Modulneigung A",
           "panel_a_azimuth": "Modulausrichtung A",
@@ -177,73 +177,73 @@
           "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)"
         },
         "data_description": {
-          "station_id": "[Offizielle SwissMetNet-Stationskarte]({station_map_url}). Liefert gemessene Wetterwerte. Die bestehenden Entitäten bleiben bei einem Wechsel erhalten; ihre Messwerte stammen ab dann von der neuen Station. Der Wetterzustand dieser Station wird mit MeteoSwiss ICON über Open-Meteo modelliert; die Zahlenwerte bleiben Messungen.",
-          "pollen_station": "Ändert nur gemessene Pollen. Modellierte Pollen und Luftqualität behalten ihren Basisstandort.",
-          "postal_code": "Vierstellige Schweizer PLZ für Warnungen. Sie wählt weder Wetterstation noch Prognosepunkt aus.",
-          "forecast_action": "Angezeigten Prognoseort beibehalten, nach PLZ/Ort/POI suchen oder zu den ursprünglichen Basiskoordinaten zurückkehren. Eine PLZ in der Prognosesuche ändert die Warnungs-PLZ nicht.",
-          "query": "Gib 2–128 Zeichen ein, zum Beispiel 8302, Säntis oder Gotthardpass. Verfeinere die Suche, bis höchstens 20 Treffer angezeigt werden.",
-          "latitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "longitude": "Basiskoordinaten für aktuelle Open-Meteo-Daten, modellierte Luftqualität/Pollen/UV und Prognosen ohne bewusst gewählten Ort. Ein ausdrücklich gewählter Prognosepunkt bleibt unabhängig.",
-          "panel_forecast_enabled": "Ruft die Einstrahlung für zwei Modulflächen am gewählten Prognoseort ab. Mit der installierten Modulleistung je Fläche wird auch der erwartete Ertrag berechnet.",
-          "panel_a_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_a_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
-          "panel_b_tilt": "Neigung gegenüber der Horizontalen. 0 steht für eine flache Modulfläche.",
-          "panel_b_azimuth": "Kompassrichtung der Modulvorderkante. Nord 0, Ost 90, Süd 180, West 270.",
-          "panel_a_peak_power": "DC-Nennleistung dieser Modulfläche. Leer lassen oder 0 eingeben, um nur die Einstrahlung anzuzeigen.",
-          "panel_b_peak_power": "DC-Nennleistung dieser Modulfläche. Leer lassen oder 0 eingeben, um nur die Einstrahlung anzuzeigen.",
-          "panel_loss_percent": "Geschätzte Systemverluste einschliesslich Wechselrichter und Leitungen. Ohne Eingabe gelten 14 %.",
-          "panel_inverter_power": "Maximale gemeinsame AC-Ausgangsleistung beider Modulflächen. Ohne Eingabe oder bei 0 gilt keine Leistungsgrenze."
+          "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
+          "pollen_station": "Hier änderst du nur die Pollenmessung. Berechnete Pollenwerte, Luftqualität und UV beziehen sich weiter auf die Basiskoordinaten.",
+          "postal_code": "Gib die vierstellige Schweizer PLZ für Wetter- und Naturgefahrenwarnungen ein. Sie hat keinen Einfluss auf Wetterwerte, Prognosen oder Pollenwerte.",
+          "forecast_action": "Behalte den Ort, verwende wieder die Basiskoordinaten oder wähle die Suche. Gib dafür unten einen Namen oder eine PLZ ein und sende das Formular ab. Die PLZ für Warnungen ändert sich dadurch nicht.",
+          "query": "Gib eine vierstellige Schweizer PLZ oder einen Namen ein (2–128 Zeichen). Auch Akzente und ae, oe oder ue funktionieren. Grenze die Suche bei mehr als 20 Treffern weiter ein.",
+          "latitude": "Gib den Breitengrad ein (WGS84, −90 bis 90). Open-Meteo nutzt beide Koordinaten für aktuelles Wetter, berechnete Pollenwerte, Luftqualität und UV.",
+          "longitude": "Gib den Längengrad ein (WGS84, −180 bis 180). Ohne eigene Auswahl gelten beide Koordinaten auch für die Prognose. Ein im Verzeichnis gewählter Prognosepunkt bleibt bestehen.",
+          "panel_forecast_enabled": "Wähle den Ort deiner Anlage als Prognoseort. Du siehst die Einstrahlung für zwei Modulflächen. Mit einer Leistung über 0 auf mindestens einer Fläche erhältst du den geschätzten Ertrag für die nächste volle Stunde und für heute.",
+          "panel_a_tilt": "Gib die Neigung zur Waagrechten ein. 0° bedeutet waagrecht, 90° senkrecht.",
+          "panel_a_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
+          "panel_b_tilt": "Gib die Neigung zur Waagrechten ein. 0° bedeutet waagrecht, 90° senkrecht.",
+          "panel_b_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
+          "panel_a_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
+          "panel_b_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
+          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %.",
+          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt."
         }
       },
       "forecast_search": {
         "title": "Prognoseort suchen",
-        "description": "Suche mit vierstelliger Schweizer PLZ oder Orts-/POI-Namen, z. B. 8302, Säntis oder Gotthardpass. Die Suche erfolgt lokal im amtlichen MeteoSchweiz-Katalog. Damit wählst du Wetterprognosen, keine Warnabdeckung.",
+        "description": "Home Assistant durchsucht das offizielle Verzeichnis von MeteoSchweiz lokal. Der Ort gilt für die Wetterprognose, die Sonnenstunden und den PV-Ertrag. Suche für PV den Ort der Anlage. Für Warnungen gilt weiterhin die separate PLZ.",
         "data": {
-          "query": "Postleitzahl oder Ort/POI"
+          "query": "PLZ, Ort oder Ausflugsziel"
         },
         "data_description": {
-          "query": "2–128 Zeichen eingeben. Akzente und ae/oe/ue-Schreibweisen werden unterstützt. Breite Suche verfeinern, bis höchstens 20 Treffer vorliegen."
+          "query": "Gib eine vierstellige Schweizer PLZ oder einen Namen ein (2–128 Zeichen). Auch Akzente und ae, oe oder ue funktionieren. Grenze die Suche bei mehr als 20 Treffern weiter ein."
         }
       },
       "forecast_select": {
         "title": "Prognosepunkt auswählen",
-        "description": "Wähle den gewünschten Punkt bewusst. Die Beschriftung zeigt Name, Punktkategorie, Kataloghöhe über Meer und Koordinaten. Station und gleichnamiger POI sind unterschiedliche Prognosepunkte.",
+        "description": "Vergleiche Name, Art des Punkts, Höhe über Meer und Koordinaten. Eine Station und ein gleichnamiges Ausflugsziel können auf unterschiedlichen Höhen liegen.",
         "data": {
           "point": "Prognosepunkt"
         },
         "data_description": {
-          "point": "Kategorie und Höhe prüfen. Ein PLZ-Punkt ist eine zugeordnete Prognosekoordinate, keine Postfiliale oder genaue Wohnadresse. Kein Treffer ist vorausgewählt."
+          "point": "Wähle einen Treffer aus. Es gibt keine Vorauswahl. Der Prognosepunkt einer PLZ kann von deiner Adresse oder der Poststelle abweichen."
         }
       },
       "forecast_confirm": {
-        "title": "Orte und Stationen bestätigen",
-        "description": "Diese Auswahl gemeinsam übernehmen: Wetter-/Aktuellquelle {station}; Pollenmessung {pollen_station}; Prognose {location}; Warnungs-PLZ {postal_code}. Ein Prognose-POI legt keine Warnabdeckung für diesen POI fest. Absenden speichert alle vorgemerkten Änderungen; Abbrechen behält die bisherigen Einstellungen.",
+        "title": "Einstellungen prüfen",
+        "description": "Aktuelles Wetter: {station}\n\nPollenmessung: {pollen_station}\n\nWetterprognose, Sonnenstunden und PV-Ertrag: {location}\n\nWarnungen: PLZ {postal_code}. Die Warnungen decken den Prognoseort möglicherweise nicht ab.\n\nAbsenden speichert alle Änderungen gemeinsam. Abbrechen behält die bisherigen Einstellungen.",
         "data": {
-          "search_again": "Anderen Ort suchen"
+          "search_again": "Erneut suchen"
         },
         "data_description": {
-          "search_again": "Aktivieren, um ohne Speichern zur Suche zurückzukehren. Andernfalls mit Absenden den angezeigten Ort bestätigen."
+          "search_again": "Aktiviere die Option, um beim Absenden ohne Speichern weiterzusuchen. Lass sie ausgeschaltet, um die Auswahl zu bestätigen."
         }
       }
     },
     "error": {
-      "cannot_connect": "Konnte nicht zur Wetter-API verbinden",
-      "station_not_found": "Station nicht gefunden",
-      "invalid_location": "Ungültige Koordinaten",
-      "invalid_postal_code": "Gib eine vierstellige Schweizer Postleitzahl ein, z. B. 8302.",
+      "cannot_connect": "Der Wetterdienst ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+      "station_not_found": "Station nicht gefunden. Wähle eine Station aus der aktuellen Liste.",
+      "invalid_location": "Prüfe die Koordinaten in Dezimalgrad. Der Breitengrad muss zwischen −90 und 90 liegen, der Längengrad zwischen −180 und 180.",
+      "invalid_postal_code": "Gib für Warnungen eine Schweizer PLZ mit genau vier Ziffern ein.",
       "invalid_pollen_station": "Wähle eine Pollenmessstation aus der Liste.",
-      "invalid_forecast_selection": "Eine gültige Auswahl aus diesem Dialog wählen. Eine ungültig gespeicherte Auswahl muss ersetzt oder auf Basiskoordinaten zurückgesetzt werden.",
-      "invalid_forecast_query": "2–128 Zeichen eingeben: vierstellige PLZ oder Orts-/POI-Name.",
-      "forecast_catalogue_unavailable": "Der Ortskatalog ist vorübergehend nicht verfügbar. Später erneut versuchen oder abbrechen; der gespeicherte Ort bleibt erhalten.",
-      "forecast_no_matches": "Kein passender Prognosepunkt. Schreibweise prüfen oder eine andere PLZ/einen anderen Namen versuchen.",
-      "forecast_too_many_matches": "Mehr als 20 Treffer. Einen genaueren Namen oder eine Postleitzahl eingeben.",
-      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
-      "invalid_panel_geometry": "Gib für beide Modulflächen eine gültige Neigung und Kompassrichtung ein.",
-      "invalid_panel_energy": "Gib endliche, nicht negative Leistungswerte und Systemverluste zwischen 0 und 100 Prozent ein."
+      "invalid_forecast_selection": "Wähle einen Prognosepunkt aus der Liste. Ist der gespeicherte Punkt ungültig, wähle einen neuen oder verwende wieder die Basiskoordinaten.",
+      "invalid_forecast_query": "Gib eine vierstellige Schweizer PLZ oder einen Ortsnamen mit 2–128 Zeichen ein.",
+      "forecast_catalogue_unavailable": "Das Ortsverzeichnis ist nicht erreichbar. Versuche es später erneut oder brich ab. Der gespeicherte Ort bleibt erhalten.",
+      "forecast_no_matches": "Kein Prognosepunkt gefunden. Prüfe die Schreibweise oder versuche einen anderen Namen oder eine andere PLZ.",
+      "forecast_too_many_matches": "Mehr als 20 Treffer. Gib den Namen genauer ein oder nutze eine vierstellige PLZ.",
+      "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
+      "invalid_panel_geometry": "Gib für beide Modulflächen eine Neigung von 0° bis 90° und eine Ausrichtung von 0° bis 360° ein.",
+      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen."
     },
     "abort": {
-      "already_configured": "Ein anderer Eintrag verwendet bereits diesen Messort und diese Warnungs-PLZ.",
-      "configuration_changed": "Während dieses Dialogs wurden andere Einstellungen gespeichert. Aus diesem Dialog wurde nichts übernommen. Öffne die Einstellungen erneut und versuche es nochmals."
+      "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
+      "configuration_changed": "Die Einstellungen wurden inzwischen geändert. Deine Eingaben wurden nicht gespeichert. Öffne das Formular erneut und prüfe die aktuellen Werte."
     }
   },
   "title": "MeteoSwiss",
@@ -496,8 +496,8 @@
     },
     "data_source": {
       "options": {
-        "openmeteo": "Open-Meteo: Wetterdaten für Koordinaten",
-        "meteoswiss": "MeteoSchweiz: Messwerte einer Wetterstation"
+        "openmeteo": "Open-Meteo-Modelldaten für Koordinaten",
+        "meteoswiss": "Messwerte einer MeteoSchweiz-Station"
       }
     },
     "forecast_point_type": {
@@ -506,15 +506,15 @@
         "2": "Postleitzahl",
         "3": "Point of Interest",
         "unknown_height": "Höhe nicht verfügbar",
-        "legacy": "Ursprüngliche Basiskoordinaten",
-        "invalid": "Gespeicherte Auswahl ungültig"
+        "legacy": "Basiskoordinaten",
+        "invalid": "Gespeicherter Punkt ungültig"
       }
     },
     "forecast_location_action": {
       "options": {
-        "keep": "Bisherigen Prognoseort beibehalten",
-        "search": "Postleitzahl, Ort oder POI suchen",
-        "base": "Zu den ursprünglichen Basiskoordinaten zurückkehren"
+        "keep": "Prognoseort beibehalten",
+        "search": "Nach PLZ, Ort oder Ausflugsziel suchen",
+        "base": "Wieder die Basiskoordinaten verwenden"
       }
     }
   },
@@ -552,8 +552,8 @@
   },
   "issues": {
     "invalid_forecast_location": {
-      "title": "Prognoseort für {entry_title} prüfen",
-      "description": "Der gespeicherte Prognoseort kann nicht gelesen werden. Prognosen für diesen Eintrag sind nicht verfügbar; Wettermessungen, Pollen und Warnungen behalten ihre eigenen Einstellungen.\n\n[MeteoSwiss-Einstellungen öffnen]({configuration_url}) und bei **{entry_title}** auf **Konfigurieren** klicken. Einen anderen Prognoseort auswählen oder ausdrücklich zu den ursprünglichen Basiskoordinaten zurückkehren und die Änderung bestätigen. Nach dem Speichern gültiger Einstellungen verschwindet dieser Hinweis.\n\nDen bestehenden Integrationseintrag beibehalten."
+      "title": "Prognoseort für {entry_title} neu wählen",
+      "description": "Der gespeicherte Prognosepunkt ist nicht lesbar. Für diesen Eintrag fehlen deshalb die Prognosen. Wettermessungen, Pollen und Warnungen behalten ihre Einstellungen.\n\n[Öffne die MeteoSwiss-Einstellungen]({configuration_url}) und wähle bei **{entry_title}** die Aktion **Konfigurieren**. Wähle einen neuen Punkt oder wieder die Basiskoordinaten und bestätige die Auswahl. Behalte den bestehenden Eintrag. Nach dem Speichern gültiger Einstellungen verschwindet der Hinweis."
     },
     "wind_statistics_blocked": {
       "title": "Windstatistik benötigt eine Prüfung",

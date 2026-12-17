@@ -1,56 +1,47 @@
 # Calendar-day forecasts and one location-settings dialog
 
-**Guide version:** 1.4 · **Updated:** 27 October 2026
-
-**Availability:** included in the **8.3.0** runtime accepted as b4.
-Use the [announced release](RELEASE_8.3.0.md); earlier beta notes describe their
-historical scopes, not instructions to reinstall an older beta.
-
-**In stable 8.3.2 (introduced in 8.3.2b1):** the complete settings transaction also serves
-the entry menu's Reconfigure route, with the same source checks, cancellation
-and concurrency protection. See [current route guidance](FORECAST_LOCATION_SETUP.md#existing-entry).
-The original 8.3.0 acceptance and numerical evidence below retain their scope.
+Choose the forecast for tomorrow’s hike while keeping your weather station,
+pollen station and warnings at home. Start with
+[the settings below](#change-any-or-all-three-locations).
+See [how to restore the previous point](FORECAST_LOCATION_SETUP.md#existing-entry)
+when you return.
 
 ## What the corrections address
 
-On 24 October, the existing beta correctly separated Kloten observations from
-Säntis predictions, but tomorrow's high, low and rain remained unknown. The
-following Swiss day, 25 October, has 25 physical hours. Open-Meteo uses a fixed
-UTC offset for daily buckets throughout a response, so that 24-hour bucket
-cannot represent both Swiss midnights. The integration correctly rejected its
-period but did not yet produce a complete Swiss-day replacement.
+The integration keeps the forecast destination separate from your other
+locations. It also uses Swiss calendar days for daily forecasts. When clocks
+go back, tomorrow’s forecast can include 25 hours. Both occurrences of the
+repeated hour count.
 
-The same beta's gear opened only measured-pollen settings. Forecast changes
-required Reconfigure, and the weather station could not be changed there. The
-new flow makes all three locations available together in Configure.
+[Version 8.3.0](RELEASE_8.3.0.md) introduced the calendar correction and the
+shared **Configure** form. Since 8.3.2, **Reconfigure** opens the same form.
+The October test record below documents the original correction.
 
 ## Change any or all three locations
 
-After installing the announced correction, open **Settings → Devices & services
-→ MeteoSwiss → the existing entry's Configure gear**.
+Open **Settings → Devices & services → MeteoSwiss → Configure** on your entry.
 
-| Setting in that dialog | Purpose |
+| Setting | What to do for the hike |
 |---|---|
-| Weather measuring station | Measured current temperature, wind, rain and other observations. |
-| Station for measured pollen | Measured pollen concentrations; independent of the weather station. |
-| Forecast location | Keep the displayed point, search by postcode/town/POI, or reset to the original base coordinates. |
-| Warning postcode | Independent four-digit Swiss warning area. A postcode in forecast search does not change it. |
+| **Weather station** | Keep the station near home for measured temperature, wind and rain. If you use Open-Meteo for current weather, leave the base coordinates unchanged. |
+| **Pollen monitoring station** | Keep the station where you want pollen counts measured. |
+| **Forecast location** | Choose **Search by postcode, place or point of interest** and enter the destination. |
+| **Postcode for warnings** | Keep the four-digit postcode for your home area. Check warnings for the route separately. |
 
-For example, retain **Zürich/PZH pollen**, change observations from **Kloten to
-Zürich/Fluntern**, and keep the **Säntis forecast**. You can also change all three
-together. With **Keep**, submitting that form applies the displayed settings.
-With **Search**, enter the postcode or place name in the field that appears and
-submit. Select the intended result and confirm. The last page lists the pending
-weather, pollen, forecast and warning choices. **Cancelling any unfinished step
-discards the pending changes.** You can retry a failed source check.
+Submit the search, select a result and check the category and elevation.
+On the confirmation page, review the destination and your home settings.
+Leave **Search again** off and submit to save. Cancelling before you finish
+discards the pending changes. You can retry a failed source check.
 
-The **HA home location is a general Home Assistant setting**, independent of
-MeteoSwiss/SwissMetNet and pollen measuring stations. This integration uses it
-as the default base for modelled air quality, modelled pollen, optional UV and
-a forecast without a separately chosen point. For the alternative Open-Meteo
-current-data entry, explicitly entered base coordinates take its place; that
-dialog shows latitude/longitude instead of a measuring station. An explicitly
-selected ICON forecast point remains independent.
+**Solar forecasts follow the weather forecast.** If you rely on a production
+estimate for your roof, keep the forecast location at the panels. To change
+only the stations or warnings, choose **Keep the current location** under
+**Forecast location**. Submitting that form applies your edits immediately.
+
+With station observations, Home Assistant’s home location is the base for
+modelled air quality, modelled pollen, optional UV and the default forecast.
+With Open-Meteo current weather, the base is the pair of coordinates you enter.
+Choosing a forecast destination leaves these base settings intact.
 
 Existing entity IDs, user names, unknown saved settings and individual legacy
 polling intervals are retained. A loaded entry reloads once through its existing
@@ -59,12 +50,11 @@ Automatically generated entry/device labels follow the new station. Personal
 names are preserved, so review any name that explicitly mentions the old place.
 Old technical IDs may still contain the old station name.
 
-**History after a deliberate station change:** the retained observation
-entities continue their history with readings from the newly selected station.
-Earlier readings are not rewritten. The external hourly precipitation archive
-is separately keyed by station: an old Kloten archive remains Kloten, and the
-new station uses its own archive. An existing chart explicitly targeting the
-old station archive stays on that archive until you change its target.
+**What happens to history if you change the weather station?** Observation
+entities continue their existing history with readings from the new station.
+Previous readings stay as recorded. Each station has a separate archive of
+completed rain hours. A chart linked to the original archive keeps showing
+that station until you select the new archive.
 
 The config entry ID is retained. If a present config-entry unique ID represents
 the old observation/postcode combination, it is updated with a deliberate
@@ -72,17 +62,13 @@ observation/postcode change to keep duplicate detection correct. Entity unique
 IDs are retained. Duplicate entries and concurrent edits are rejected without
 partially applying the pending settings.
 
-In **8.3.0/8.3.1**, the older **three-dot menu → Reconfigure** path is
-forecast-only. Stable **8.3.2**, introduced in 8.3.2b1, makes that route use the
-same complete dialog; Configure already includes forecast selection.
-
 ## Complete Swiss calendar days
 
 Aligned native daily aggregates remain preferred. For a daily bucket with
 mismatched Swiss boundaries, the source now aggregates the same ICON response's
 complete local calendar day:
 
-- The two IANA `Europe/Zurich` midnights define 23, 24 or 25 physical hours.
+- Consecutive midnights in Swiss local time span 23, 24 or 25 physical hours.
 - Temperature samples start at the first midnight and stop before the next.
   High, low and mean use all expected hourly samples, including both repeated
   autumn hours. These are hourly-sampled predictions, not finer-resolution
@@ -108,10 +94,14 @@ The selected model remains `meteoswiss_icon_seamless`.
 
 ## Focused HA checks after the new package is announced
 
-**Historical October protocol:** these targeted examples describe the original
-calendar/settings correction and its later reported acceptance. They are not
-new required location changes, language rounds or an observation window for
-stable 8.3.5. Current users follow the [stable guide](ACCEPTANCE_8.3.5.md).
+**Historical test protocol, October 2026.** The original scenario kept
+measurements at the station and selected a different forecast point.
+On 24 October, the model’s fixed-offset daily interval did not cover both
+midnights of 25 October, a 25-hour day. The original beta left tomorrow’s
+high, low and rain unknown. The checks below document the correction.
+For the earlier acceptance record see the [8.3.5 guide](ACCEPTANCE_8.3.5.md).
+For normal use, [change the forecast location](FORECAST_LOCATION_SETUP.md#existing-entry)
+without repeating this protocol.
 
 1. Keep the existing test-system backup and entry. Confirm the new installed
    version; the old b2 package does not contain these changes.
@@ -121,7 +111,7 @@ stable 8.3.5. Current users follow the [stable guide](ACCEPTANCE_8.3.5.md).
    every previous choice must remain.
 4. Confirm a deliberate test-station change while keeping pollen and forecast;
    verify new observations, correct station/device labels, existing IDs and
-   independent Säntis predictions. Then restore the intended station through
+   independent predictions for the selected destination. Then restore the intended station through
    the same dialog. Review any station-specific archive card separately.
 5. Exercise a confirmed combined change and forecast reset. Retained custom
    names and individual intervals must survive; no duplicate entry should appear.
@@ -137,7 +127,7 @@ Silver/Gold tier is established by this source change alone.
 
 ## Validation of this source change
 
-Both local environments used Python **3.14.8**:
+**Historical validation, October 2026.** Both local environments used Python **3.14.8**.
 
 | Home Assistant | Regression result |
 |---|---|

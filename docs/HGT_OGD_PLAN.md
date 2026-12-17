@@ -42,21 +42,25 @@ existing verified history intact and make the live sensor unavailable. A last
 observed day older than two UTC days is marked delayed/unavailable rather than
 presented as current. A genuine zero is still a valid observation.
 
-This feature requires a MeteoSwiss station, Recorder and the existing HA
-2026.11.0 minimum. An Open-Meteo current-weather entry does not invent measured
-HGT. Disabling just the live entity hides that entity; independent external
-statistics continue while the integration entry is enabled. Disabling the
-entry stops its polling but keeps its owned station history for re-enablement.
+For measured heating degree days, select a MeteoSwiss station and enable
+Recorder. An Open-Meteo current-weather entry supplies no station measurements.
+The original 8.3.5 release required Home Assistant 2026.11.0. For 8.5.0 use
+[Home Assistant Core 2026.12.2 or newer](GETTING_STARTED.md).
+
+Disabling the live sensor hides its value. Its external statistics continue
+while the integration entry is enabled. Disabling the entry stops polling
+and retains its station history for the next time you enable it.
 
 ## Official products and time meaning
 
-MeteoSwiss directly provides these distinct SwissMetNet OGD products:
+MeteoSwiss provides three separate SwissMetNet OGD products. In the ID
+patterns below, `<station>` stands for the lowercase measurement station code.
 
-| Product | Parameter | External statistic ID for example station KLO |
-|---|---|---|
-| Daily HGT 12/20 | `xno000d0` | `meteoswiss:klo_hgt_12_20_daily` |
-| Monthly total | `xno000m0` | `meteoswiss:klo_hgt_12_20_monthly` |
-| Annual total | `xno000y0` | `meteoswiss:klo_hgt_12_20_annual` |
+| Product | Parameter | External statistic ID pattern | Graph period |
+|---|---|---|---|
+| Daily HGT 12/20 | `xno000d0` | `meteoswiss:<station>_hgt_12_20_daily` | `day` |
+| Monthly total | `xno000m0` | `meteoswiss:<station>_hgt_12_20_monthly` | `month` |
+| Annual total | `xno000y0` | `meteoswiss:<station>_hgt_12_20_annual` | `year` |
 
 `xno012d0` is a different ATD12 measure and is never substituted. Homogenised
 NBCN monthly/annual `xhs000m0/y0` are different products and are not mixed in.
@@ -79,14 +83,11 @@ keeps its degree-day display convention `°C·d` with unchanged numeric amounts,
 not a temperature-offset conversion. Official monthly/annual amounts are
 already period totals: do not multiply them by period length.
 
-Available history differs by product and station. As a **15 November 2026 KLO
-source sample**, non-missing daily values begin 1 January 1981, monthly values
-in March 1950 and annual values in 1951. These are source observations, not a
-promise for every station or a permanent history boundary. Earlier blank daily
-rows do not justify fabricated daily values for the longer aggregate histories.
-The [FAQ](https://opendatadocs.meteoswiss.ch/general/faq) describes rolling
-quality control; recent numbers may be revised and are not independently
-certified by this integration.
+The source check on 15 November 2026 found that monthly and annual
+records went back further than daily readings. Coverage varies with the
+station and product. An older monthly total cannot fill gaps in daily
+measurements. The [FAQ](https://opendatadocs.meteoswiss.ch/general/faq)
+explains why recent values may change during quality control.
 
 ## Charts, gaps and corrections
 
@@ -96,28 +97,22 @@ observed lifetime total when source values are missing. Native `change` gives
 the period amount and includes the first real period without a synthetic
 zero-baseline row. Daily, monthly and annual totals are never added together.
 
-Use a **Statistics graph** card: the **daily ID with change** for observed
-daily HGT, the **monthly ID with change** for official monthly totals and the
-**annual ID with change** for official annual totals. These instructions refer
-to the native graph query, not the different sparse-row aggregation of the
-single-value Statistic card. Do not use that card as an authoritative calendar
-total without separately validating its period/baseline behaviour. The sensor's `statistic_ids` attribute lists available
-IDs, alongside `source_day`, UTC reference, imported point counts and explicit
-blank-field counts after the first observation. Those blank counts are not an
-independent audit of omitted calendar days. Do not select `mean` or mistake the
-cumulative `sum` for the one-period amount. A chart's displayed local date label
-can differ from the original UTC boundary; the source meaning remains UTC.
-Use supplied monthly/yearly products for aggregate comparisons, especially
-where daily history is incomplete. Do not calculate old measured HGT from
-forecast archives, nor relabel forecast statistics as observations.
+Use a [Statistics graph card](https://www.home-assistant.io/dashboards/statistics-graph/)
+to plot the last 31 days.
 
-Example for KLO, using the [native Statistics graph card](https://www.home-assistant.io/dashboards/statistics-graph/):
+1. On the measurement station device, find **Heating degree days 12/20 last
+   observed day**. Look up its entity ID in **Settings → Tools → States**.
+2. Once `statistics_status` is `ready`, look under `statistic_ids`. Copy the
+   complete `daily` value, including `meteoswiss:`. Each available product has
+   its own ID. You can check these IDs in **Settings → Tools → Statistics**.
+3. In the card YAML, replace the entire quoted placeholder under `entities`
+   with the copied statistic ID. Keep `change` to show each day's amount.
 
 ```yaml
 type: statistics-graph
 title: Observed HGT 12/20 per day
 entities:
-  - meteoswiss:klo_hgt_12_20_daily
+  - "meteoswiss:<station>_hgt_12_20_daily"
 stat_types:
   - change
 period: day
@@ -125,9 +120,17 @@ chart_type: bar
 days_to_show: 31
 ```
 
-For official monthly/annual bars, choose the corresponding ID and `period:
-month` / `period: year`; change `days_to_show` to cover the intended history.
-Replace KLO with the station code listed by the live sensor.
+For official monthly or annual totals, copy the `monthly` or `annual` ID and
+set `period` to `month` or `year` respectively. Adjust the title and
+`days_to_show` to cover the intended history. Use these products even when
+daily history is incomplete. Keep forecast archives separate from observations.
+
+The single-value **Statistic** card aggregates sparse rows differently. Verify
+its period and baseline before using it for calendar totals. Avoid `mean` and
+the cumulative `sum` when you want one period's amount. A graph's local date
+label can differ from the original UTC boundary. The sensor reports `source_day`,
+the UTC reference, imported point counts and explicit blank-field counts after
+the first observation. Those blank counts cannot detect omitted calendar days.
 
 Later source corrections update the affected official amount and its subsequent
 cumulative sums. Explicit blank withdrawals remove only that product's exact

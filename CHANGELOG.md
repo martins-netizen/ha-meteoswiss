@@ -1,6 +1,22 @@
 # Changelog
 
-## [8.5.0b1] — unpublished candidate
+## [8.5.0] — stable candidate
+
+- Require **Home Assistant Core 2026.12.2 or newer**. Keep your existing
+  entry and make a verified backup before updating through Marketplace.
+- Show expected sunshine in hours for today and tomorrow, with a daily
+  forecast for up to five days.
+- Forecast irradiance for two optional PV module planes. Enter installed
+  capacity per plane to estimate hourly and daily production in kWh.
+  Compare the combined forecast with measured solar production in Energy.
+- Follow the revised setup help in English, German, French or Italian.
+  The guides show what changes when you select a forecast location and
+  how to interpret the next hour of solar production.
+- Keep the forecast calculations and settings from **8.5.0b1**.
+
+[Release notes and update guide](docs/RELEASE_8.5.0.md)
+
+## [8.5.0b1] — 2026-12-17
 
 - Require **Home Assistant Core 2026.12.2** or newer. Update Core first
   for the [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
@@ -14,7 +30,7 @@
   energy in the Home Assistant Energy dashboard.
   [PR #174](https://github.com/martins-netizen/ha-meteoswiss/pull/174)
 
-[Beta notes and test steps](docs/RELEASE_8.5.0b1.md)
+[Published beta notes and recovery steps](https://github.com/martins-netizen/ha-meteoswiss/releases/tag/8.5.0b1)
 
 ## [8.4.2] — 2026-12-07
 
@@ -128,7 +144,7 @@ from [PR #148](https://github.com/martins-netizen/ha-meteoswiss/pull/148).
 ## [8.3.5] — 2026-11-19
 
 Published as stable [8.3.5](https://github.com/martins-netizen/ha-meteoswiss/releases/tag/8.3.5),
-release **450993306**, on **19 November 2026 at 07:12:57 UTC / 08:12:57 CET**.
+release **450993306**, on **19 November 2026 at 07:12:57 UTC**.
 Approved package [PR #132](https://github.com/martins-netizen/ha-meteoswiss/pull/132)
 was signed and merged as `cc158cbdce07f015952275fba72e3c0160c63c80` after the
 corrective source [PR #131](https://github.com/martins-netizen/ha-meteoswiss/pull/131).
@@ -676,11 +692,10 @@ limits. Runtime/source is reviewed PR #59 at
   Preserve other source locations/options/IDs; cancel/keep never writes a
   location, and an explicit reset restores the original base coordinates.
   Save selected coordinates/provenance offline, request known catalogue
-  altitude and separate height-aware cache entries. Document unchanged provider
-  place names and the Murten/Morat alias limitation. Candidate acceptance remains.
+  altitude and separate height-aware cache entries. Document the original
+  limitation on alternative place names. Candidate acceptance remains.
 
-
-- Add the bounded official forecast-point catalogue foundation: immutable
+- Add the bounded official forecast-point catalogue foundation with immutable
   type/ID identity and provenance, strict Latin1 CSV acceptance, local
   postcode/name/POI candidate search and a lazy borrowed-session client.
   Preserve ambiguity, enforce size/time/retry limits, coalesce fetches and
@@ -772,7 +787,7 @@ limits. Runtime/source is reviewed PR #59 at
 
 ## [8.2.0] — first stable maintained-fork release
 
-Published on **22 October 2026 at 08:52:40 Europe/Zurich**, immutable tag at
+Published on **22 October 2026 at 06:52:40 UTC**, immutable tag at
 `5a0bf684eb44fd54c4e91d7cbce9e90798b72fa5`. See
 [release notes](docs/RELEASE_8.2.0.md) and [current readiness](docs/RELEASE_READINESS.md).
 
@@ -789,7 +804,7 @@ Published on **22 October 2026 at 08:52:40 Europe/Zurich**, immutable tag at
 
 ## [8.2.0b2] — pollen setup test candidate
 
-Published on 22 October 2026 at 07:12:40 Europe/Zurich. See
+Published on 22 October 2026 at 05:12:40 UTC. See
 [beta notes and acceptance](docs/RELEASE_8.2.0b2.md).
 
 ### Changed
@@ -797,12 +812,11 @@ Published on 22 October 2026 at 07:12:40 Europe/Zurich. See
 - Require an explicit measured-pollen station during initial setup for both
   weather sources. Save it in the same options used by Configure, retain it
   across weather-source retries, and explain the independent measurement and
-  forecast locations in DE/EN/FR/IT. Existing entries retain their settings;
-  the legacy Luzern fallback is unchanged. This change is not in 8.2.0b1.
+  forecast locations in DE/EN/FR/IT. Existing entries retain their settings
+  and the legacy fallback station. This change followed 8.2.0b1.
 - Verify the measured-pollen choices against official station metadata and
-  hourly STAC assets. Remove unsupported BLR, retain the 15 verified stations
-  even during temporary data gaps, and document the real Zürich/current and
-  Luzern/stale samples with offline regressions.
+  hourly STAC assets. Remove the unsupported station and retain all 15 verified
+  choices during temporary gaps. Test both fresh and stale samples offline.
 - Keep postcode guidance focused on the four-digit Swiss postal code in all
   four UI languages; remove the unnecessary internal App-code explanation.
 - Hide default-branch downloads in the candidate HACS manifest, without
@@ -880,8 +894,8 @@ a branch or tag alone is not a completed release. See the
   read-only permissions and no ignored checks or automatic comments.
 - Keep only current supported HACS manifest keys and distinguish the maintained
   fork's HACS display name. Branch-download hiding remains a release-promotion step.
-- Move the warning client to App v3, which includes the captured Kloten drought
-  warning missing from v1; never silently fall back to the incomplete old feed.
+- Move the warning client to App v3. The recorded drought warning was
+  missing from the v1 feed. Avoid silently falling back to that feed.
 - Verify all thirteen warning families against signed Android app 3.6.0: use
   0 for Wind, 4 for Slippery Roads, 5 for Frost and prepare 6 for Thaw. Ship
   DE/EN/FR/IT labels together and preserve event text, levels, bounds and IDs.

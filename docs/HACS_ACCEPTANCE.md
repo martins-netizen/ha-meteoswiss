@@ -13,7 +13,7 @@ The `hacs/default` catalogue and HACS validation retain their technical names.
 **martins-netizen/ha-meteoswiss is in the HACS default catalogue.** Frenck
 [approved the submission](https://github.com/hacs/default/pull/12593#pullrequestreview-5639754168)
 and merged [hacs/default PR #12593](https://github.com/hacs/default/pull/12593)
-on **24 October 2026 at 20:04:26 UTC / 22:04:26 Europe/Zurich**. Merge commit:
+on **24 October 2026 at 20:04:26 UTC / 22:04:26 CEST**. Merge commit:
 **eb62dacb6c9806c5626543494263dbc34b0ae093**. The repository is present in the
 [current integration list](https://github.com/hacs/default/blob/master/integration).
 
@@ -60,7 +60,7 @@ audit is inferred. Stable [8.3.1](RELEASE_8.3.1.md) was published afterwards, as
 above; its actual download uses a [short check](ACCEPTANCE_8.3.1.md).
 
 Stable [8.3.0](https://github.com/martins-netizen/ha-meteoswiss/releases/tag/8.3.0)
-was published on **24 October 2026 at 15:35:56 UTC / 17:35:56 Europe/Zurich**,
+was published on **24 October 2026 at 15:35:56 UTC / 17:35:56 CEST**,
 release ID **422817883**, source **3ca9a1c166920fbdda88d15238affafe520f4b68**.
 It retains the accepted b4 runtime with version-only component changes. The
 operator reported the focused b4 existing-entry check successful; screenshots
@@ -76,7 +76,7 @@ temporary clean first installation and isolated backup restore are complete.
 Beta2 added the explicit initial pollen choice; on 22 October the operator
 completed new setup with other geographic locations and reported values.
 This closes the focused practical setup/data check, with the evidence limits
-below. Stable **8.2.0** was published on 22 October at **08:52:40 Europe/Zurich**.
+below. Stable **8.2.0** was published on 22 October at **08:52:40 CEST**.
 The operator subsequently confirmed its HACS update after refreshing repository
 information on 22 October. This is reported update evidence, not a new independent
 component-file/registry/statistic comparison.
@@ -138,32 +138,33 @@ warning-consumer changes as described in migration. Do not actuate devices for
 testing. After the switch, exactly one active HACS source manages `meteoswiss`;
 retain the existing **Devices & services** entry.
 
-Compare retained entity/statistic IDs, settings and actual data. Kloten's
-official archive remains `meteoswiss:klo_precipitation_hourly`. Deliberately
-retired entities are listed in migration; do not purge history. Recovery restores
-software and its corresponding warning filters together.
+Compare the entity IDs, statistic IDs, settings and readings you recorded
+before the update. Check that the [hourly precipitation history](SENSORS.md#completed-hourly-precipitation-statistics)
+still uses the archive for your station. The migration guide lists retired
+entities. Keep their history. If you need to restore the previous version,
+restore the software and its matching warning filters together.
 
 ## 3. Current evidence
 
 | Evidence | State |
 |---|---|
-| Current stable release and resolved tag | Independently confirmed: 8.3.0 → 3ca9a1c166920fbdda88d15238affafe520f4b68, published 24 October at 15:35:56 UTC / 17:35:56 Europe/Zurich, release ID 422817883; latest-stable endpoint agrees. |
+| Current stable release and resolved tag | Independently confirmed: 8.3.0 → 3ca9a1c166920fbdda88d15238affafe520f4b68, published 24 October at 15:35:56 UTC / 17:35:56 CEST, release ID 422817883; latest-stable endpoint agrees. |
 | Stable 8.3 production update | Operator-confirmed on 25 October: the update from 8.2 to stable 8.3 worked successfully. No new independent source-file/registry comparison or newly specified HA version is inferred. |
-| Earlier stable release | 8.2.0 → 5a0bf684eb44fd54c4e91d7cbce9e90798b72fa5, published 22 October at 08:52:40 Europe/Zurich; retained unchanged. |
+| Earlier stable release | 8.2.0 → 5a0bf684eb44fd54c4e91d7cbce9e90798b72fa5, published 22 October at 08:52:40 CEST; retained unchanged. |
 | Stable 8.2.0 visible/downloaded in local HACS | Operator-confirmed on 22 October after Update information made the target available. No new independent file/ID/statistics comparison is inferred. |
 | Public prerelease and resolved tag | Confirmed: 8.2.0b1 → abbb6b7701134ac2573f35b425ab3f0697a80540. |
 | HA 2026.10.2 runtime, 24 hours and visual acceptance | Complete; publication contains the same 33 component/translation/brand files. |
 | HACS version and original source | Operator confirmed HACS 2.0.5 and LNKtwo/ha-meteoswiss. |
 | 8.2.0b1 selectable and actually downloaded in HACS | Operator confirmed on 20 October 2026. |
-| Active source and restart | Operator confirmation at 19:57 Europe/Zurich on 20 October: martins-netizen/ha-meteoswiss, downloaded 8.2.0b1, HA restarted. |
-| Initial post-switch visual check | Positive operator report at 19:56 Europe/Zurich on 20 October. |
-| Clean first HACS installation | Operator-confirmed on 21 October: temporary HA 2026.10.2 / HACS 2.0.5, downloaded 8.2.0b1, restart, new STAC entry, 600 seconds, KLO and warning postcode 8302; observations appeared immediately. |
+| Active source and restart | Operator confirmation at 19:57 CEST on 20 October: martins-netizen/ha-meteoswiss, downloaded 8.2.0b1, HA restarted. |
+| Initial post-switch visual check | Positive operator report at 19:56 CEST on 20 October. |
+| Clean first HACS installation | On 21 October the operator confirmed a clean installation on temporary HA 2026.10.2 with HACS 2.0.5. After downloading 8.2.0b1 and restarting, the operator configured a STAC entry with a 600-second interval, a station and a warning postcode. Observations appeared immediately. |
 | Isolated backup restoration | Operator-confirmed on 21 October: after changing the interval to 900 seconds and restoring the backup, the saved 600 seconds returned. This confirms the reported configuration recovery, not a separately collected file/registry comparison. |
 | Measured-pollen comparison | After choosing a station in Configure, the operator reported the same measurements as on production. The exact station identifier was not separately supplied. |
 | Initial pollen-station choice | Added in published Beta2 for both source paths. On 22 October the operator completed setup with other geographic locations and reported values. Exact additional paths/stations were not separately supplied; automated tests cover both paths and persistence. |
-| Pollen station identities and live files | On 21 October, 15 choices matched official metadata and hourly assets; all 15 URLs returned HTTP 200. Twelve feeds were current, three stale, including Luzern. Unsupported BLR is removed in Beta2; dated evidence and offline regressions are in [POLLEN_STATIONS.md](POLLEN_STATIONS.md). |
-| Beta2 UI and retained options | Screenshot shows 8.2.0b2, 600 seconds and Zürich (PZH) in the temporary HA instance. This is not a new source-hash or all-entities comparison. |
-| Beta2 public tag | Confirmed: 8.2.0b2 → 80bf9195ecc3d42d9e4d1beb4ce8143e2c2df2c8, published 22 October 2026 at 07:12:40 Europe/Zurich. |
+| Pollen station identities and live files | On 21 October all 15 verified choices matched official metadata and hourly assets. All 15 URLs returned HTTP 200. Twelve feeds were current and three were stale. Beta2 removed one unsupported choice. See the [station checks and offline tests](POLLEN_STATIONS.md). |
+| Beta2 UI and retained options | The screenshot of the temporary installation showed 8.2.0b2, the 600-second interval and the selected pollen station. It did not establish the source hash or verify every entity. |
+| Beta2 public tag | Confirmed: 8.2.0b2 → 80bf9195ecc3d42d9e4d1beb4ce8143e2c2df2c8, published 22 October 2026 at 07:12:40 CEST. |
 | New independent post-switch live file/ID/statistics comparison | Not collected; earlier technical runtime acceptance remains valid within its original scope. |
 | Default branch hidden | Beta2/stable manifests set hide_default_branch=true. Its practical UI result was not separately reported; immutable Beta1 lacks that flag and is unchanged. |
 | HACS default listing | Completed on 24 October through approved/merged PR #12593 and independently confirmed in the current integration list. See [admission evidence](#hacs-catalogue-admission). |

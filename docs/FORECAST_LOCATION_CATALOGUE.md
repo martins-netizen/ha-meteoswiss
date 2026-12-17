@@ -1,29 +1,27 @@
 # Official forecast-location catalogue foundation
 
-**Guide version:** 1.5 · **Updated:** 22 November 2026
-**Status:** included in the 8.3 runtime accepted as b4. Source clients,
-saved identities/height routing and the four-language setup/Configure flow
-are integrated. See [selection](FORECAST_LOCATION_SETUP.md) and
-[current release evidence](RELEASE_READINESS.md). Do not edit HA storage manually.
+To find a place for tomorrow’s hike, follow [the selection guide](FORECAST_LOCATION_SETUP.md).
+This page explains how the catalogue identifies points, handles ambiguous
+names and checks selections. See [release evidence](RELEASE_READINESS.md)
+for the historical checks.
 
 ## What this package supplies
 
-The official MeteoSwiss catalogue identifies forecast points by **type and ID
-together**. A station, postal code and mountain POI can share a bare number or
-name. A forecast catalogue station does not prove an active observation sensor.
-Keep the current observation station, warning postcode and pollen station
-independent of the explicitly selected forecast location.
+The official MeteoSwiss catalogue identifies each point by **type and ID
+together**. If your search returns a station and a point of interest with
+the same name, check the category and elevation before choosing the one on
+your route. The selection changes only forecast-based values, including the
+optional solar estimate. It leaves your weather station, warning postcode and
+pollen station unchanged.
 
-| Type | Meaning | Public example |
+| Type | Category | What to check |
 |---|---|---|
-| 1 | Station | Zürich / Kloten, KLO, ID 59, catalogue height 426 m |
-| 2 | Postal code | 8302 Kloten, ID 830200, catalogue height 436 m |
-| 3 | Point of Interest | Säntis, ID 711, catalogue height 2502 m |
+| 1 | Station | Choosing it for a forecast does not select a station for live readings. |
+| 2 | Postal code | The provider assigns the location. It can differ from your address. |
+| 3 | Point of interest (POI) | Check the height and coordinates. The category alone cannot tell you whether the point is a summit, pass or hut. |
 
-“8302 Kloten (postal code)” means the catalogue point assigned to that postal
-code, not a post office or the operator's house coordinates. The source's
-generic POI type supplies no individual summit/pass/hut subtype. Heights are
-catalogue metadata, not proof of model grid elevation or forecast downscaling.
+The listed elevation describes the catalogue point. Model grid elevation and
+the forecast calculation are separate matters.
 
 The pure forecast_locations.py module supplies immutable ForecastPoint,
 ForecastCatalogue, ForecastLocation and ForecastSearchResult records.
@@ -59,46 +57,53 @@ A numeric query must be a four-digit postcode; it does not match an internal
 catalogue ID. Exact names precede prefixes and other token matches, with a
 deterministic type/ID tie-break. Ambiguity remains visible.
 
-Queries are limited to 128 characters. Empty or one-character queries yield no
-results. Return up to twenty candidates by default, with a caller-specified
-integer limit from one to fifty. The full match count and truncated flag allow
-the future dialog to ask for a narrower search. Never auto-select the first
-candidate, a same-named point of another type or a neighbouring place.
+Enter 2–128 characters. The dialog asks for a narrower search if more than
+20 points match. The underlying function accepts a result limit from 1 to 50.
+Even a single match requires an explicit choice.
 
-For example, in a contributor probe using one shared client and borrowed session:
+In an async test, pass a synthetic catalogue, a query and the point identity
+the test selected. The caller can reuse a catalogue obtained through
+`MeteoSwissForecastCatalogueClient.async_get_catalogue()`. Home Assistant
+runs the catalogue-wide search off the event loop.
 
 ```python
-from .forecast_location_client import MeteoSwissForecastCatalogueClient
-from .forecast_locations import ForecastPointType, search_forecast_locations
+from asyncio import to_thread
+
+from .forecast_locations import ForecastCatalogue, ForecastPointType, search_forecast_locations
 
 
-async def catalogue_example(session):
-    client = MeteoSwissForecastCatalogueClient(session)
-    catalogue = await client.async_get_catalogue()
-    candidates = search_forecast_locations(catalogue, "Saentis")
-    # Explicit public example: choose the known POI, never candidates.points[0].
-    selected = catalogue.select(ForecastPointType.POINT_OF_INTEREST, "711")
-    return candidates, selected
+async def catalogue_example(
+    catalogue: ForecastCatalogue,
+    query: str,
+    point_type: ForecastPointType,
+    point_id: str,
+):
+    matches = await to_thread(search_forecast_locations, catalogue, query)
+    if matches.truncated:
+        raise ValueError("Narrow the search before selecting a point")
+    if not any(point.identity == (point_type, point_id) for point in matches.points):
+        raise ValueError("Choose a point from the search results")
+    return catalogue.select(point_type, point_id)
 ```
 
-This example does not update HA. Future flows should reuse the client across
-searches and offload catalogue-wide search from the event loop. They must also
-handle a removed identity explicitly rather than substitute another point.
+The example reads one snapshot. It does not save a selection in Home Assistant.
+If a point disappears, ask for a new selection. Never substitute the first
+result or a neighbouring location.
 
 ### Multilingual postal search names
 
-Searching for `Morat` finds **3280 Murten**. `Merlach` finds **3280 Meyriez**,
-which has a different forecast ID despite sharing the same four-digit postcode.
-The displayed and saved name comes from the live MeteoSwiss catalogue. Local
-aliases apply only to postal points whose ID and full catalogue name both match
-the checked table. Stations and mountain POIs retain their catalogue names.
+Two towns can share a postcode. If you see several results, add the town name
+and check the category. A name entered in another language can find the same
+postal point. The saved result keeps the name used in the MeteoSwiss catalogue.
 
-The 22 November 2026 table covers 184 postal forecast points in 94 settlements
-with 120 distinct additional spellings. These include German, French, Italian
-and Romansh endonyms and exonyms as recorded by swisstopo. For example,
-`Genf`, `Ginevra` and `Genevra` all match Genève. Coverage follows the source
-name groups and the verification below. Some settlements have a source name in
-only one language. An exonym can have customary or informal status.
+Aliases apply only to postal points whose ID and full name both match the
+checked table. Stations and POIs keep their catalogue names.
+
+**Historical alias inventory, 22 November 2026.** The table covers 184 postal
+forecast points in 94 settlements with 120 distinct additional spellings.
+It includes German, French, Italian and Romansh names recorded by swisstopo.
+Some settlements have a name in only one language. An alternative name can
+have customary or informal status.
 
 The offline generator accepts a postal point only when all three sources agree:
 
@@ -156,15 +161,15 @@ selection persistence is owned by the separate saved-location contract.
 
 ## Evidence and remaining acceptance
 
-A real read-only source-client probe on **23 October 2026, 17:35:21 UTC** fetched
-the 828864-byte catalogue, parsed **5816 distinct points** and four identical
-duplicate rows: 1114 stations, 4071 postal codes and 631 POIs. Source bytes have
-the same SHA-256 as the independently audited 21 October snapshot. Searches
-distinguished Kloten postal code/station and Säntis station/POI, and found
-Gotthardpass and Albert-Heim-Hütte SAC. A second call reused the same snapshot;
-the caller retained session ownership. See the
-[dated source/client evidence](evidence/forecast_location_catalogue_2026-10-23.json).
-Source: MeteoSwiss.
+**Historical provider check, 23 October 2026.** At 17:35:21 UTC a read-only
+probe fetched the 828864-byte catalogue and parsed **5816 distinct points**
+plus four identical duplicate rows. The points comprised 1114 stations,
+4071 postal codes and 631 POIs. The SHA-256 matched the independent
+21 October snapshot. Searches distinguished stations from postal points
+and POIs with the same name and found both a pass and a hut. A second call
+reused the original snapshot. The caller retained session ownership.
+The [dated source and client evidence](evidence/forecast_location_catalogue_2026-10-23.json)
+retains the original public catalogue records supplied by MeteoSwiss.
 
 The eight-row public fixture stores the exact decoded source fields as UTF-8
 for GitHub review; transport tests re-encode it as Latin1. It includes one real
@@ -173,8 +178,8 @@ schema/roles/coordinates, duplicate conflicts, missing heights, search ambiguity
 limits/ranking, original TTL, coalescing, failure pause/recovery, retained old
 metadata, privacy, cancellation, total timeout and the actual shared HTTP path.
 
-This establishes catalogue mechanics. The saved-location package adds compatible
-offline routing and height semantics; the [translated HA setup/reconfiguration](FORECAST_LOCATION_SETUP.md) now consumes
-this foundation; focused temporary-HA acceptance remains required. ICON Seamless and App v3
-warnings retain their source roles. No HA installation, release or quality-tier/HACS-list
-acceptance follows from this foundation.
+These checks cover catalogue mechanics. The
+[saved-location contract](SAVED_FORECAST_LOCATION.md) describes offline
+routing and elevation. The [setup guide](FORECAST_LOCATION_SETUP.md)
+explains how to select a point. Catalogue tests alone cannot establish the
+accuracy of an ICON forecast or the coverage of App v3 warnings.

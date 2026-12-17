@@ -12,12 +12,14 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 | One value is `unknown` | Does that station/provider supply it? Check measurement time; do not replace a missing value with zero. |
 | A family is `unavailable` | Check the relevant source/Internet connection and a later refresh; weather, warnings and pollen fail independently. |
 | Weather observations work but warnings do not | Check the four-digit Swiss warning postcode and warning-source status. |
-| Forecast or AQ describes a different location | Forecast: check any explicit catalogue selection, otherwise the original HA/configured base location. AQ/pollen keep the base location. See the [display follow-up](FORECAST_DISPLAY.md) for a named forecast device and card targets after 8.3.0b1. |
+| The forecast is for another place | Check **Forecast location**. The weather, sunshine and PV forecasts follow that selection. Modelled air quality and pollen stay at the base coordinates. [Choose the right weather entity](FORECAST_DISPLAY.md). |
+| Solar panels are configured but only irradiance appears | Enter the installed capacity in kWp for at least one plane in **Configure**. [See a worked example](FORECAST_SENSORS.md#electrical-production). |
+| The solar forecast shows zero or a gap | A zero is a valid estimate, for example at night. The combined forecast needs every active plane for that hour. Missing hours leave the daily total unknown. |
 | Measured pollen is from another station | Choose the pollen station independently in Configure; it is not selected from the weather station. |
 | A warning card uses an old label or misses Wind/Drought | Review the actual dashboard/automation dictionaries and filters using the migration guide. |
 | The integration is missing after installation | On HA 2026.11+, continue Marketplace setup or add a new entry through Devices & services. Restart after updates or an older HACS download, then reload the browser. Existing users must not create a second entry. |
 | Marketplace/HACS search does not show this fork | Refresh the catalogue/page and verify the repository name. Use the [documented fallback](GETTING_STARTED.md#if-the-repository-is-not-listed) if needed. |
-| No newer version is offered | Check the installed repository and the release's HA requirement. For the next release, update HA to 2026.12.2 or newer, then check Settings → Updates. |
+| No newer version is offered | Check the installed repository and the release's HA requirement. For 8.5.0, update HA to 2026.12.2 or newer, then check Settings → Updates. |
 | A repair notice names an invalid saved forecast location | From 8.3.1b1, use its settings link to correct or explicitly reset that entry's forecast choice. See [the repair guide](REPAIRS.md). Temporary provider outages do not trigger this notice. |
 
 Do not delete/re-add the integration to troubleshoot. Report installed version,
@@ -26,7 +28,7 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-The next release requires HA 2026.12.2 or newer. The
+MeteoSwiss 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
 [installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch
@@ -67,9 +69,9 @@ deliberately changed settings.
 ## Add a new entry
 
 1. In **Settings → Devices & services → Add integration**, choose **MeteoSwiss**.
-2. Choose **MeteoSwiss STAC API** for measured Swiss station weather, or
-   **Open-Meteo API** for modelled weather at explicit coordinates. Explicitly
-   select a **Station for measured pollen**, independently of the weather location.
+2. Under **Current weather**, select **MeteoSwiss station measurements** for
+   observations or **Open-Meteo model at your coordinates** for calculated
+   conditions. Choose a **Pollen monitoring station** separately.
    New observations refresh automatically every 600 seconds.
 3. For MeteoSwiss, select a weather station and enter the postcode for warnings.
    The postcode does not automatically select or filter the station.
@@ -77,9 +79,12 @@ deliberately changed settings.
 4. The integration checks the observation source before saving. A connection
    error leaves the form open for a retry. Optional forecast/pollen/warning
    outages do not block otherwise valid observations.
-5. Keep the original forecast base or search/select/confirm a catalogue point.
-   An explicitly selected point is checked before final saving; a failed check
-   remains retryable. It does not change warnings, measurements or modelled AQ/pollen/UV.
+5. Choose **Keep the current location** for a forecast at the base coordinates.
+   To forecast for another place, search by name or postcode, check the
+   elevation and confirm your choice. The integration checks the forecast
+   before saving a new point. If the check fails, you can try again.
+   Weather measurements, warnings, modelled air quality, pollen and UV keep
+   their own locations.
 
 MeteoSwiss entries are unique by station and postcode. Open-Meteo entries are
 unique by coordinates and postcode. Legacy entries without unique IDs are also
@@ -89,12 +94,12 @@ checked. Separate warning postcodes intentionally allow separate entries.
 
 | Parameter | Meaning | Default / constraint |
 |---|---|---|
-| Data source | Swiss station measurements or Open-Meteo location data | Open-Meteo in a new setup |
+| Current weather | Swiss station measurements or modelled weather at your coordinates | Open-Meteo in a new setup |
 | Weather station | SwissMetNet observation station | Required for MeteoSwiss |
-| Postal code | MeteoSwiss weather-warning area, independent of observation station | Required by the setup form |
-| Latitude / longitude | Open-Meteo weather and forecast location | 47.05 / 8.31; finite values in −90…90 / −180…180 |
+| Postcode for warnings | Area for weather and natural hazard warnings | Four digits, independent of the weather station and forecast location |
+| Latitude / longitude | Base coordinates for Open-Meteo current weather and for forecasts until you select another place | Use decimal degrees. Latitude must be between −90 and 90, longitude between −180 and 180. |
 | Update interval | Observation refresh, not a displayed form field | New entries 600 seconds; stored legacy values retained. |
-| Pollen station | Measured MeteoSwiss pollen station, independently of weather station and forecast location | Explicit setup choice; older 8.2.0b1 and existing entries without a saved choice fall back to Luzern (PLZ). |
+| Pollen monitoring station | Select where to obtain measured pollen counts independently of the weather station and forecast location | Choose a station during setup. Older entries without a saved choice use the legacy default. Check the selected station in **Configure**. |
 
 Change weather station/base coordinates, measured pollen, forecast point and
 warning postcode with **Configure**; the HA home setting remains separate.
@@ -214,7 +219,7 @@ modelled pollen or air-quality availability.
 
 ### Partial publication and graph gaps
 
-A Kloten source-file check on 15 October 2026 found a latest row with rain `0`
+A station file checked on 15 October 2026 had a final row with rain `0`
 but temperature, humidity, pressure and wind still blank. Previous rows held
 measurements. Always selecting that partial last row produced simultaneous
 unknown states in HA. This identifies one reproducible cause, not every past gap.
@@ -271,7 +276,7 @@ state class; ordinary Recorder history follows its usual retention. The
 forecast-only season entity is retired. The [upgrade guide](UPGRADING_8.3.5.md)
 explains explicit recommended cleanup of attributable obsolete forecasts.
 The entity reads an existing valid daily mean immediately on initial addition,
-and uses the current Europe/Zurich calendar day on each state write. The
+and uses the current Swiss calendar day on each state write. The
 pre-stable correction adds its own Swiss-midnight callback, so the registered
 value and daily mean advance without waiting for the next source poll. It
 retains availability and does not add the scalar three-hour age rule; see the

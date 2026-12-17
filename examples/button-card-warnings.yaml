@@ -1,6 +1,9 @@
-# Merge button_card_templates into the dashboard's existing template section.
-# Use template: meteoswiss_warning_text on existing custom:button-card cards.
-# Labels come from the integration; this template contains no warning dictionary.
+# Show warnings for your saved warning area. Choosing a hiking destination
+# for the forecast leaves this area unchanged.
+# This example needs custom:button-card. Merge the template below into the
+# dashboard's existing button_card_templates section. The integration supplies
+# the warning labels in the viewer's language.
+
 button_card_templates:
   meteoswiss_warning_text:
     variables:
@@ -37,10 +40,13 @@ button_card_templates:
         }).join('<br>');
       ]]]
 
-# Example card (inside a view's cards list):
+# For one card, copy the lines below without the leading "# " into the
+# card editor. Replace the entire entity value with your warning binary
+# sensor from the MeteoSwiss alerts device. For a second card, use upcoming.
+#
 # type: custom:button-card
-# entity: binary_sensor.meteoswiss_alerts_8302_weather_alert
+# entity: binary_sensor.replace_with_your_warning_entity
 # template: meteoswiss_warning_text
 # variables:
-#   warning_timing: active  # or upcoming
-#   warning_language: de   # omit to use the viewing user's language
+#   warning_timing: active
+#   warning_language: en   # omit to use the viewer's language

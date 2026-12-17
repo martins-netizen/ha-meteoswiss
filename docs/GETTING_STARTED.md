@@ -4,18 +4,20 @@
 
 Choose the [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest).
 The [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
-lists all available versions. The [8.4.0 release notes](RELEASE_8.4.0.md) explain
+lists all available versions. The [8.5.0 guide](RELEASE_8.5.0.md) covers
+sunshine and optional solar forecasts. The [8.4.0 release notes](RELEASE_8.4.0.md) explain
 the shorter forecast location search, Swiss-language place names and the hourly
 solar radiation and wind gust forecasts.
 
 ## Location privacy before setup
 
-This is a cloud-polling integration. Providers receive the station, postcode or
-coordinates used by each request and can see the public source IP. Open-Meteo's
-[API privacy notice](https://open-meteo.com/en/terms#privacy) says technical logs
-may include coordinates and are deleted after 90 days. A weather-forecast point
-does not move modelled pollen/AQ/UV's HA home/configured base coordinates.
-Review the [source table](API_SOURCES.md) and [assessment](PRIVACY_SECURITY_REVIEW.md).
+The integration requests data from external providers. Each provider can see
+your public IP and the station, postcode or coordinates in its requests.
+Open-Meteo’s [API privacy notice](https://open-meteo.com/en/terms#privacy)
+describes its technical logs. An optional solar forecast also sends each
+distinct module tilt and direction to Open-Meteo. Home Assistant calculates
+production locally from the forecast and your system settings.
+See [data sources](API_SOURCES.md) and the [privacy review](PRIVACY_SECURITY_REVIEW.md).
 
 You do not need an API key, MeteoSwiss account or terminal commands.
 **Already using MeteoSwiss?** Keep your existing HA entry and follow the
@@ -33,7 +35,7 @@ with reviewed corrections and German, English, French and Italian UI text.
 | Current weather | Measured temperature, rain, wind and other values from a selected Swiss station. Its weather symbol is modelled for that station, not measured. |
 | Forecasts for another place | A town/postcode or POI such as a mountain, with named forecast entities and today/tomorrow values. |
 | Solar radiation and wind gusts | Hourly global and diffuse radiation and the gust outlook for 24 hours. See [forecast sensors](FORECAST_SENSORS.md#solar-radiation-and-peak-gusts). |
-| Sunshine and photovoltaic modules | In development. Expected sunshine and optional forecasts for two [configurable module planes](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes). |
+| Sunshine and photovoltaic modules | From 8.5.0. Expected sunshine and optional forecasts for two [configurable module planes](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes). |
 | Natural hazards | Active/upcoming postcode warnings, including flood and avalanche warnings when supplied by the shared feed. |
 | Pollen and air quality | Measured pollen from an independently selected station, alongside modelled pollen and air quality. |
 | Less manual maintenance | Bundled translations, retained settings/IDs and ordinary HA cards; no additional weather card is required. |
@@ -44,9 +46,13 @@ most accurate model in every situation. A failed warning feed is not an all-clea
 
 ## Updating an existing installation
 
-Keep your existing entry, station and options. Update to the
-[latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest)
-and complete the normal restart. See the
+Keep your existing entry, station and options. Create and verify a full
+backup before updating. When 8.5.0 appears under **Settings → Updates**,
+follow the [update guide](RELEASE_8.5.0.md#update-an-existing-installation)
+and restart Home Assistant. To return to an earlier version,
+[restore the backup](RELEASE_8.5.0.md#restore-the-previous-version).
+
+For earlier releases, see the
 [8.4.2 update guide](RELEASE_8.4.2.md) for wind statistics, the
 [8.4.1 maintenance notes](RELEASE_8.4.1.md) for current-weather outages or the
 [8.4.0 update guide](ACCEPTANCE_8.4.0.md) for the release you choose.
@@ -56,15 +62,16 @@ offers to remove obsolete HGT forecasts, review the
 
 ## 1. Check prerequisites
 
-- Use Home Assistant **2026.12.2 or newer** with internet access. The next
-  release requires this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
+- Use Home Assistant **2026.12.2 or newer** with internet access.
+  MeteoSwiss 8.5.0 and 8.5.0b1 require this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
   Published versions 8.3.5 through 8.4.2 declared a minimum of 2026.11.0.
 - **HA 2026.11 and newer** uses the built-in **Settings → Marketplace**.
 - Published **8.3.4** declared a minimum of **HA 2026.8.3**. Its HACS steps
   below apply when using it on HA 2026.8.3 through 2026.10.x.
 - Check the [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest)
   and its release notes.
-- Create a full HA backup, download a copy and retain its recovery key securely.
+- Verify your [full backup](https://www.home-assistant.io/common-tasks/general/backups/),
+  download a copy and store the emergency kit with its encryption key securely.
 
 <a id="2-download-through-hacs"></a>
 
@@ -131,62 +138,61 @@ keep the configured HA entry and one software owner for `meteoswiss`.
 Continue the setup opened by Marketplace, or open
 **Settings → Devices & services → Add integration → MeteoSwiss** for a new entry.
 
-For Swiss measurements, choose **MeteoSwiss STAC API (Swiss Stations)** and
-explicitly select a **Station for measured pollen**. You might want a pollen
-station near your HA home location. This station is independent of weather
-measurements and the modelled pollen forecast. There is no preselected station.
-New observation entries refresh automatically every **600 seconds**; there is
-no interval field. Existing entries keep their stored individual interval.
+For a home weather dashboard, start with the measurements you want to see.
+You can choose a different forecast location in the next step.
 
-Continue to the next dialog. Choose the **weather measurement station** and a
-**four-digit Swiss warning postcode**, for example **8302**. You might want a
-weather station near your home, too. The postcode selects warnings; it does
-not choose the station. A failed source check leaves the form open to retry.
+1. Under **Current weather**, select **MeteoSwiss station measurements**.
+   Choose a **Pollen monitoring station** near home. You can use a different
+   station for weather observations.
+2. In the next form, choose a **Weather station**. To find one nearby, open
+   the [measurement-network map](https://www.meteoswiss.admin.ch/services-and-publications/applications/measuring-networks.html),
+   view SwissMetNet and select the station by name in Home Assistant.
+3. Under **Postcode for warnings**, enter the four-digit Swiss postcode for the area
+   where you want warnings. If the source check fails, retry in the same form.
 
-To locate a nearby station before choosing it, open the official
-[MeteoSwiss measurement-network map](https://www.meteoswiss.admin.ch/services-and-publications/applications/measuring-networks.html)
-and view SwissMetNet. Then return to HA and select the station by name. Setup
-and Configure also link to this map in the selected UI language.
+New observation entries refresh every ten minutes. Existing entries keep
+their saved interval.
 
-**Alternative:** Open-Meteo supplies modelled current weather at entered
-coordinates instead of Swiss station observations. It is an explicit source
-choice, not an automatic observation backup. Its coordinates also define that
-entry's base location for modelled air quality, pollen and optional UV.
+**Prefer modelled current weather?** In step 1, select **Open-Meteo model at
+your coordinates** and choose a pollen station. Enter the latitude, longitude
+and warning postcode in the next form. Those coordinates become the base
+for modelled pollen, air quality, optional UV and the default forecast.
+With station observations, your Home Assistant home location is the base.
 
 ## 4. Choose the forecast location
 
-Keep the original base location or choose **Search by postcode, town or POI**.
-Enter a postcode or place name in the field that appears. Submit the form, then
-select the result and check its name, category and height before confirming.
-A postcode result uses the coordinates assigned to that point in the catalogue. See
-[selection and place-name limits](FORECAST_LOCATION_SETUP.md).
+**For a forecast at home**, choose **Keep the current location**
+during initial setup. This uses the base described above.
 
-| Location | Purpose |
-|---|---|
-| HA home/base coordinates | Modelled air quality, modelled pollen and optional UV; also the default weather forecast if no separate point is selected. |
-| Measured-pollen station | Pollen observations; independent of weather measurements and forecasts. |
-| Weather measurement station | SwissMetNet observations and a separately labelled modelled weather condition at that station. |
-| Forecast town/POI | ICON hourly/daily forecasts, eight today/tomorrow sensors, forecast HGT and hourly solar radiation and gust forecasts. |
-| Separate warning postcode | Area for active/upcoming warnings; selecting a mountain forecast does not move it. |
+**For a hike tomorrow**, keep the stations and warning postcode you just
+chose. Under **Forecast location**, choose **Search by postcode, place or point of interest**.
+Enter the name of the destination, submit the form and choose a result.
+Check its category and elevation. A station and a point of interest
+can share a name. Confirm the point that matches your route.
 
-For example, HA may be in Kloten, pollen measured in Zürich, weather measured
-in Zürich/Kloten and forecasts selected for Säntis. Changing the forecast moves
-only that role. The [README](../README.md#four-places-what-each-one-is-used-for)
-explains these four places and the independent warning postcode.
+The forecast device now shows the weather expected at your destination.
+Your warning area stays at home. Check warnings for your route separately.
+Air quality, modelled pollen and UV continue to use the base location.
+
+**If you use solar forecasts**, the same choice moves the expected sunshine
+and PV production, including the Energy dashboard forecast. Keep the forecast
+at the panels when you need an estimate for your roof.
+
+See [which location controls which values](../README.md#four-places-what-each-one-is-used-for)
+and [how to change or restore the forecast](FORECAST_LOCATION_SETUP.md#existing-entry).
 
 ## 5. Check pollen station and initial values
 
-Open the existing entry's **Configure (gear)** to review or change the weather
-station/base coordinates, measured-pollen station, forecast choice and warning
-postcode in one dialog. Enter the search term in that dialog, then select and
-confirm the result. Cancelling discards the pending choices. Confirmed changes
-reload the entry once without an HA Core restart. HA home coordinates remain in
-HA's general settings.
+Open **Settings → Devices & services → MeteoSwiss**. Find the weather and
+measured-pollen devices and check the station names. On the forecast device,
+check the destination and open **Highest hourly precipitation probability
+tomorrow**. The [peak time](FORECAST_SENSORS.md#what-does-an-80-probability-mean)
+helps you decide when to set out. Optional sources can take different amounts
+of time to return their first values.
 
-Open the integration's devices. Measurements and an explicitly selected
-forecast place have separate names. Numeric forecast sensors cover today and
-tomorrow; normal HA forecast cards provide hourly/daily predictions. Optional
-sources start independently and may populate at different times.
+To correct a choice, open **Configure** on the same entry. Cancelling before
+saving discards pending changes. A confirmed change reloads the entry without
+a Home Assistant restart.
 
 | Display | Meaning |
 |---|---|
@@ -195,11 +201,10 @@ sources start independently and may populate at different times.
 | `unavailable` | The relevant source failed or its current data could not be validated. |
 | Warning off | No matching alert in a successfully read feed. |
 
-Stations do not all supply pressure, foehn index or snow depth. Missing values
-do not automatically mean installation failure. The [pollen station list](POLLEN_STATIONS.md)
-distinguishes real stations from temporary data availability; no substitute is
-selected automatically. Older entries without a pollen choice retain Luzern
-(station code PLZ) until you deliberately choose another station.
+Some stations omit pressure, foehn index or snow depth. A missing value alone
+does not indicate a setup failure. If measured pollen is missing, check the
+[pollen station list](POLLEN_STATIONS.md). Older entries without an explicit
+choice keep the original default until you select a station.
 
 ### What “Precipitation (10 minutes)” means
 
