@@ -5,6 +5,8 @@
 - Raise the minimum Home Assistant Core version to **2026.12.2** for the next
   release. Update Core first to get the [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
   Existing MeteoSwiss entries and published releases are unchanged.
+- Add forecast sunshine duration and optional irradiance forecasts for two
+  configurable photovoltaic module planes.
 
 ## [8.4.2] — stable candidate
 

@@ -38,6 +38,7 @@ from .coordinator import (
     MeteoSwissStationConditionCoordinator,
     OpenMeteoDataUpdateCoordinator,
     OpenMeteoPollenCoordinator,
+    PanelForecastCoordinator,
 )
 from .device_removal import DeviceRemovalStatus, async_device_removal_status
 from .forecast_location_config import resolve_forecast_target
@@ -46,6 +47,12 @@ from .hgt_ogd import HgtError
 from .hgt_ogd_coordinator import MeteoSwissHgtCoordinator
 from .hgt_ogd_manager import async_clear_retired_issue_placeholders, get_hgt_manager
 from .localization import async_load_warning_labels
+from .panel_forecast import (
+    CONF_PANEL_INVERTER_POWER,
+    CONF_PANEL_LOSS_PERCENT,
+    DEFAULT_PANEL_LOSS_PERCENT,
+    panel_geometries,
+)
 from .precipitation import (
     ARCHIVE_LOOKBACK_MONTHS,
     ARCHIVE_UPDATE_INTERVAL,
@@ -56,6 +63,7 @@ from .repair_issues import (
     async_sync_forecast_location_issue,
 )
 from .runtime_data import MeteoSwissConfigEntry, MeteoSwissRuntimeData
+from .weather_data import weather_number
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -271,6 +279,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
         update_interval=3600,  # 1 hour
         session=shared_session,
     )
+    panels = panel_geometries(entry.options)
+    panel_losses = weather_number(entry.options.get(CONF_PANEL_LOSS_PERCENT), 0, 100)
+    panel_forecast_coordinator = (
+        PanelForecastCoordinator(
+            hass,
+            shared_session,
+            forecast_target,
+            panels,
+            loss_percent=DEFAULT_PANEL_LOSS_PERCENT if panel_losses is None else panel_losses,
+            inverter_power_kw=weather_number(
+                entry.options.get(CONF_PANEL_INVERTER_POWER), 0
+            ) or None,
+        )
+        if panels and forecast_target.status != "invalid"
+        else None
+    )
 
     entry.runtime_data = MeteoSwissRuntimeData(
         coordinator=coordinator,
@@ -285,6 +309,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
         data_source=data_source,
         session=shared_session,
         forecast_target=forecast_target,
+        panel_forecast_coordinator=panel_forecast_coordinator,
     )
 
     # Set up platforms
@@ -300,6 +325,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
     ]
     if station_condition_coordinator is not None:
         optional_coordinators.append(station_condition_coordinator)
+    if panel_forecast_coordinator is not None:
+        optional_coordinators.append(panel_forecast_coordinator)
+        # The Energy dashboard can use forecasts with all panel sensors disabled.
+        if any(plane.peak_power_kwp is not None for plane in panels.values()):
+            _keep_coordinator_polling(entry, panel_forecast_coordinator)
     if hourly_precipitation_coordinator is not None:
         optional_coordinators.append(hourly_precipitation_coordinator)
         # External Recorder statistics have no CoordinatorEntity listener.

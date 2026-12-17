@@ -67,6 +67,7 @@ FORECAST_QUANTITIES = {
     "precipitation": ("precipitation", "mm"),
     # Rain probability in percent is not humidity and is not a measurement.
     "probability": (None, "%"),
+    "sunshine_duration": ("duration", "h"),
 }
 MODELLED_POLLEN = {
     "birch_pollen": "pollen_birch",
@@ -206,7 +207,7 @@ async def check_registered_inventory(hass, entry, *, observed_hgt, wind_ready=Fa
     expected = expected_metadata(
         entry.data["data_source"], observed_hgt=observed_hgt, wind_ready=wind_ready
     )
-    assert len(expected) == (49 if observed_hgt else 48)
+    assert len(expected) == (51 if observed_hgt else 50)
     # No lifecycle shortcut may enable circular statistics before HA startup.
     assert hass.is_running is wind_ready
     initial = assert_native_metadata(hass, entry, expected)
