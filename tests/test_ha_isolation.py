@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 import yaml
 
+from scripts.check_test_lockfiles import HA_LOCKS, parse_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 ISOLATION = ROOT / ".github/ha-isolation"
 
@@ -58,10 +60,10 @@ def test_both_matrix_roles_require_the_complete_isolated_suite():
 
 
 def test_fetch_separates_original_and_does_not_send_sources_to_pip():
-    """Use the real lock entries and substitute only the three network responses."""
+    """Use the real lock entries and substitute only the two network responses."""
     fixture = (ROOT / "requirements_test.txt").read_text()
-    data = (b"original", b"pyric", b"habluetooth")
-    for name, content in zip(("orjson", "pyric", "habluetooth"), data, strict=True):
+    data = (b"original", b"pyric")
+    for name, content in zip(("orjson", "pyric"), data, strict=True):
         start = fixture.index("\n" + name + "==")
         offset = fixture.index("--hash=sha256:", start) + len("--hash=sha256:")
         fixture = (
@@ -82,10 +84,16 @@ def test_fetch_separates_original_and_does_not_send_sources_to_pip():
             patch.object(
                 sys, "argv", list(map(str, (script, wheels, original, inputs)))
             ),
-            patch("urllib.request.urlopen", side_effect=map(io.BytesIO, data)),
+            patch("urllib.request.urlopen", side_effect=map(io.BytesIO, data)) as urls,
             patch("subprocess.run") as run,
         ):
             runpy.run_path(str(script))
+        # Check the real pins separately from the simulated response bodies.
+        files = [Path(call.args[0]).name for call in urls.call_args_list]
+        assert files == [
+            "orjson-3.13.0-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+            "PyRIC-0.1.6.3.tar.gz",
+        ]
         bootstrap, download = run.call_args_list
         assert bootstrap.args[0][-1] == "bootstrap" and bootstrap.kwargs["check"]
         command = download.args[0]
@@ -102,9 +110,8 @@ def test_fetch_separates_original_and_does_not_send_sources_to_pip():
         build_lock = (wheels / "fixture.txt").read_text()
         binary_lock = (wheels / "binary.txt").read_text()
         assert "\norjson==" not in build_lock and "\norjson==" not in binary_lock
-        for name in ("pyric", "habluetooth"):
-            assert f"\n{name}==" in build_lock and f"\n{name}==" not in binary_lock
-        for name in ("meteorjson", "meteorjson-orjson", "homeassistant"):
+        assert "\npyric==" in build_lock and "\npyric==" not in binary_lock
+        for name in ("habluetooth", "meteorjson", "meteorjson-orjson", "homeassistant"):
             assert f"\n{name}==" in build_lock and f"\n{name}==" in binary_lock
 
 
@@ -130,3 +137,21 @@ def test_fetch_blocks_hash_mismatch_before_staging_original():
                 raise AssertionError("A mismatched wheel must be rejected")
         run.assert_called_once()
         assert not list(inputs.glob("*.whl"))
+
+
+def test_reviewed_files_match_both_unmodified_locks():
+    """Catch stale explicit downloads even when the network is mocked."""
+    files = {
+        "orjson==3.13.0":
+            "58a9619d88f8818d9ab6b39d70d203789457ba13c1ed5d274f33ce9ae7e81a36",
+        "pyric==0.1.6.3":
+            "b539b01cafebd2406c00097f94525ea0f8ecd1dd92f7731f43eac0ef16c2ccc9",
+        "habluetooth==9.0.0":
+            "5b0704712faa9bc062d0f2ed426cd6c01db9b80d87971ebf4c4a40f1c0533214",
+    }
+    for filename in HA_LOCKS:
+        lock = parse_lock((ROOT / filename).read_text())
+        for pin, digest in files.items():
+            entry = lock[pin.split("==")[0]]
+            assert entry.requirement == pin
+            assert digest in entry.hashes

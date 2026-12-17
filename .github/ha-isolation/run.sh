@@ -20,7 +20,7 @@ if [[ $1 == current ]]; then
     cp "$root/source/requirements_typing.txt" "$root/inputs/typing.txt"
 fi
 cp "$root/source/requirements_ci_security.txt" "$root/inputs/constraints.txt"
-# Hash-pin the bootstrap and build wheels needed by the two sdists.
+# Hash-pin the bootstrap and build wheels needed by the PyRIC sdist.
 cp "$root/source/requirements_ci_build.txt" "$root/inputs/build.txt"
 
 image='python:3.14.11-trixie@sha256:40c1ebb9cd00eeb3d5d741f460f7dadeda104d878ea6ee80d3168273e37096f5'

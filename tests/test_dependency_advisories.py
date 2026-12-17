@@ -42,10 +42,10 @@ def locks(root, first="sample==1.0", second="sample==1.0"):
 def test_real_lock_inventory_includes_all_host_platforms():
     counts, packages = audit.locked_packages(audit.ROOT)
     assert counts == {
-        "requirements_test.txt": 139, "requirements_test_min.txt": 139, "requirements_typing.txt": 6,
+        "requirements_test.txt": 138, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
         "requirements_ci_build.txt": 5,
     }
-    assert len(packages) == 149
+    assert len(packages) == 148
     for pair in (("pip", "26.3.1"), ("setuptools", "84.2.1"), ("wheel", "0.48.0"),
                  ("poetry-core", "2.5.0"), ("cython", "3.3.2")):
         assert packages[pair] == ["requirements_ci_build.txt"]

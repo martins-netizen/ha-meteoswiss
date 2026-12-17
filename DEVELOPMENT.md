@@ -110,8 +110,9 @@ no advisory exception. The full audit still blocks on active or unknown
 results. This mechanism is confined to the test fixture.
 
 The five hash-pinned build wheels in `requirements_ci_build.txt` are audited
-alongside the universal locks. Only PyRIC and habluetooth may build from
-source in the offline environment.
+alongside the universal locks. The offline build uses a source archive only for
+PyRIC. The Linux CPython 3.14 wheel for habluetooth must match its hash in
+the corresponding HA lock. Acquisition fails if no compatible wheel is available.
 
 ```sh
 export UV_OFFLINE=true HA_VERSION=2026.12.2

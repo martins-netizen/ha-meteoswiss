@@ -17,9 +17,9 @@ workflow. GitHub controls scheduling and notifications.
 
 The checker reuses the strict hash-lock parser. It includes every selection,
 including Windows/macOS markers, and deduplicates only identical package/version
-pairs. Each HA lock contains 139 selections. The typing lock adds five distinct
+pairs. Each HA lock contains 138 selections. The typing lock adds five distinct
 pairs across its six selections. The isolated builder adds five more, for
-**149 distinct package/version pairs** overall. Inputs are bounded and symlink locks are rejected.
+**148 distinct package/version pairs** overall. Inputs are bounded and symlink locks are rejected.
 
 [Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
 `orjson` imports to `meteorjson`. Both locks retain `orjson==3.13.0` as required
