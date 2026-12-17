@@ -9,6 +9,7 @@ import pytest
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.meteoswiss.const import CONF_FORECAST_LOCATION, DOMAIN
+from custom_components.meteoswiss.panel_sensor import PanelForecastSensor
 from custom_components.meteoswiss.weather_data import FORECAST_TIME_ZONE
 from ha_helpers import MockConfigEntry, async_fire_time_changed
 from test_forecast_summary import NOW, forecast_rows
@@ -119,6 +120,20 @@ async def setup_panels(hass, enable_custom_integrations, freezer):
         for entry in entries:
             assert await hass.config_entries.async_unload(entry.entry_id)
             await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_irradiance_without_a_plane_stays_unavailable(setup_panels):
+    """Irradiance belongs to a plane, even when both planes have valid data."""
+    setup, _, _ = setup_panels
+    entry = await setup()
+    coordinator = entry.runtime_data.panel_forecast_coordinator
+    assert coordinator.last_update_success
+    assert coordinator.data["a"] and coordinator.data["b"]
+
+    sensor = PanelForecastSensor(coordinator, entry, None, daily=False)
+    assert not sensor.available
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes["hourly_forecast"] == []
 
 
 async def test_active_planes_register_live_units_and_daily_and_hourly_windows(
