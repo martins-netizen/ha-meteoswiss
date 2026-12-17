@@ -10,6 +10,6 @@ install=("$py" -I -m pip install --no-index --no-cache-dir --find-links=/package
 # Only pre-fetched, hash-checked wheels are available to isolated build backends.
 extra=()
 if [[ -f /inputs/typing.txt ]]; then extra=(-r /inputs/typing.txt); fi
-"${install[@]}" --only-binary=:all: --no-binary=pyric,habluetooth \
+"${install[@]}" --only-binary=:all: --no-binary=pyric \
     -c /inputs/constraints.txt -r /packages/fixture.txt "${extra[@]}"
 "$py" -I -S /probe/check.py built
