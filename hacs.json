@@ -1,6 +1,6 @@
 {
   "name": "MeteoSwiss (maintained fork)",
   "country": "CH",
-  "homeassistant": "2026.11.0",
+  "homeassistant": "2026.12.2",
   "hide_default_branch": true
 }

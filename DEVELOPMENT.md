@@ -24,10 +24,18 @@ published version.
 
 ## Supported Home Assistant versions
 
-New releases require **HA 2026.11.0 or newer**. Published stable 8.3.4
-declared HA 2026.8.3 as its minimum. For HA 2026.8.3 through 2026.10.x, use
-the [8.3.4 release instructions](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
-and upgrade HA before moving to a newer MeteoSwiss release.
+The next release requires **HA Core 2026.12.2 or newer** for the
+[December security update](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
+[Core 2026.12.2](https://github.com/home-assistant/core/pull/197772) redirects
+ordinary `orjson` imports to `meteorjson` while retaining the original distribution.
+Both test locks therefore still include `orjson`. The
+[advisory scanner](docs/DEPENDENCY_ADVISORIES.md) fails on any active or
+unknown result. Only the exact isolated test inventory can receive a
+[time-limited owner decision](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture).
+
+Published 8.3.5 through 8.4.2 declared HA 2026.11.0 as their minimum. Published
+[8.3.4](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
+declared HA 2026.8.3. The following comparison explains the earlier move to 2026.11.
 
 Older Home Assistant Core releases pinned dependencies affected by published
 security advisories. Core 2026.10.4 still used Pillow 12.3.0, which is affected
@@ -66,8 +74,8 @@ rejects outdated pip or certifi, verifies the selected HA version and reports
 the uv policy before tests run. Prerelease package versions fail this check.
 These floors follow the [Python security announcement](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576).
 
-The minimum fixture uses **HA 2026.11.0** and the current fixture uses
-**HA 2026.12.0**. Both use the corresponding official **pytest-homeassistant**
+The minimum and current fixtures both use **HA 2026.12.2** with separate
+lockfiles and environments. Each uses the corresponding official **pytest-homeassistant**
 release and the uv version pinned by that Core release. The installed check
 requires **uv 0.13.4 or newer** in both jobs. The compatibility job sets
 [`UV_OFFLINE=true`](https://docs.astral.sh/uv/reference/environment/#uv_offline)
@@ -79,32 +87,49 @@ detector works. No public package index is used by this probe.
 
 ## Local compatibility checks
 
-Run these commands from the repository root in an activated, isolated virtual
-environment using the supported patched Python and pip described above. Create
-a separate environment for each HA fixture. If the bootstrap check fails,
-update or recreate that environment using its supported Python/package manager;
-do not bypass the check or modify Home Assistant's managed runtime.
+Run only a reviewed commit in a disposable Linux x86-64 checkout with Docker,
+a non-root user and patched Python 3.14.11. The runner exports the committed
+tree from `HEAD`. Uncommitted changes are excluded. Check the working tree
+before starting. The Docker daemon is a privileged host resource. Never use
+this recipe to run untrusted changes on a workstation with credentials.
 
-This is the shared local recipe for the README, quality evidence and maintenance
-guide. It follows the compatibility job's security, translation and coverage
-checks:
+The runner and the acquisition container need network access to pull the
+digest-pinned Python image and fetch hash-pinned files. The source builds
+run offline without the original orjson wheel. A separate offline interpreter
+installs that wheel and checks its native file. Before the test interpreter
+initializes site packages, a read-only empty mount hides the original package.
+Its distribution metadata stays visible. Each job exercises five negative
+controls and verifies the mask, package records, import identity and Home
+Assistant JSON round trip before and after the suite. The fixture is read-only
+throughout testing. The test container has loopback only.
+
+A Python patch change stops both roles until the image, digest and fixtures
+are reviewed. Review changes to the archive, tools and isolation scripts
+against the tested Git tree independently. A passing isolation check grants
+no advisory exception. The full audit still blocks on active or unknown
+results. This mechanism is confined to the test fixture.
+
+The five hash-pinned build wheels in `requirements_ci_build.txt` are audited
+alongside the universal locks. The offline build uses a source archive only for
+PyRIC. The Linux CPython 3.14 wheel for habluetooth must match its hash in
+the corresponding HA lock. Acquisition fails if no compatible wheel is available.
 
 ```sh
-export UV_OFFLINE=true
+export UV_OFFLINE=true HA_VERSION=2026.12.2
 python scripts/check_ci_security.py bootstrap
-python -m pip install --disable-pip-version-check --require-hashes --constraint requirements_ci_security.txt -r requirements_test.txt
-python -m pip check
-python scripts/check_ci_security.py installed --ha-version 2026.12.0
-python -m compileall -q custom_components/meteoswiss tests
-python scripts/check_translations.py
-python -m pytest -q --cov=custom_components.meteoswiss --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
-python scripts/check_quality_coverage.py
+(
+  set -eu
+  export RUNNER_TEMP="$(mktemp -d)"
+  trap 'rm -rf -- "$RUNNER_TEMP"' EXIT
+  export GITHUB_STEP_SUMMARY="$RUNNER_TEMP/coverage.md"
+  LOCKFILE=requirements_test_min.txt bash .github/ha-isolation/run.sh minimum
+  LOCKFILE=requirements_test.txt bash .github/ha-isolation/run.sh current
+  cat "$GITHUB_STEP_SUMMARY"
+)
 ```
 
-For the minimum-HA job, substitute `requirements_test_min.txt` and `2026.11.0`.
-Install each requirements file in its own fresh environment. The official
-test package version must match HA. The plugin registers itself.
-[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.11.0/packages/pytest-homeassistant)
+The official test package version must match HA. The plugin registers itself.
+[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
 `tests/ha_helpers.py` supplies configuration-entry, clock and Recorder helpers.
 `pytest.ini` disables the separate respx plugin so
 HA can install its httpx alias first, and sets function-scoped asyncio fixtures.
@@ -114,15 +139,11 @@ Writable HA test configuration uses a temporary directory in both fixtures.
 
 CI checks the entire integration and the retry call-site contract with strict
 mypy in the **current** HA environment. Passing the integration directory
-includes new Python modules automatically. From the repository root, use the
-same interpreter and install the checker together with the current
-fixture so pip validates their shared dependencies.
-This step accepts only hash-pinned wheels and stops if a compatible wheel is missing.
+includes new Python modules automatically. The current role adds the hashed typing
+wheels to its fixture and verifies resolution against both locks offline.
+It runs the following command inside that container.
 
 ```sh
-python -m pip install --disable-pip-version-check --only-binary :all: --require-hashes \
-  --constraint requirements_ci_security.txt -r requirements_test.txt -r requirements_typing.txt
-python -m pip check
 python -m mypy --strict --explicit-package-bases --follow-imports=silent \
   custom_components/meteoswiss tests/typing/retry_contract.py
 ```
@@ -165,18 +186,19 @@ identity is excluded from deletion by blocking confirmation of the plan.
 Keep the current CI fixture on the latest stable Home Assistant Core release
 when preparing a MeteoSwiss release. Pair Core with its matching official test
 package and regenerate the universal hash lock from the fixture input. The
-[2026.12.0 release](https://github.com/home-assistant/core/releases/tag/2026.12.0)
-and [test-package source](https://github.com/home-assistant/core/tree/2026.12.0/packages/pytest-homeassistant)
-define the current pair. The minimum fixture continues to check 2026.11.0.
+[2026.12.2 release](https://github.com/home-assistant/core/releases/tag/2026.12.2)
+and [test-package source](https://github.com/home-assistant/core/tree/2026.12.2/packages/pytest-homeassistant)
+define the current pair. Keep the minimum fixture at 2026.12.2 when updating
+the current fixture independently.
 
 The existing two-environment security, graph, translation, regression, coverage,
-universal-lock and advisory checks remain required. The current compatibility
-check is named `HA 2026.12.0`. The aggregate `tests` check still requires both
-fixtures. New operator helpers must check that exact name on the reviewed head.
+universal-lock and advisory checks remain required. The aggregate `tests`
+check requires both `HA 2026.12.2 (minimum)` and `HA 2026.12.2`. New operator
+helpers must verify both exact names on the reviewed head.
 Frozen publishers and release-specific evidence retain their original commit,
 workflow names and checks; do not rewrite them to publish a different source.
-This is test maintenance, with no integration runtime, version, minimum-HA or
-published-package change.
+The new minimum applies to the next package. The integration code, version
+and existing releases are unchanged.
 The station reload regression checks that exact entity IDs and the personal
 name in HA's entity registry survive a station change. It also checks the
 friendly name, which includes the device name in both supported fixtures.
@@ -198,7 +220,7 @@ The bootstrap pip version remains controlled by the pre-installation security
 check; it is not supplied by either fixture lockfile.
 
 Regenerate deliberately in an isolated maintenance environment with a patched
-uv (at least 0.13.4; generated and verified with 0.13.6), outside the frozen
+uv (at least 0.13.4, currently pinned to 0.13.8), outside the frozen
 minimum fixture. These commands need network access; CI tests retain
 `UV_OFFLINE=true` throughout:
 
@@ -220,19 +242,22 @@ of the generated files.
 ## Complete test-lock vulnerability gate
 
 The separate `Test dependency advisories` job queries known vulnerability
-metadata for every package/version in the two fixture locks and the typing lock, including
-foreign-platform markers. The existing required `tests` aggregate requires its
+metadata for every package/version in the two fixture locks, the typing lock
+and `requirements_ci_build.txt`, including foreign-platform markers. The existing required `tests` aggregate requires its
 success alongside both HA fixtures, Hassfest and universal-lock verification.
-Every active advisory and every unknown result fails the job; no package or
-advisory ignore switch exists. Fixed version floors remain necessary and do not
-replace this check.
+The scanner has no ignore switch. Unknowns, changed findings and missing
+evidence always block a review. The first attempt fails on active findings.
+Only an independent owner decision for the exact reviewed orjson findings
+can authorize the next full attempt. Version floors remain mandatory.
 
 The isolated network job installs only the existing hash-pinned compiler/parser
-subset after the same bootstrap security check. It uses no integration data or
-GitHub/API secret and does not install an HA fixture. The HA compatibility
-jobs remain offline for uv. A separate daily/manual `Dependency audit` workflow
-uses identical steps, `contents: read`, pinned actions and no persisted checkout
-credentials. Actual scheduled execution and notification delivery need
+subset after the same bootstrap security check. Before checkout the regular
+job reads commit comments with the ephemeral read-only GitHub token and
+records the response digest. The PyPI scanner receives no token, uses no
+integration data and installs no HA fixture. The HA jobs keep uv offline.
+The daily/manual `Dependency audit` runs the same scanner without the review
+path. Both workflows retain `contents: read`, pinned actions and no persisted
+checkout credentials. Actual scheduled execution and notification delivery need
 separate evidence, as recorded below.
 
 Manual hosted acceptance passed on 13 November 2026 in
