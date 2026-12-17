@@ -1,14 +1,22 @@
 # Changelog
 
-## Unreleased
+## [8.5.0b1] — unpublished candidate
 
-- Raise the minimum Home Assistant Core version to **2026.12.2** for the next
-  release. Update Core first to get the [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
-  Existing MeteoSwiss entries and published releases are unchanged.
-- Add forecast sunshine duration and optional irradiance forecasts for two
-  configurable photovoltaic module planes.
+- Require **Home Assistant Core 2026.12.2** or newer. Update Core first
+  for the [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/).
+  Keep your existing entry. Earlier releases retain their Core requirements.
+- Show expected sunshine in hours for today and tomorrow, with a daily
+  forecast for up to five Swiss calendar days.
+- Add optional irradiance forecasts for two independently oriented PV
+  module planes. Enter capacity in kWp per plane to estimate hourly and
+  daily production in kWh, with system losses and a shared inverter limit.
+- Make the combined production forecast available alongside measured solar
+  energy in the Home Assistant Energy dashboard.
+  [PR #174](https://github.com/martins-netizen/ha-meteoswiss/pull/174)
 
-## [8.4.2] — stable candidate
+[Beta notes and test steps](docs/RELEASE_8.5.0b1.md)
+
+## [8.4.2] — 2026-12-07
 
 - Continue an existing circular wind direction series when a deleted registry
   entry claims only the arithmetic archive ID and the current sensor's
