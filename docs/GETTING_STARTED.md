@@ -33,6 +33,7 @@ with reviewed corrections and German, English, French and Italian UI text.
 | Benefit | What to expect |
 |---|---|
 | Current weather | Measured temperature, rain, wind and other values from a selected Swiss station. Its weather symbol is modelled for that station, not measured. |
+| Apparent temperature in the shade | In [8.6.0b1](RELEASE_8.6.0b1.md), enable this optional sensor on your current weather device to see how warm or cold it feels outside. |
 | Forecasts for another place | A town/postcode or POI such as a mountain, with named forecast entities and today/tomorrow values. |
 | Solar radiation and wind gusts | Hourly global and diffuse radiation and the gust outlook for 24 hours. See [forecast sensors](FORECAST_SENSORS.md#solar-radiation-and-peak-gusts). |
 | Sunshine and photovoltaic modules | From 8.5.0. Expected sunshine and optional forecasts for two [configurable module planes](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes). |
@@ -63,7 +64,7 @@ offers to remove obsolete HGT forecasts, review the
 ## 1. Check prerequisites
 
 - Use Home Assistant **2026.12.2 or newer** with internet access.
-  MeteoSwiss 8.5.0 and 8.5.0b1 require this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
+  MeteoSwiss 8.6.0b1, 8.5.0 and 8.5.0b1 require this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
   Published versions 8.3.5 through 8.4.2 declared a minimum of 2026.11.0.
 - **HA 2026.11 and newer** uses the built-in **Settings → Marketplace**.
 - Published **8.3.4** declared a minimum of **HA 2026.8.3**. Its HACS steps

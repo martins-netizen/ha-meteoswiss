@@ -17,6 +17,10 @@ The [8.5.0 guide](docs/RELEASE_8.5.0.md) explains expected sunshine,
 optional PV forecasts and comparison with measured production in Energy.
 See the [forecast dashboard](#forecast-dashboard) for a preview and card requirements.
 
+**Testing [8.6.0b1](docs/RELEASE_8.6.0b1.md)?** Enable **Apparent temperature
+in the shade** on your current weather device to compare it with the air
+temperature. This optional sensor is off by default.
+
 The [8.4.2 maintenance notes](docs/RELEASE_8.4.2.md) cover circular wind
 statistics and retained Recorder histories. The [8.4.1 notes](docs/RELEASE_8.4.1.md)
 cover startup during a current-weather outage.
@@ -77,7 +81,7 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 
 | Package | Required HA Core |
 |---|---|
-| 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
+| 8.6.0b1, 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
 | 8.4.2 series, 8.4.1, 8.4.0 series, 8.3.6, 8.3.6b1, 8.3.5 and 8.3.5b1–b7 | 2026.11.0 or newer |
 | Earlier stable 8.3.4 | 2026.8.3 or newer |
 
@@ -248,7 +252,7 @@ package, repeated migration or new observation window is required.
 
 - SwissMetNet observations and hourly precipitation statistics.
 - [Apparent temperature in the shade](docs/SENSORS.md#apparent-temperature-in-the-shade)
-  (development version, disabled by default). The integration estimates how
+  (8.6.0b1, disabled by default). The integration estimates how
   it feels outdoors using current air temperature, humidity and wind speed.
 - MeteoSwiss ICON Seamless forecasts via Open-Meteo.
 - [Eight forecast sensors](docs/FORECAST_SENSORS.md)

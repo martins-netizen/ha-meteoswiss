@@ -1,6 +1,16 @@
 # Changelog
 
-## [8.5.0] — stable candidate
+## [8.6.0b1] — first beta
+
+- Add **Apparent temperature in the shade** to the current weather device.
+  See how wind and humidity affect how warm or cold it feels outside.
+  The estimate uses existing data and leaves the air temperature unchanged.
+- Include English and German forecast dashboard examples, YAML and previews.
+  Both full dashboards require the Button Card frontend extension.
+
+[Beta installation, sensor setup and recovery](docs/RELEASE_8.6.0b1.md)
+
+## [8.5.0] — 2026-12-17
 
 - Require **Home Assistant Core 2026.12.2 or newer**. Keep your existing
   entry and make a verified backup before updating through Marketplace.
