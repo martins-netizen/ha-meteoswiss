@@ -211,7 +211,8 @@ forecast and either sunshine table with built-in Home Assistant cards alone.
 
 [Choose a dashboard or individual cards](examples/forecast-dashboard/README.md)
 and replace the example entity IDs with those on your MeteoSwiss forecast device.
-The preview uses fictional data.
+Both previews use the same fictional data.
+[English preview](examples/forecast-dashboard/preview.png) · [German preview](examples/forecast-dashboard/preview-de.png)
 
 [<img src="examples/forecast-dashboard/preview.png" width="560" alt="Forecast dashboard with fictional hourly weather, radiation, gusts, five daily forecasts and a sunshine and PV table">](examples/forecast-dashboard/preview.png)
 

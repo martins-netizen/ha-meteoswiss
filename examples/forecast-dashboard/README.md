@@ -14,7 +14,9 @@ It needs one MeteoSwiss weather entity. You can also add either sunshine table.
 None of these examples requires the separate MeteoSwiss Card.
 
 The preview uses fictional data. The charts show 15:00. The current weather
-and humidity still refer to 09:00.
+and humidity still refer to 09:00. The YAML examples use English labels.
+
+[English preview](preview.png) · [German preview](preview-de.png)
 
 ![Forecast example with hourly weather, radiation, gusts, five daily forecasts and a sunshine and PV table](preview.png)
 
