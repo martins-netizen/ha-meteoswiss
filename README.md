@@ -15,6 +15,7 @@ This is an independent community project, not an official MeteoSwiss product.
 **Start with the [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest).**
 The [8.5.0 guide](docs/RELEASE_8.5.0.md) explains expected sunshine,
 optional PV forecasts and comparison with measured production in Energy.
+See the [forecast dashboard](#forecast-dashboard) for a preview and card requirements.
 
 The [8.4.2 maintenance notes](docs/RELEASE_8.4.2.md) cover circular wind
 statistics and retained Recorder histories. The [8.4.1 notes](docs/RELEASE_8.4.1.md)
@@ -104,17 +105,17 @@ and whether you will need a rain jacket on the trail tomorrow.
    **forecast** device, check tomorrow’s hourly forecast for the hike.
    [Choose the right entity for each card](docs/FORECAST_DISPLAY.md).
 
-**One entry has one forecast location.** Changing it also moves the sunshine,
-heating degree day and optional solar production forecasts, including the
-estimate in the Energy dashboard. If you rely on a home solar forecast, keep
-that entry pointed at your panels. Check warnings for the trail separately.
+**One entry has one forecast location.** If you choose a hiking destination,
+the Energy dashboard will estimate production as if your panels were there.
+For a home PV forecast, keep the forecast location at your panels. Check
+warnings for the trail separately.
 
 | Location | What it controls |
 |---|---|
-| **Home or base** | Modelled air quality, pollen and optional UV. Also the weather forecast until you select another point. |
+| **Home or base** | Modelled air quality, pollen and optional UV stay here. This is also the default location for weather, sunshine duration, solar radiation and optional PV forecasts. |
 | **Pollen station** | Measured pollen concentrations. Choose the station that best represents your area. |
 | **Weather station** | Measured temperature, wind and rain. The [weather symbol](docs/STATION_WEATHER_CONDITION.md) is modelled for that station. |
-| **Forecast location** | Hourly and daily predictions, including the model estimate for the current hour. A postcode result uses the point assigned by the provider. |
+| **Forecast location** | Hourly and daily weather, including the estimate for the current hour. Sunshine duration, solar radiation, forecast heating degree days and optional PV production follow the same point. A postcode uses the point assigned by the provider. |
 
 The **warning postcode** has a separate job. It selects the area for warnings.
 Typing a postcode into the forecast search leaves this setting unchanged.
@@ -201,10 +202,28 @@ The [developer guide](DEVELOPMENT.md#strict-type-checking) shows how to run them
 | Experienced HA user | [Data and settings](docs/USAGE.md), [warning codes](docs/WARNING_CODES.md), [architecture](docs/ARCHITECTURE.md) |
 | Settings, missing data or troubleshooting | [English usage reference](docs/USAGE.md) |
 
+## Forecast dashboard
+
+**Both complete dashboards require the [Button Card frontend extension](https://github.com/custom-cards/button-card)
+(`custom:button-card`), even without PV.** It powers the interactive 24-hour
+forecast and the card for solar radiation and gusts. You can use the 5-day
+forecast and either sunshine table with built-in Home Assistant cards alone.
+
+[Choose a dashboard or individual cards](examples/forecast-dashboard/README.md)
+and replace the example entity IDs with those on your MeteoSwiss forecast device.
+The preview uses fictional data.
+
+[<img src="examples/forecast-dashboard/preview.png" width="560" alt="Forecast dashboard with fictional hourly weather, radiation, gusts, five daily forecasts and a sunshine and PV table">](examples/forecast-dashboard/preview.png)
+
+In the Energy dashboard, select the existing MeteoSwiss entry once for the
+[combined PV forecast](docs/FORECAST_SENSORS.md#electrical-production),
+even for two module planes. Keep your meter or inverter as the source of
+measured production.
+
 ## Release status
 
 The [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
-lists available packages. Once 8.5.0 appears there, follow the
+lists available packages. To update an existing installation, follow the
 [8.5.0 update guide](docs/RELEASE_8.5.0.md#update-an-existing-installation).
 Keep your existing MeteoSwiss entry when updating from 8.4.2 or 8.5.0b1.
 

@@ -1,0 +1,13 @@
+type: vertical-stack
+cards:
+  - type: heading
+    heading: 5-day forecast
+    icon: mdi:calendar-range
+    heading_style: title
+  - type: weather-forecast
+    entity: weather.example_forecast
+    forecast_type: daily
+    forecast_slots: 5
+    show_current: false
+    show_forecast: true
+    round_temperature: false
