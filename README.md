@@ -209,10 +209,14 @@ The [developer guide](DEVELOPMENT.md#strict-type-checking) shows how to run them
 forecast and the card for solar radiation and gusts. You can use the 5-day
 forecast and either sunshine table with built-in Home Assistant cards alone.
 
-[Choose a dashboard or individual cards](examples/forecast-dashboard/README.md)
-and replace the example entity IDs with those on your MeteoSwiss forecast device.
-Both previews use the same fictional data.
-[English preview](examples/forecast-dashboard/preview.png) · [German preview](examples/forecast-dashboard/preview-de.png)
+Choose a complete dashboard or individual cards. Replace the example
+entity IDs with those on your MeteoSwiss forecast device. Both previews
+use the same fictional data.
+
+| Language | Setup and YAML | Preview |
+|---|---|---|
+| English | [Dashboard guide and cards](examples/forecast-dashboard/README.md) | [English preview](examples/forecast-dashboard/preview.png) |
+| Deutsch | [Anleitung und Karten](examples/forecast-dashboard/de/README.md) | [German preview](examples/forecast-dashboard/preview-de.png) |
 
 [<img src="examples/forecast-dashboard/preview.png" width="560" alt="Forecast dashboard with fictional hourly weather, radiation, gusts, five daily forecasts and a sunshine and PV table">](examples/forecast-dashboard/preview.png)
 

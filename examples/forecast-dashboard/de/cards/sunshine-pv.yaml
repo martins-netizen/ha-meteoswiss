@@ -1,0 +1,50 @@
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Sonne und PV
+    icon: mdi:solar-power
+    heading_style: title
+  - type: markdown
+    content: |-
+      {% set sun = 'sensor.example_sunshine_today' -%}
+      {% set tomorrow = 'sensor.example_sunshine_tomorrow' -%}
+      {% set pv = 'sensor.example_pv_today' -%}
+      {% set next_hour = 'sensor.example_pv_next_hour' -%}
+      {% set today = now().date() -%}
+      {% macro value(v, digits, unit) -%}
+        {% if v is not boolean and is_number(v) and v|float >= 0 -%}
+          {{ (('%.' ~ digits ~ 'f') | format(v|float)) | replace('.', ',') }} {{ unit }}
+        {%- else -%}—{%- endif %}
+      {%- endmacro -%}
+      {% macro daily(sensor, stamp, digits, unit, fallback=none) -%}
+        {% set rows = state_attr(sensor, 'daily_forecast') or [] -%}
+        {% set matches = rows | select('mapping') | selectattr('date', 'defined')
+            | selectattr('date', 'eq', stamp) | list
+            if states(sensor) != 'unavailable' and state_attr(sensor, 'daily_forecast_unit') == unit else [] -%}
+        {% set v = matches[0].get('value') if matches|length == 1
+            else fallback if not matches else none -%}
+        {{ value(v, digits, unit) }}
+      {%- endmacro -%}
+      {% set next_start = ((as_timestamp(now()) // 3600) + 1) * 3600 -%}
+      {% set slots = state_attr(next_hour, 'hourly_forecast') or [] -%}
+      {% set hour = slots[1] if slots|length > 1 and slots[1] is mapping else {} -%}
+      {% set valid_hour = states(next_hour) != 'unavailable'
+          and state_attr(next_hour, 'hourly_forecast_unit') == 'kWh'
+          and as_timestamp(hour.get('start'), none) == next_start
+          and as_timestamp(hour.get('end'), none) == next_start + 3600 -%}
+      <div><table width="100%"><thead><tr><th width="35%">Tag</th><th width="28%"><center>Sonne</center></th><th width="37%"><center>PV</center></th></tr></thead><tbody>
+      {%- for offset in range(5) %}
+        {%- set day = today + timedelta(days=offset) %}
+        {%- set stamp = day.isoformat() %}
+        {%- set label = 'Heute' if offset == 0 else 'Morgen' if offset == 1
+            else ['Mo','Di','Mi','Do','Fr','Sa','So'][day.weekday()] ~ ' ' ~ day.strftime('%d.%m.') %}
+        {%- set fallback = states(tomorrow) if offset == 1
+            and state_attr(tomorrow, 'forecast_date') == stamp
+            and state_attr(tomorrow, 'unit_of_measurement') == 'h' else none -%}
+        <tr><td>{{ label }}</td><td align="center">{{ daily(sun, stamp, 1, 'h', fallback) }}</td><td align="center">{{ daily(pv, stamp, 2, 'kWh') }}</td></tr>
+      {%- endfor %}</tbody></table></div><p>PV nächste volle Stunde · <strong>{{ value(hour.get('value') if valid_hour else none, 2, 'kWh') }}</strong></p>
+    entity_id:
+      - sensor.example_sunshine_today
+      - sensor.example_sunshine_tomorrow
+      - sensor.example_pv_today
+      - sensor.example_pv_next_hour

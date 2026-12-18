@@ -1,5 +1,7 @@
 # MeteoSwiss forecast dashboard
 
+[Deutsche Anleitung und YAML-Dateien](de/README.md)
+
 Check when rain is expected, how strong the gusts might get and how much
 sunshine and solar energy to expect over five days.
 
@@ -14,7 +16,7 @@ It needs one MeteoSwiss weather entity. You can also add either sunshine table.
 None of these examples requires the separate MeteoSwiss Card.
 
 The preview uses fictional data. The charts show 15:00. The current weather
-and humidity still refer to 09:00. The YAML examples use English labels.
+and humidity still refer to 09:00. The YAML files on this page use English labels.
 
 [English preview](preview.png) · [German preview](preview-de.png)
 
