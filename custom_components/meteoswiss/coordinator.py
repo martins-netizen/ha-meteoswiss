@@ -57,6 +57,7 @@ from .panel_forecast import (
     PanelGeometry,
     parse_panel_forecast,
 )
+from .panel_shading import Horizon, load_shading_profile, shaded_forecast
 from .pollen_meteoswiss import (
     InvalidMeasuredPollenData,
     MeasuredPollenUnavailable,
@@ -975,6 +976,7 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         *,
         loss_percent: float = DEFAULT_PANEL_LOSS_PERCENT,
         inverter_power_kw: float | None = None,
+        shading_profile: str | None = None,
     ) -> None:
         super().__init__(
             hass, _LOGGER, name="meteoswiss_panel_forecast", update_interval=timedelta(hours=1)
@@ -983,6 +985,7 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         self.target = target
         self.loss_percent = loss_percent
         self.inverter_power_kw = inverter_power_kw
+        self._shading_profile = shading_profile
         self._session = session
 
     def energy_wh(self, slot: str | None = None) -> dict[datetime, float]:
@@ -1021,18 +1024,47 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         }
 
     async def _async_update_data(self) -> dict[str, dict[datetime, float]]:
-        # Geometrically identical planes can share one provider response.
-        planes = list(dict.fromkeys(self.geometries.values()))
-        results = await asyncio.gather(*(self._fetch_plane(plane) for plane in planes))
-        by_geometry = dict(zip(planes, results, strict=True))
-        return {slot: by_geometry[plane] for slot, plane in self.geometries.items()}
+        profiles: dict[str, tuple[Horizon, ...]] = {}
+        if self._shading_profile:
+            try:
+                profiles = await self.hass.async_add_executor_job(
+                    load_shading_profile, self.hass.config.path(DOMAIN), self._shading_profile
+                )
+            except ValueError:
+                # Retry next refresh. Never publish an unexpectedly unshaded forecast.
+                raise UpdateFailed("Local PV shading profile unavailable") from None
 
-    async def _fetch_plane(self, plane: PanelGeometry) -> dict[datetime, float]:
+        # Share weather data even if identical planes have different local horizons.
+        planes = list(dict.fromkeys(self.geometries.values()))
+        split = {plane for slot, plane in self.geometries.items() if slot in profiles}
+        results = await asyncio.gather(
+            *(self._fetch_plane(plane, plane in split) for plane in planes)
+        )
+        by_geometry = dict(zip(planes, results, strict=True))
+        forecasts = {}
+        for slot, plane in self.geometries.items():
+            payload = by_geometry[plane]
+            if slot not in profiles:
+                forecasts[slot] = parse_panel_forecast(payload)
+                continue
+            if self.target.latitude is None or self.target.longitude is None:
+                forecasts[slot] = {}
+                continue
+            forecasts[slot] = await self.hass.async_add_executor_job(
+                shaded_forecast, payload, plane, profiles[slot],
+                self.target.latitude, self.target.longitude,
+            )
+        return forecasts
+
+    async def _fetch_plane(self, plane: PanelGeometry, split: bool) -> Any:
         query = {
             "latitude": self.target.latitude,
             "longitude": self.target.longitude,
             "models": "meteoswiss_icon_seamless",
-            "hourly": "global_tilted_irradiance",
+            "hourly": (
+                "global_tilted_irradiance,shortwave_radiation,diffuse_radiation"
+                if split else "global_tilted_irradiance"
+            ),
             "past_hours": CALENDAR_PAST_HOURS,
             "forecast_hours": FORECAST_HOURS,
             "timezone": "Europe/Zurich",
@@ -1053,7 +1085,7 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
             # provider exception chains that can contain forecast coordinates.
             _LOGGER.debug("Module-plane irradiance forecast unavailable")
             return {}
-        return parse_panel_forecast(payload)
+        return payload
 
 
 class OpenMeteoPollenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
