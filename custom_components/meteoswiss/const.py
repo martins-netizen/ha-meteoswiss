@@ -57,6 +57,7 @@ DEFAULT_UPDATE_INTERVAL_SEC: Final = 600
 
 # Sensor types
 SENSOR_TEMPERATURE: Final = "temperature"
+SENSOR_APPARENT_TEMPERATURE: Final = "apparent_temperature"
 SENSOR_HUMIDITY: Final = "humidity"
 SENSOR_WIND_SPEED: Final = "wind_speed"
 SENSOR_WIND_DIRECTION: Final = "wind_direction"

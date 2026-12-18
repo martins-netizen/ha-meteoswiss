@@ -252,6 +252,9 @@
       "temperature": {
         "name": "Temperature"
       },
+      "apparent_temperature": {
+        "name": "Apparent temperature in the shade"
+      },
       "humidity": {
         "name": "Humidity"
       },

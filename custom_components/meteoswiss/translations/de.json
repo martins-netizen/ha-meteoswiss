@@ -252,6 +252,9 @@
       "temperature": {
         "name": "Temperatur"
       },
+      "apparent_temperature": {
+        "name": "Gefühlte Temperatur im Schatten"
+      },
       "humidity": {
         "name": "Luftfeuchtigkeit"
       },

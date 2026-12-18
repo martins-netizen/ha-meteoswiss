@@ -247,6 +247,9 @@ package, repeated migration or new observation window is required.
 ## Data and compatibility
 
 - SwissMetNet observations and hourly precipitation statistics.
+- [Apparent temperature in the shade](docs/SENSORS.md#apparent-temperature-in-the-shade)
+  (development version, disabled by default). The integration estimates how
+  it feels outdoors using current air temperature, humidity and wind speed.
 - MeteoSwiss ICON Seamless forecasts via Open-Meteo.
 - [Eight forecast sensors](docs/FORECAST_SENSORS.md)
   for today/tomorrow, including matching maximum-probability rain windows.

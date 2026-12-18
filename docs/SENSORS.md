@@ -162,6 +162,41 @@ raw measurements, other entries, independently created Utility Meter helpers
 and official archive statistics are not deleted. Review old dashboard and
 automation references before updating; see [migration](MIGRATION.md).
 
+## Apparent temperature in the shade
+
+**Development version.** This optional sensor is disabled by default. On the
+MeteoSwiss device for your **current weather**, show disabled entities, open
+**Apparent temperature in the shade** and enable it in the entity settings.
+Add it alongside **Temperature** on your dashboard. You can use the standard
+Home Assistant Entities card.
+
+For example, with **8 °C** air temperature, **80%** relative humidity and
+**18 km/h** wind, the estimate is **3.3 °C**. These figures are fictional.
+Sun on your skin, clothing and shelter from the wind can change how you feel.
+
+The integration calculates this estimate locally. It takes all three inputs
+from one update of the selected current weather source. SwissMetNet provides
+station measurements with a ten-minute mean wind speed. Open-Meteo provides
+modelled current conditions when selected instead. The sensor never uses a
+gust or a separate forecast location. It makes no extra requests and leaves
+the original air temperature unchanged.
+
+The [Bureau of Meteorology's Steadman approximation](https://www.bom.gov.au/info/thermal_stress/)
+for shade uses air temperature `T` in °C, relative humidity `RH` in percent and
+wind speed `v` at 10 m in m/s. The integration divides km/h by 3.6.
+
+```text
+Vapour pressure (hPa)  e = (RH / 100) × 6.105 × exp(17.27 × T / (237.7 + T))
+Apparent temperature (°C) = T + 0.33 × e − 0.70 × v − 4.00
+```
+
+The sensor key is `apparent_temperature`. The attributes `calculated: true`
+and `method: steadman_shade` identify the estimate. The sensor retains the
+source's measurement time and status. A missing or invalid input gives
+`unknown`. Zero wind is valid. The integration rejects non-finite inputs and
+values outside −100 to 100 °C, 0 to 100% humidity or 0 to 500 km/h wind as
+data errors. If the source fails, the sensor becomes `unavailable`.
+
 ## Pollen, air quality and UV
 
 Modelled and measured pollen are user-facing environmental sensors. Both appear
