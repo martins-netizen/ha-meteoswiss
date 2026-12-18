@@ -1,0 +1,622 @@
+# Vor der Verwendung alle Vorkommen der Beispiel-IDs ersetzen.
+# In einem leeren Dashboard verwenden. Geräte und Einheiten siehe README.md.
+views:
+  - title: Prognose
+    path: forecast
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Prognose · 24 Stunden
+            heading_style: title
+            icon: mdi:weather-partly-cloudy
+          - type: weather-forecast
+            entity: weather.example_forecast
+            name: Aktuelle Stunde · Modell
+            show_current: true
+            show_forecast: false
+            round_temperature: false
+            secondary_info_attribute: wind_speed
+            grid_options:
+              columns: 12
+              rows: auto
+          - type: custom:button-card
+            entity: weather.example_forecast
+            show_name: false
+            show_icon: false
+            show_state: false
+            disable_kbd: true
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            grid_options:
+              columns: 12
+              rows: auto
+            styles:
+              grid:
+                - grid-template-areas: '"hourly"'
+                - grid-template-columns: minmax(0, 1fr)
+                - grid-template-rows: auto
+              card:
+                - padding: '0'
+                - cursor: default
+              custom_fields:
+                hourly:
+                  - text-align: left
+                  - white-space: normal
+                  - width: 100%
+                  - min-width: '0'
+                  - display: block
+                  - pointer-events: auto
+            custom_fields:
+              hourly: |-
+                [[[
+                // One hourly subscription per visible card. Release it when the card disconnects.
+                const key = Symbol.for('meteoswiss.example.hourly.de');
+                const host = this;
+                if (typeof html !== 'function' || typeof host.addController !== 'function' ||
+                    !hass.connection || typeof hass.connection.subscribeMessage !== 'function') {
+                  return 'Stundenprognose nicht verfügbar · Button Card und HA-Verbindung prüfen';
+                }
+                function create() {
+                  const H = 3600000, hour = () => Math.floor(Date.now() / H) * H;
+                  const wrapper = document.createElement('div');
+                  wrapper.style.pointerEvents = 'auto';
+                  const root = wrapper.attachShadow({mode:'open'});
+                  const q = s => root.querySelector(s);
+                  let zone = hass.config?.time_zone || 'UTC';
+                  try { new Intl.DateTimeFormat('en', {timeZone:zone}); } catch { zone='UTC'; }
+                  const time = new Intl.DateTimeFormat('de',{timeZone:zone, hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+                  const date = new Intl.DateTimeFormat('de',{timeZone:zone,day:'2-digit',month:'2-digit',year:'numeric'});
+                  const points = ['N','NNO','NO','ONO','O','OSO','SO','SSO','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+                  const rose = points;
+                  const numeric = v => typeof v === 'number' && Number.isFinite(v);
+                  function bearing(v) {
+                    if(numeric(v)) return v>=0 && v<=360 ? v%360 : null;
+                    if(typeof v!=='string') return null;
+                    const s=v.trim().toUpperCase();
+                    if(/^\d{1,3}(?:\.\d+)?$/.test(s)) return bearing(Number(s));
+                    const k=points.indexOf(s.replace(/E/g,'O'));
+                    return k<0 ? null : k*22.5;
+                  }
+                  function windowOf(rows,start) {
+                    const list = Array(24).fill(null),seen = new Set();
+                    for(const row of rows) {
+                      if(!row || typeof row.datetime!=='string' || !/(?:Z|[+-]\d\d:?\d\d)$/i.test(row.datetime)) continue;
+                      const i=(Date.parse(row.datetime)-start)/H;
+                      if(!Number.isInteger(i) || i<0 || i>=24) continue;
+                      if(seen.has(i)) { list[i]=null; continue; }
+                      seen.add(i);
+                      list[i]=row;
+                    }
+                    const read=(k,min,max)=>list.map(r=>r && numeric(r[k]) && r[k]>=min && r[k]<=max ? r[k] : null);
+                    return {t:read('temperature',-150,150),p:read('precipitation',0,2000),
+                            w:read('wind_speed',0,1000),d:list.map(r=>r ? bearing(r.wind_bearing) : null)};
+                  }
+                  const fmt=v=>(Math.abs(v)<0.05?0:v).toFixed(1).replace('.',',');
+                  const value=(v,u)=>numeric(v) ? (v>0 && v<0.05 && u==='mm' ? '< 0,1' : fmt(v))+' '+u : 'Keine Angabe';
+                  function panel(id,label,icon) {
+                    return '<div class="block" id="'+id+'"><div class="line"><div class="label"><ha-icon icon="mdi:'+icon+'"></ha-icon><div><span>'+label+'</span><small hidden></small></div></div><strong></strong></div><svg class="plot" role="img" aria-label="'+label+' für 24 Stunden"></svg></div>';
+                  }
+                  root.innerHTML=`<style>
+                    :host{display:block;pointer-events:auto}
+                    .main{--temp:var(--red-color,#dc553d);--blue:var(--blue-color,#227ab4);--line:var(--divider-color,#d8dfe3);
+                      color:var(--primary-text-color,#25323e);font:inherit;font-variant-numeric:tabular-nums;line-height:1.4;
+                      text-align:left;white-space:normal;container-type:inline-size}
+                    *{box-sizing:border-box}
+                    [hidden]{display:none!important}
+                    #message{padding:16px;color:var(--secondary-text-color,#5b6876)}
+                    #picker,.buttons,.line,.label,button{display:flex;align-items:center;gap:7px}
+                    #picker,.line{justify-content:space-between;flex-wrap:wrap}
+                    #picker{background:rgba(61,154,201,.09);padding:2px 5px 2px 15px;font-weight:var(--ha-font-weight-medium,500);gap:0 4px}
+                    .buttons{gap:0;margin-inline-start:auto}
+                    #when{text-align:center;min-width:7.3em}
+                    button{justify-content:center;border-radius:50%;background:none;border:none;color:var(--primary-color,#13759c);height:44px;width:44px;cursor:pointer;padding:0}
+                    button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+                    button:disabled{opacity:.35;cursor:default}
+                    button:not(:disabled):hover{background:rgba(80,145,181,.12)}
+                    ha-icon{--mdc-icon-size:20px;display:inline-flex;flex:none}
+                    .block{padding:11px 15px 7px}
+                    .block+.block,.note{border-top:1px solid var(--line)}
+                    #p{padding-block:10px}
+                    #p ha-icon,#w ha-icon{color:var(--blue)}
+                    #t ha-icon{color:var(--temp)}
+                    strong,.label{font-weight:var(--ha-font-weight-medium,500)}
+                    strong{margin-inline-start:auto;font-size:var(--ha-font-size-l,1.12em)}
+                    small,.note{display:block;color:var(--secondary-text-color,#516170);font-size:13px;font-weight:normal}
+                    .plot{display:block;width:100%;height:151px;touch-action:pan-y;cursor:crosshair;margin-top:3px;user-select:none}
+                    #w svg{height:171px}
+                    .plot text{fill:var(--secondary-text-color,#516170);font-size:12px}
+                    .note{padding:8px 15px 11px}
+                    #gap{margin-bottom:4px;color:var(--primary-text-color,#25323e);font-weight:var(--ha-font-weight-medium,500)}
+                    #speak{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+                    @container(max-width:370px){.block,.note{padding-inline:10px}#picker{padding-left:10px}#when{min-width:0}#picker>span{padding-block:7px}}
+
+                    #current+#w{border-top:1px solid var(--line)}#p+#current{padding-top:2px}#current{padding:10px 15px;gap:3px 10px}
+                    #current ha-icon{color:var(--blue)}
+                    #current strong{white-space:nowrap}
+                    #picker .long{display:none}
+                    #picker button{flex-shrink:0}
+                    @container (min-width:390px){#picker .long{display:inline}}
+                    @container (max-width:370px){#current{padding-inline:10px}}
+                    @container (max-width:299px){#picker>span{display:none}#picker{padding-inline:4px}.buttons{width:100%;justify-content:center}#when{flex:1}}
+                    .block {overflow:hidden}
+                    .plot{overflow:visible}
+                    #p small{font-variant-numeric:tabular-nums}
+                  </style>`+
+                    '<div class="main" lang="de" role="group" aria-label="Modellwerte und Stundenprognose">'+
+                    '<div class="line" id="current"><div class="label"><ha-icon icon="mdi:water-percent" aria-hidden="true"></ha-icon>'+
+                    '<span>Luftfeuchtigkeit · aktuelle Stunde</span></div><strong id="humidity">Nicht verfügbar</strong></div>'+
+                    '<div id="message" role="status">Stundenprognose wird geladen …</div>'+
+                    '<div id="data" hidden><div id="picker"><span><span class="long">Prognose · </span>24 h</span><div class="buttons">'+
+                    '<button type="button" id="first" aria-label="Zur ersten Prognosestunde" title="Zur ersten Prognosestunde"><ha-icon icon="mdi:page-first" aria-hidden="true"></ha-icon></button>'+
+                    '<button type="button" id="prev" aria-label="Vorherige Stunde"><ha-icon icon="mdi:chevron-left"></ha-icon></button>'+
+                    '<span id="when"></span><button type="button" id="next" aria-label="Nächste Stunde"><ha-icon icon="mdi:chevron-right"></ha-icon></button></div></div>'+
+                    panel('t','Temperatur','thermometer')+panel('p','Niederschlag','weather-rainy')+panel('w','Wind','weather-windy')+
+                    '<div class="note"><div id="gap" hidden></div>Pfeile zeigen, wohin der Wind weht.</div>'+
+                    '<span id="speak" aria-live="polite"></span></div></div>';
+                  const first=q('#first'), prev=q('#prev'), next=q('#next'), when=q('#when');
+                  const current=q('#current'), moisture=q('#humidity');
+                  const percent=new Intl.NumberFormat('de',{maximumFractionDigits:1});
+                  function showHumidity(v) {
+                    const text=numeric(v) && v>=0 && v<=100 ? percent.format(v).replace('.',',')+' %' : 'Nicht verfügbar';
+                    if(moisture.textContent!==text) moisture.textContent=text;
+                  }
+                  let start=hour(), chosen=null, rows=null, frame=null, hours=[], dry=false;
+                  const idx=()=>chosen===null?0:Math.min(23,Math.max(0,(chosen-start)/H));
+                  function notice(msg) {
+                    rows=null; frame=null; q('#data').hidden=true;
+                    if(current.parentElement!==q('.main')) q('#message').before(current);
+                    q('#message').textContent=msg; q('#message').hidden=false;
+                  }
+                  function name(i) {
+                    const v=start+i*H;
+                    const same=hours[i-1]===hours[i] || hours[i+1]===hours[i];
+                    const dayLabel = date.format(v)===date.format(start) ? 'Heute ' : 'Morgen ';
+                    return dayLabel + hours[i] + (same ? (hours[i+1]===hours[i]?' (1)':' (2)') : '');
+                  }
+                  const left=42, right=17;
+                  function plot(k) {
+                    const svg=q('#'+k+' .plot'),wind=k==='w',rain=k==='p',vals=frame[k];
+                    svg.textContent='';
+                    const width=Math.round(svg.getBoundingClientRect().width) || 350;
+                    const base=129,top=12,height=wind ? 171 : 151, end=width-right;
+                    svg.setAttribute('viewBox','0 0 '+width+' '+height);
+                    function add(tag,a,txt) {
+                      const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+                      for(const [prop,v] of Object.entries(a)) el.setAttribute(prop,v);
+                      if(txt!==undefined) el.textContent=txt;
+                      svg.appendChild(el);
+                    }
+                    const x=i=>left+(end-left)*i/23;
+                    const line=(x1,y1,x2,y2,stroke,weight=1)=>add('line',{x1,y1,x2,y2,stroke,'stroke-width':weight});
+                    const ink=k==='t'?'var(--temp)':'var(--blue)';
+                    const valid=vals.filter(numeric);
+                    let min=0,max=1;
+                    if(valid.length){
+                      if(k==='t') {
+                        min=Math.floor(Math.min(...valid)-0.15); max=Math.ceil(Math.max(...valid)+0.15);
+                        if(max-min<2) {min-=1;max+=1;}
+                      } else {
+                        const peak=Math.max(...valid);
+                        max=rain && peak<=1 ? Math.max(0.2,Math.ceil(5*peak)/5) : Math.max(2,Math.ceil(peak/2)*2);
+                      }
+                    }
+                    const y=v=>base-(base-top)*(v-min)/(max-min);
+                    if(valid.length) for(const v of [min,(min+max)/2,max]) {
+                      line(left,y(v),end,y(v),'var(--divider-color,#c8cdd1)');
+                      add('text',{x:left-7,y:y(v)+4,'text-anchor':'end'},fmt(v).replace(/,0$/,''));
+                    }
+                    if(k==='t' && min<0 && max>0) line(left,y(0),end,y(0),'var(--secondary-text-color)',1);
+                    for(let i=0;i<24;i+=(width<350?6:3)){
+                      add('text',{x:x(i),y:height-5,'text-anchor':'middle'},hours[i].slice(0,2)+' h');
+                    }
+                    if(wind) for(let i=0;i<24;i++) {
+                      const d=frame.d[i];
+                      if(!numeric(d) || !numeric(vals[i]) || vals[i]===0) continue;
+                      const size=Math.min(1,(end-left)/23/14);
+                      add('path',{transform:'translate('+x(i)+',143) rotate('+((d+180)%360)+') scale('+size+')',
+                        d:'M0 6 V-5 M-4 -1 L0 -5 L4 -1',fill:'none',stroke:ink,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});
+                    }
+                    if(!valid.length) {
+                      add('text',{x:(left+end)/2,y:72,'text-anchor':'middle'},'Keine Stundenwerte');
+                      return;
+                    }
+                    const step=(end-left)/23;
+                    let i=0;
+                    while(i<24) {
+                      if(!numeric(vals[i])) {
+                        add('text',{x:x(i),y:base-4,'text-anchor':'middle'},'–'); i++; continue;
+                      }
+                      if(rain) {
+                        if(vals[i]>0) {
+                          const h=Math.max(2,base-y(vals[i]));
+                          add('rect',{x:x(i)-step*0.34,y:base-h,width:step*0.68,height:h,fill:ink,rx:1.5});
+                        }
+                        i++; continue;
+                      }
+                      const first=i;
+                      let path='';
+                      while(i<24 && numeric(vals[i])) {
+                        path+=(i===first?'M':' L')+x(i)+' '+y(vals[i]); i++;
+                      }
+                      if(i===first+1) add('circle',{cx:x(first),cy:y(vals[first]),r:2.5,fill:ink});
+                      else {
+                        add('path',{d:path+' L'+x(i-1)+' '+base+' L'+x(first)+' '+base+' Z',fill:ink,opacity:0.08});
+                        add('path',{d:path,fill:'none',stroke:ink,'stroke-width':2.3,'stroke-linecap':'round','stroke-linejoin':'round'});
+                      }
+                    }
+                    const at=idx();
+                    line(x(at),5,x(at),base,'var(--secondary-text-color)');
+                    if(numeric(vals[at])) add('circle',{cx:x(at),cy:y(vals[at]),r:4.5,fill:ink,stroke:'var(--card-background-color,white)','stroke-width':1.6});
+                  }
+                  function draw() {
+                    if(!frame) return;
+                    const i=idx(), b=frame.d[i], stamp=start+i*H;
+                    const dir=!numeric(frame.w[i]) || frame.w[i]===0 ? '' : (numeric(b)?' aus '+rose[Math.round(b/22.5)%16]:' · Richtung fehlt');
+                    const v=[value(frame.t[i],'°C'),value(frame.p[i],'mm'),value(frame.w[i],'km/h')+dir];
+                    first.disabled=prev.disabled=i===0; next.disabled=i===23;
+                    when.textContent=name(i);
+                    q('#t strong').textContent=v[0]; q('#p strong').textContent=v[1]; q('#w strong').textContent=v[2];
+                    const span=q('#p small');
+                    span.hidden=false;
+                    q('#p .label span').textContent=dry?'Kein Niederschlag':'Niederschlag';
+                    const from=time.format(stamp-H), to=time.format(stamp);
+                    span.textContent=dry?'Alle 24 Stundenwerte':(from===to?from+' (1)–'+to+' (2)':from+'–'+to)+' Uhr';
+                    q('#p .plot').style.display=dry?'none':'block';
+                    q('#speak').textContent=[when.textContent,'Temperatur '+v[0],'Niederschlag '+v[1],'Wind '+v[2]].join(', ');
+                    plot('t'); if(!dry) plot('p'); plot('w');
+                  }
+                  function update() {
+                    if(!rows) return;
+                    start=hour();
+                    frame=windowOf(rows,start);
+                    if(!['t','p','w'].some(k=>frame[k].some(numeric))) {
+                      notice('Keine gültigen Stundenwerte im aktuellen Zeitraum.'); return;
+                    }
+                    hours=Array.from({length:24},(_,i)=>time.format(start+i*H));
+                    dry=frame.p.every(v=>v===0);
+                    const labels={t:'Temperatur',p:'Niederschlag',w:'Wind',d:'Windrichtung'};
+                    const gaps=[];
+                    for(const k of Object.keys(labels)) {
+                      const n=frame[k].filter((v,i)=>!numeric(v) && (k!=='d' || frame.w[i]>0)).length;
+                      if(n) gaps.push(labels[k]+' ('+n+')');
+                    }
+                    q('#gap').textContent=gaps.length?'Fehlende Stundenwerte: '+gaps.join(' · '):'';
+                    q('#gap').hidden=!gaps.length;
+                    if(current.previousElementSibling!==q('#p')) q('#p').after(current);
+                    q('#message').hidden=true; q('#data').hidden=false;
+                    draw();
+                  }
+                  function select(i) {
+                    if(!frame || i===idx()) return;
+                    chosen=start+Math.max(0,Math.min(23,i))*H;
+                    draw();
+                  }
+                  first.onclick=()=>{chosen=null; draw();};
+                  prev.onclick=()=>select(idx()-1);
+                  next.onclick=()=>select(idx()+1);
+                  root.addEventListener('keydown',e=>{
+                    if(e.key==='Home') {
+                      e.preventDefault(); e.stopPropagation(); first.click(); return;
+                    }
+                    if(e.key==='ArrowLeft' || e.key==='ArrowRight') {
+                      e.preventDefault(); e.stopPropagation(); select(idx()+(e.key==='ArrowLeft'?-1:1));
+                    }
+                  });
+                  for(const event of ['click','dblclick','pointerdown','touchstart','mousedown','action']) {
+                    root.addEventListener(event,e=>e.stopPropagation());
+                  }
+                  for(const svg of root.querySelectorAll('.plot')) {
+                    function pick(e) {
+                      const r=svg.getBoundingClientRect();
+                      if(r.width>left+right) select(Math.round(23*(e.clientX-r.left-left)/(r.width-left-right)));
+                    }
+                    svg.onpointerdown=e=>{if(e.button===0){if(svg.setPointerCapture && e.isTrusted) svg.setPointerCapture(e.pointerId);pick(e);}};
+                    svg.onpointermove=e=>{if(e.buttons&1) pick(e);};
+                    svg.onclick=pick;
+                  }
+                  const resize=new ResizeObserver(draw);
+                  let conn=null,id='',reason='',live=false, generation=0,off=null,timeout=0,roll=0;
+                  const release=f=>{if(typeof f==='function') Promise.resolve().then(f).catch(()=>{});};
+                  const stop=()=>{
+                    ++generation;
+                    clearTimeout(timeout); clearTimeout(roll);
+                    release(off); off=null;
+                  };
+                  function lost() {
+                    stop();
+                    showHumidity(null);
+                    notice('Keine Verbindung zu Home Assistant.');
+                  }
+                  function begin() {
+                    stop();
+                    if(!live || !conn) return;
+                    if(reason) { notice(reason); return; }
+                    if(conn.connected===false) { lost(); return; }
+                    const seq=generation;
+                    notice('Stundenprognose wird geladen …');
+                    const fail=()=>{
+                      if(seq!==generation) return;
+                      stop();
+                      notice('Stundenprognose nicht verfügbar. Neuer Versuch in einer Minute.');
+                      timeout=setTimeout(begin,60000);
+                    };
+                    timeout=setTimeout(fail,20000);
+                    // Refresh on the next clock hour even if the state did not change.
+                    roll=setTimeout(begin,hour()+H-Date.now()+1500);
+                    const receive=ev=>{
+                      if(seq!==generation) return;
+                      clearTimeout(timeout);
+                      if(!ev || ev.type!=='hourly' || !Array.isArray(ev.forecast) || !ev.forecast.length) {
+                        notice('Keine Stundenprognose verfügbar.'); return;
+                      }
+                      rows=ev.forecast;
+                      update();
+                    };
+                    try {
+                      Promise.resolve(conn.subscribeMessage(receive,{type:'weather/subscribe_forecast',
+                        entity_id:id,forecast_type:'hourly'},{resubscribe:false})).then(f=>{
+                          if(seq===generation) off=f; else release(f);
+                        },fail);
+                    } catch(err) { fail(); }
+                  }
+                  function watch(on) {
+                    if(!conn) return;
+                    const method=on?'addEventListener':'removeEventListener';
+                    if(typeof conn[method]==='function') {
+                      conn[method]('disconnected',lost);
+                      conn[method]('ready',begin);
+                    }
+                  }
+                  const controller={
+                    wrapper,
+                    bind(c,entity) {
+                      const attrs=entity && entity.attributes || {};
+                      const newId=entity && entity.entity_id;
+                      // Humidity is always for the current model hour, even if the cursor moves.
+                      showHumidity(newId && c.connected!==false && !['unknown','unavailable'].includes(entity.state)
+                        ? attrs.humidity : null);
+                      const issue=!newId || ['unavailable','unknown'].includes(entity.state) ? 'Wetterdaten nicht verfügbar.' :
+                        attrs.value_type!=='forecast' ? 'Wetterentität des Prognosegeräts wählen.' :
+                        (attrs.temperature_unit!=='°C' ||
+                         attrs.wind_speed_unit!=='km/h' ||
+                         attrs.precipitation_unit!=='mm') ?
+                         'Abweichende Einheiten. Benötigt werden °C, mm und km/h.' : '';
+                      if(c===conn && newId===id && issue===reason) return;
+                      if(live) watch(false);
+                      if(newId!==id) chosen=null;
+                      conn=c; id=newId; reason=issue;
+                      if(live) { watch(true); begin(); }
+                    },
+                    hostConnected() {
+                      if(live) return;
+                      live=true; resize.observe(wrapper); watch(true); begin();
+                    },
+                    hostDisconnected() {
+                      live=false; watch(false); stop(); resize.disconnect();
+                      rows=null; frame=null;
+                    }
+                  };
+                  return controller;
+                }
+                if(!host[key]) {
+                  host[key]=create();
+                  host.addController(host[key]);
+                }
+                host[key].bind(hass.connection,entity);
+                return html`${host[key].wrapper}`;
+                ]]]
+      - type: grid
+        cards:
+          - type: custom:button-card
+            variables:
+              solar_global: sensor.example_global
+              solar_diffuse: sensor.example_diffuse
+              peak_gust: sensor.example_gust
+            update_timer: 60000
+            show_name: false
+            show_icon: false
+            show_state: false
+            disable_kbd: true
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            grid_options:
+              columns: 12
+              rows: auto
+            styles:
+              card:
+                - padding: 16px
+                - height: auto
+                - text-align: left
+                - cursor: default
+              grid:
+                - grid-template-areas: '"outlook"'
+                - grid-template-columns: minmax(0, 1fr)
+                - grid-template-rows: auto
+              custom_fields:
+                outlook:
+                  - width: 100%
+                  - white-space: normal
+                  - text-align: left
+            custom_fields:
+              outlook: |-
+                [[[
+                const globalSensor = states[variables.solar_global];
+                const diffuseSensor = states[variables.solar_diffuse];
+                const gust = states[variables.peak_gust];
+                const threshold = 40;
+                const hour = 3600000;
+                const start = Math.floor(Date.now() / hour) * hour;
+                const escape = value => String(value).replace(/[&<>"']/g, c => ({
+                  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                })[c]);
+                const stamp = text => typeof text === 'string' && /T.*(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(text)
+                  ? Date.parse(text) : NaN;
+                const locale = 'de';
+                const fmt = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, useGrouping: false});
+                let zone = hass.config?.time_zone || 'UTC';
+                try { new Intl.DateTimeFormat(locale, {timeZone: zone}); } catch { zone = 'UTC'; }
+                const clock = opts => new Intl.DateTimeFormat(locale, {timeZone: zone, ...opts});
+                const hm = {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'};
+                const short = clock(hm);
+                const zoned = clock({...hm, timeZoneName: 'shortOffset'});
+                const day = clock({weekday: 'short', day: '2-digit', month: 'short'});
+                const period = (from, to) => {
+                  const d = day.format(from), e = day.format(to);
+                  const offset = t => zoned.formatToParts(t).find(p => p.type === 'timeZoneName')?.value;
+                  const time = offset(from) === offset(to) ? short : zoned;
+                  return d + ' · ' + time.format(from) + ' – ' + (d === e ? '' : e + ' · ') + time.format(to);
+                };
+                const series = (sensor, wind = false) => {
+                  const result = Array(24).fill(null);
+                  const a = sensor?.attributes;
+                  if (sensor?.state === 'unavailable' || !Array.isArray(a?.hourly_forecast)) return result;
+                  if (wind ? a.hourly_forecast_unit !== 'km/h' : a.unit_of_measurement !== 'W/m²') return result;
+                  const seen = new Set();
+                  for (const row of a.hourly_forecast) {
+                    const t = stamp(row?.start), i = (t - start) / hour;
+                    if (!Number.isInteger(i) || i < 0 || i >= 24) continue;
+                    const v = row.value;
+                    result[i] = !seen.has(i) && stamp(row.end) === t + hour &&
+                      Number.isFinite(v) && v >= 0 && v <= 10000 ? v : null;
+                    seen.add(i);
+                  }
+                  return result;
+                };
+                const g = series(globalSensor), d = series(diffuseSensor);
+                const solar = '#cc8016', sky = '#238994';
+                const secondary = 'var(--secondary-text-color,#626970)';
+                const line = 'var(--divider-color,#92999e)';
+                const shown = n => n === null ? '–' : fmt.format(n);
+                const values = [...g, ...d].filter(v => v !== null);
+                const largest = values.length ? Math.max(...values) : 0;
+                const step = largest > 0 ? 10 ** Math.floor(Math.log10(largest)) : 1;
+                const top = largest > 0 ? Math.ceil(largest / step) * step : 1;
+                const left = 35, width = 309, base = 80, high = 66, cell = width / 24;
+                const y = v => base - high * v / top;
+                const text = (x, y, s, align) => '<text x="' + x + '" y="' + y + '" text-anchor="' + align
+                  + '" fill="' + secondary + '" font-size="11">' + escape(s) + '</text>';
+                const rule = v => '<line x1="' + left + '" x2="' + (left+width) + '" y1="' + y(v)
+                  + '" y2="' + y(v) + '" stroke="' + line + '" stroke-opacity=".55"/>'
+                  + text(left-4, y(v)+3, fmt.format(v), 'end');
+                const mark = (v, x, color) => {
+                  if (v === null) return '<path d="M' + (x-1.5) + ' 84l3 3m-3 0l3 -3" fill="none" stroke="'
+                    + color + '" stroke-width="1"/>';
+                  if (v === 0) return '<circle cx="' + x + '" cy="' + base + '" r="1.7" fill="' + color + '"/>';
+                  return '<line x1="' + x + '" x2="' + x + '" y1="' + base + '" y2="' + y(v)
+                    + '" stroke="' + color + '" stroke-width="4"/>';
+                };
+                let plot = '';
+                if (values.length) {
+                  const bars = g.map((v, i) => {
+                    const x = left + cell * i, t = start + hour * i;
+                    const title = period(t,t+hour) + ' · Global ' + shown(v) + ' / Diffus ' + shown(d[i]) + ' W/m²';
+                    return '<g><title>' + escape(title) + '</title>' + mark(v,x+4,solar) + mark(d[i],x+9,sky) + '</g>';
+                  }).join('');
+                  const ticks = [0,6,12,18,24].map(i => text(left+i*cell,103,short.format(start+i*hour),
+                    i === 0 ? 'start' : i === 24 ? 'end' : 'middle')).join('');
+                  plot = '<svg viewBox="0 0 350 108" style="display:block;width:100%;height:auto" role="img" '
+                    + 'aria-label="Stündliche Global- und Diffusstrahlung in Watt pro Quadratmeter"><title>Strahlungsverlauf über 24 Stunden</title>'
+                    + [0,top/2,top].map(rule).join('') + bars + ticks + '</svg>';
+                } else {
+                  plot = '<div style="margin:16px 0 14px;color:' + secondary + '">Keine stündlichen Strahlungswerte verfügbar.</div>';
+                }
+                const legend = (label, v, color) => '<span style="display:inline-flex;align-items:center;gap:5px">'
+                  + '<i style="width:9px;height:9px;background:' + color + ';border-radius:2px"></i>'
+                  + label + ' <b>' + shown(v) + '</b></span>';
+                const small = 'font-size:13px;color:' + secondary;
+                const gap = values.length > 0 && values.length < 48
+                  ? '<div style="' + small + ';margin-top:2px">× keine Angabe</div>' : '';
+                const gusts = series(gust, true);
+                const a = gust?.attributes;
+                const matches = stamp(a?.window_start) === start && stamp(a?.window_end) === start + 24 * hour;
+                const available = matches && gusts.some(v => v !== null);
+                const complete = available && a.coverage_complete === true && !gusts.includes(null);
+                const missing = available ? '24-Stunden-Prognose unvollständig' : 'Keine Böenprognose verfügbar';
+                const peak = complete ? Math.max(...gusts) : null;
+                const first = available ? gusts.findIndex(v => v !== null && v >= threshold) : -1;
+                const startsHere = first >= 0 && !gusts.slice(0,first).includes(null);
+                const slot = i => period(start + i * hour, start + (i+1) * hour);
+                const advisory = first < 0 ? (complete ? 'Keine in den nächsten 24 Stunden' : missing)
+                  : slot(first) + (startsHere ? '' : ' · Frühere Stunden fehlen');
+                const gustLine = (label, value, when) =>
+                  '<div style="margin-top:10px;display:flex;justify-content:space-between;align-items:baseline;gap:4px 8px;flex-wrap:wrap">'
+                  + '<span>' + label + '</span><strong style="font-size:18px;white-space:nowrap">'
+                  + (value === null ? '–' : fmt.format(value) + ' km/h') + '</strong></div>'
+                  + '<div style="' + small + ';margin-top:1px">' + escape(when) + '</div>';
+                return '<div style="font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums">'
+                  + '<div style="font-size:17px;font-weight:600">Strahlung und Böen</div>'
+                  + '<div style="' + small + ';margin-top:2px">Prognose · nächste 24 Stunden</div>'
+                  + '<div style="margin:12px 0 2px;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px">'
+                  + legend('Global',g[0],solar) + legend('Diffus',d[0],sky)
+                  + '<span style="' + small + '">W/m² · laufende Stunde</span></div>' + plot + gap
+                  + '<div style="border-top:1px solid ' + line + ';margin-top:10px">'
+                  + gustLine('Stärkste Böe', peak, complete ? slot(gusts.indexOf(peak)) : missing)
+                  + (available ? gustLine((startsHere ? 'Erste Böe ab ' : 'Böen ab ') + threshold + ' km/h',
+                      first >= 0 ? gusts[first] : null, advisory) : '')
+                  + '</div></div>';
+                ]]]
+          - type: heading
+            heading: Prognose · 5 Tage
+            icon: mdi:calendar-range
+            heading_style: title
+          - type: weather-forecast
+            entity: weather.example_forecast
+            forecast_type: daily
+            forecast_slots: 5
+            show_current: false
+            show_forecast: true
+            round_temperature: false
+            grid_options:
+              columns: 12
+              rows: auto
+          - type: heading
+            heading: Sonnenschein
+            icon: mdi:weather-sunny
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% set sun = 'sensor.example_sunshine_today' -%}
+              {% set tomorrow = 'sensor.example_sunshine_tomorrow' -%}
+              {% set today = now().date() -%}
+              {% macro value(v, digits, unit) -%}
+                {% if v is not boolean and is_number(v) and v|float >= 0 -%}
+                  {{ (('%.' ~ digits ~ 'f') | format(v|float)) | replace('.', ',') }} {{ unit }}
+                {%- else -%}—{%- endif %}
+              {%- endmacro -%}
+              {% macro daily(sensor, stamp, digits, unit, fallback=none) -%}
+                {% set rows = state_attr(sensor, 'daily_forecast') or [] -%}
+                {% set matches = rows | select('mapping') | selectattr('date', 'defined')
+                    | selectattr('date', 'eq', stamp) | list
+                    if states(sensor) != 'unavailable' and state_attr(sensor, 'daily_forecast_unit') == unit else [] -%}
+                {% set v = matches[0].get('value') if matches|length == 1
+                    else fallback if not matches else none -%}
+                {{ value(v, digits, unit) }}
+              {%- endmacro -%}
+              <div><table width="100%"><thead><tr><th width="50%">Tag</th><th width="50%"><center>Sonne</center></th></tr></thead><tbody>
+              {%- for offset in range(5) %}
+                {%- set day = today + timedelta(days=offset) %}
+                {%- set stamp = day.isoformat() %}
+                {%- set label = 'Heute' if offset == 0 else 'Morgen' if offset == 1
+                    else ['Mo','Di','Mi','Do','Fr','Sa','So'][day.weekday()] ~ ' ' ~ day.strftime('%d.%m.') %}
+                {%- set fallback = states(tomorrow) if offset == 1
+                    and state_attr(tomorrow, 'forecast_date') == stamp
+                    and state_attr(tomorrow, 'unit_of_measurement') == 'h' else none -%}
+                <tr><td>{{ label }}</td><td align="center">{{ daily(sun, stamp, 1, 'h', fallback) }}</td></tr>
+              {%- endfor %}</tbody></table></div>
+            entity_id:
+              - sensor.example_sunshine_today
+              - sensor.example_sunshine_tomorrow
+            grid_options:
+              columns: 12
+              rows: auto

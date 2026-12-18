@@ -1,0 +1,39 @@
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Sunshine
+    icon: mdi:weather-sunny
+    heading_style: title
+  - type: markdown
+    content: |-
+      {% set sun = 'sensor.example_sunshine_today' -%}
+      {% set tomorrow = 'sensor.example_sunshine_tomorrow' -%}
+      {% set today = now().date() -%}
+      {% macro value(v, digits, unit) -%}
+        {% if v is not boolean and is_number(v) and v|float >= 0 -%}
+          {{ (('%.' ~ digits ~ 'f') | format(v|float)) }} {{ unit }}
+        {%- else -%}—{%- endif %}
+      {%- endmacro -%}
+      {% macro daily(sensor, stamp, digits, unit, fallback=none) -%}
+        {% set rows = state_attr(sensor, 'daily_forecast') or [] -%}
+        {% set matches = rows | select('mapping') | selectattr('date', 'defined')
+            | selectattr('date', 'eq', stamp) | list
+            if states(sensor) != 'unavailable' and state_attr(sensor, 'daily_forecast_unit') == unit else [] -%}
+        {% set v = matches[0].get('value') if matches|length == 1
+            else fallback if not matches else none -%}
+        {{ value(v, digits, unit) }}
+      {%- endmacro -%}
+      <div><table width="100%"><thead><tr><th width="50%">Day</th><th width="50%"><center>Sunshine</center></th></tr></thead><tbody>
+      {%- for offset in range(5) %}
+        {%- set day = today + timedelta(days=offset) %}
+        {%- set stamp = day.isoformat() %}
+        {%- set label = 'Today' if offset == 0 else 'Tomorrow' if offset == 1
+            else ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day.weekday()] ~ ' ' ~ day.strftime('%d') ~ ' ' ~ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][day.month - 1] %}
+        {%- set fallback = states(tomorrow) if offset == 1
+            and state_attr(tomorrow, 'forecast_date') == stamp
+            and state_attr(tomorrow, 'unit_of_measurement') == 'h' else none -%}
+        <tr><td>{{ label }}</td><td align="center">{{ daily(sun, stamp, 1, 'h', fallback) }}</td></tr>
+      {%- endfor %}</tbody></table></div>
+    entity_id:
+      - sensor.example_sunshine_today
+      - sensor.example_sunshine_tomorrow

@@ -132,9 +132,14 @@ incomplete days have no total. A night-time forecast of zero is valid.
 To show the forecast alongside measured production, open **Settings →
 Dashboards → Energy** and edit the existing solar production entry. Under
 **Solar production forecast**, select the checkbox for your MeteoSwiss
-entry once for the combined forecast and save. It may show a custom name.
-Keep your inverter or meter as the source of measured energy. The forecast
-sensors also work on regular dashboards and in automations without a meter.
+entry once and save. The checkbox may show the entry’s custom name.
+If you configured two module planes, MeteoSwiss combines their forecasts.
+To change their tilt, azimuth or capacity, edit the MeteoSwiss settings.
+In Home Assistant 2026.12, **Add forecast** starts a separate Forecast.Solar setup.
+
+Keep your inverter or meter as the source of measured energy. Without a
+meter you can still use the sensors in automations or on a
+[regular dashboard](../examples/forecast-dashboard/README.md).
 
 ## What does an 80% probability mean?
 
