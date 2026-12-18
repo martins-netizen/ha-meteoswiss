@@ -92,6 +92,9 @@ def expected_metadata(source, *, observed_hgt=False, wind_ready=False):
         ("sensor", key): ExpectedMetadata(key, *quantity)
         for key, quantity in (OBSERVATIONS | AIR_QUALITY).items()
     }
+    expected["sensor", "apparent_temperature"] = ExpectedMetadata(
+        "apparent_temperature", "temperature", "°C", "measurement", enabled=False
+    )
     if source == "openmeteo":
         key = ("sensor", "precipitation")
         expected[key] = replace(expected[key], translation_key="precipitation_modelled")
@@ -159,7 +162,7 @@ def registered_entities(hass, entry):
     return result
 
 
-def assert_native_metadata(hass, entry, expected, *, diagnostics_enabled=False):
+def assert_native_metadata(hass, entry, expected, *, optional_enabled=False):
     """Check HA registry, live entities and published attributes, not descriptors."""
     registered = registered_entities(hass, entry)
     assert registered.keys() == expected.keys()
@@ -171,7 +174,7 @@ def assert_native_metadata(hass, entry, expected, *, diagnostics_enabled=False):
         assert saved.has_entity_name is True, key
         assert saved.translation_key == metadata.translation_key, key
         assert (saved.capabilities or {}).get("state_class") == metadata.state_class, key
-        enabled = metadata.enabled or diagnostics_enabled
+        enabled = metadata.enabled or optional_enabled
         assert saved.disabled_by is (None if enabled else er.RegistryEntryDisabler.INTEGRATION), key
         state = hass.states.get(saved.entity_id)
         if not enabled:
@@ -203,21 +206,21 @@ def assert_native_metadata(hass, entry, expected, *, diagnostics_enabled=False):
 
 
 async def check_registered_inventory(hass, entry, *, observed_hgt, wind_ready=False):
-    """Inspect disabled defaults first, then enable existing diagnostic helpers."""
+    """Check disabled defaults, then enable the helpers and shade estimate."""
     expected = expected_metadata(
         entry.data["data_source"], observed_hgt=observed_hgt, wind_ready=wind_ready
     )
-    assert len(expected) == (51 if observed_hgt else 50)
+    assert len(expected) == (52 if observed_hgt else 51)
     # No lifecycle shortcut may enable circular statistics before HA startup.
     assert hass.is_running is wind_ready
     initial = assert_native_metadata(hass, entry, expected)
     original_ids = {key: saved.entity_id for key, saved in initial.items()}
     registry = er.async_get(hass)
-    for key in DIAGNOSTICS:
+    for key in (*DIAGNOSTICS, "apparent_temperature"):
         registry.async_update_entity(initial["sensor", key].entity_id, disabled_by=None)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    current = assert_native_metadata(hass, entry, expected, diagnostics_enabled=True)
+    current = assert_native_metadata(hass, entry, expected, optional_enabled=True)
     assert {key: saved.entity_id for key, saved in current.items()} == original_ids
 
 

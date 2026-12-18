@@ -35,6 +35,7 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from .apparent_temperature import calculate_apparent_temperature
 from .cache import get_all_cache_stats
 from .diagnostic_lifecycle import async_register_shared_diagnostics
 from .calc import (
@@ -53,6 +54,7 @@ from .const import (
     LEGACY_PRECIPITATION_CURRENT_HOUR,
     OPENMETEO_AIR_QUALITY_ATTRIBUTION,
     POLLEN_STATIONS,
+    SENSOR_APPARENT_TEMPERATURE,
     SENSOR_DEW_POINT,
     SENSOR_FOEHN_INDEX,
     SENSOR_GLOBAL_RADIATION,
@@ -127,6 +129,15 @@ SENSOR_DESCRIPTIONS: Final[tuple[MeteoSwissSensorEntityDescription, ...]] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         value_key=SENSOR_TEMPERATURE,
+    ),
+    MeteoSwissSensorEntityDescription(
+        key=SENSOR_APPARENT_TEMPERATURE,
+        translation_key="apparent_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        entity_registry_enabled_default=False,
     ),
     MeteoSwissSensorEntityDescription(
         key=SENSOR_HUMIDITY,
@@ -558,26 +569,27 @@ class MeteoSwissSensor(MeteoSwissCoordinatorEntity[_CurrentCoordinator], SensorE
             entry.entry_id, station_name, data_source=data_source
         )
         self._attr_attribution = current_weather_attribution(data_source)
-        self._attr_native_value = (
-            coordinator.data.get(description.value_key)
-            if coordinator.data and description.value_key is not None
-            else None
-        )
+        if description.key == SENSOR_APPARENT_TEMPERATURE:
+            self._attr_attribution = f"Calculated locally (Steadman, shade). {self._attr_attribution}"
+        self._set_current_value()
+
+    def _set_current_value(self) -> None:
+        """Read one snapshot on setup and each update, including partial rows."""
+        data = self.coordinator.data or {}
+        if self.entity_description.key == SENSOR_APPARENT_TEMPERATURE:
+            self._attr_native_value = calculate_apparent_temperature(
+                data.get(SENSOR_TEMPERATURE),
+                data.get(SENSOR_HUMIDITY),
+                data.get(SENSOR_WIND_SPEED),
+            )
+            return
+        key = self.entity_description.value_key
+        self._attr_native_value = data.get(key) if key is not None else None
 
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from coordinator."""
-        if self.coordinator.data:
-            value_key = self.entity_description.value_key
-            self._attr_native_value = (
-                self.coordinator.data.get(value_key) if value_key is not None else None
-            )
-        else:
-            _LOGGER.debug(
-                "Coordinator data is None or empty for %s", self.entity_description.key
-            )
-            self._attr_native_value = None
-
+        self._set_current_value()
         super()._handle_coordinator_update()
 
     @property
@@ -589,6 +601,8 @@ class MeteoSwissSensor(MeteoSwissCoordinatorEntity[_CurrentCoordinator], SensorE
             "source_status": data.get("source_status"),
             "pending_rows": data.get("pending_rows", 0),
         }
+        if self.entity_description.key == SENSOR_APPARENT_TEMPERATURE:
+            attributes.update(calculated=True, method="steadman_shade")
         if (
             self.entity_description.key == SENSOR_PRECIPITATION
             and "precipitation_interval_seconds" in data

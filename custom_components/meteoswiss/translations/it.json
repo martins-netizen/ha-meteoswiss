@@ -252,6 +252,9 @@
       "temperature": {
         "name": "Temperatura"
       },
+      "apparent_temperature": {
+        "name": "Temperatura percepita all’ombra"
+      },
       "humidity": {
         "name": "Umidità"
       },

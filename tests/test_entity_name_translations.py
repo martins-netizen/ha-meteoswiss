@@ -15,7 +15,7 @@ from test_provider_device_metadata import make_entry, provider_sources
 COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / DOMAIN
 LANGUAGES = ("en", "de", "fr", "it")
 OBSERVATIONS = {
-    "temperature", "humidity", "wind_speed", "wind_direction", "pressure",
+    "temperature", "apparent_temperature", "humidity", "wind_speed", "wind_direction", "pressure",
     "precipitation", "wind_gust", "dew_point", "sunshine_duration",
     "global_radiation", "snow_depth", "foehn_index",
 }
@@ -104,7 +104,7 @@ async def assert_native_names(hass, entry, language):
     assert weather_ids == {
         f"{DOMAIN}_{entry.entry_id}_weather", f"{DOMAIN}_{entry.entry_id}_forecast_weather",
     }
-    assert len(registered(hass, entry)) == 50
+    assert len(registered(hass, entry)) == 51
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -126,7 +126,7 @@ def test_name_inventory_distinguishes_active_provider_keys_and_retained_legacy_k
     # The Recorder-dependent observed HGT entity has its own native setup,
     # language and cleanup coverage in test_hgt_ogd_lifecycle.py.
     active = expected_keys("meteoswiss")["sensor"] | expected_keys("openmeteo")["sensor"] | {"hgt_measured"}
-    assert len(active) == 47
+    assert len(active) == 48
     assert set(strings["entity"]["sensor"]) == active | INACTIVE_KEYS | OPTIONAL_PANEL_KEYS
     assert set(strings["entity"]["binary_sensor"]) == ALERTS
     assert set(strings["entity"]) == {"sensor", "binary_sensor"}
