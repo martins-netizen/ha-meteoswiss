@@ -9,6 +9,7 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 
 | What you see | What to check first |
 |---|---|
+| I cannot find the apparent temperature | Check that you installed [8.6.0b1](RELEASE_8.6.0b1.md). Show disabled entities on your current weather device and enable **Apparent temperature in the shade**. |
 | One value is `unknown` | Does that station/provider supply it? Check measurement time; do not replace a missing value with zero. |
 | A family is `unavailable` | Check the relevant source/Internet connection and a later refresh; weather, warnings and pollen fail independently. |
 | Weather observations work but warnings do not | Check the four-digit Swiss warning postcode and warning-source status. |
@@ -28,7 +29,7 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-MeteoSwiss 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
+MeteoSwiss 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
 [installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch

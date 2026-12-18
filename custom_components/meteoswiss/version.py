@@ -1,4 +1,4 @@
 """Version information for MeteoSwiss integration."""
 from __future__ import annotations
 
-__version__ = "8.5.0"
+__version__ = "8.6.0b1"

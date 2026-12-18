@@ -164,8 +164,8 @@ automation references before updating; see [migration](MIGRATION.md).
 
 ## Apparent temperature in the shade
 
-**Development version.** This optional sensor is disabled by default. On the
-MeteoSwiss device for your **current weather**, show disabled entities, open
+**New in [8.6.0b1](RELEASE_8.6.0b1.md).** This optional sensor is disabled by default.
+On your MeteoSwiss **current weather** device, show disabled entities, open
 **Apparent temperature in the shade** and enable it in the entity settings.
 Add it alongside **Temperature** on your dashboard. You can use the standard
 Home Assistant Entities card.
