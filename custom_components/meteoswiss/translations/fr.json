@@ -100,7 +100,8 @@
           "panel_a_peak_power": "Puissance crête installée A (kWp)",
           "panel_b_peak_power": "Puissance crête installée B (kWp)",
           "panel_loss_percent": "Pertes du système (%)",
-          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)"
+          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)",
+          "panel_shading_profile": "Profil d’ombrage local (.json)"
         },
         "data_description": {
           "station_id": "Consultez la [carte officielle SwissMetNet]({station_map_url}). Les entités gardent leur historique et reçoivent les nouvelles mesures de cette station. Son symbole météo vient du modèle ICON de MétéoSuisse via Open-Meteo. Les coordonnées de base sont celles de Home Assistant.",
@@ -117,8 +118,9 @@
           "panel_b_azimuth": "Vers où les panneaux sont-ils orientés ? Mesurez dans le sens horaire depuis le nord. Le nord vaut 0°, l’est 90°, le sud 180° et l’ouest 270°.",
           "panel_a_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
           "panel_b_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
-          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %.",
-          "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite."
+          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil.",
+          "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite.",
+          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local."
         }
       },
       "settings_confirm": {
@@ -145,7 +147,8 @@
       "forecast_too_many_matches": "Plus de 20 résultats. Précisez le nom ou saisissez un code postal à quatre chiffres.",
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
       "invalid_panel_geometry": "Pour les deux surfaces, indiquez une inclinaison de 0° à 90° et une orientation de 0° à 360°.",
-      "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %."
+      "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %.",
+      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json."
     },
     "abort": {
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
@@ -174,7 +177,8 @@
           "panel_a_peak_power": "Puissance crête installée A (kWp)",
           "panel_b_peak_power": "Puissance crête installée B (kWp)",
           "panel_loss_percent": "Pertes du système (%)",
-          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)"
+          "panel_inverter_power": "Limite de sortie de l’onduleur (kW)",
+          "panel_shading_profile": "Profil d’ombrage local (.json)"
         },
         "data_description": {
           "station_id": "Consultez la [carte officielle SwissMetNet]({station_map_url}). Les entités gardent leur historique et reçoivent les nouvelles mesures de cette station. Son symbole météo vient du modèle ICON de MétéoSuisse via Open-Meteo. Les coordonnées de base sont celles de Home Assistant.",
@@ -191,8 +195,9 @@
           "panel_b_azimuth": "Vers où les panneaux sont-ils orientés ? Mesurez dans le sens horaire depuis le nord. Le nord vaut 0°, l’est 90°, le sud 180° et l’ouest 270°.",
           "panel_a_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
           "panel_b_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
-          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %.",
-          "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite."
+          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil.",
+          "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite.",
+          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local."
         }
       },
       "forecast_search": {
@@ -239,7 +244,8 @@
       "forecast_too_many_matches": "Plus de 20 résultats. Précisez le nom ou saisissez un code postal à quatre chiffres.",
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
       "invalid_panel_geometry": "Pour les deux surfaces, indiquez une inclinaison de 0° à 90° et une orientation de 0° à 360°.",
-      "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %."
+      "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %.",
+      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json."
     },
     "abort": {
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
@@ -653,6 +659,9 @@
     },
     "station_condition_unavailable": {
       "message": "L’état météorologique modélisé pour la station de mesure n’a pas pu être actualisé."
+    },
+    "panel_shading_profile_unavailable": {
+      "message": "Impossible de lire le profil d’ombrage photovoltaïque local. Vérifiez le fichier et son contenu."
     },
     "forecast_unavailable": {
       "message": "Les prévisions météorologiques n’ont pas pu être actualisées."

@@ -111,6 +111,12 @@ output after losses. Leave it blank or enter zero for no limit. Select
 **Keep the current location** if the point already matches your
 panels and submit the form.
 
+**Optional [local shading profile](PV_SHADING.md).** Leave the profile
+blank to keep the original calculation. With a profile, enter only system
+losses that remain after local shading. The 14% default has no specified
+shade share. The same local correction applies to irradiance, PV yield
+and the Energy dashboard.
+
 **Example for a single roof face.** At 14:25, you want to know how much
 electricity your roof could generate between 15:00 and 16:00. Suppose the
 forecast for a 4.0 kWp array averages 500 W/m² for that hour. That is half the

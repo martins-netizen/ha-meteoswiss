@@ -26,6 +26,7 @@ from custom_components.meteoswiss.forecast_locations import (
     ForecastLocation,
     parse_forecast_catalogue,
 )
+from custom_components.meteoswiss.panel_shading import CONF_PANEL_SHADING_PROFILE
 
 STATIONS = [
     {"id": "klo", "name": "Kloten", "label": "Kloten (KLO)", "lat": 47.48, "lon": 8.53},
@@ -511,3 +512,50 @@ async def test_full_fields_confirmation_and_concurrency_message_are_translated(
     fields = {"station", "pollen_station", "location", "postal_code"}
     assert fields <= form["description_placeholders"].keys()
     assert texts[f"{prefix}.abort.configuration_changed"]
+
+
+PROFILE_LOADER = "custom_components.meteoswiss.config_flow.load_shading_profile"
+
+
+async def test_validate_profile_before_saving_and_allow_retry(hass, route, entry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, "panel_loss_percent": 7}
+    with patch(PROFILE_LOADER, side_effect=ValueError):
+        retry = await route.submit(
+            form, {**settings, CONF_PANEL_SHADING_PROFILE: "invalid.json"}
+        )
+    assert retry["errors"] == {"base": "invalid_panel_shading_profile"}
+    assert snapshot(entry) == before
+    with patch(PROFILE_LOADER) as load:
+        route.assert_success(
+            await route.submit(
+                retry, {**settings, CONF_PANEL_SHADING_PROFILE: "roof.json"}
+            )
+        )
+    load.assert_called_once_with(hass.config.path("meteoswiss"), "roof.json")
+    assert entry.options[CONF_PANEL_SHADING_PROFILE] == "roof.json"
+    assert entry.options["panel_loss_percent"] == 7
+
+
+async def test_hidden_profile_is_retained_and_blank_removes_it(route, entry):
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, CONF_PANEL_SHADING_PROFILE: "roof.json"}
+    with patch(PROFILE_LOADER):
+        route.assert_success(await route.submit(form, settings))
+    assert "panel_loss_percent" not in entry.options
+    with patch(PROFILE_LOADER) as load:
+        form = await route.start(entry)
+        route.assert_success(await route.submit(form, {"panel_forecast_enabled": False}))
+        assert entry.options[CONF_PANEL_SHADING_PROFILE] == "roof.json"
+        form = await route.start(entry)
+        marker = next(
+            key for key in form["data_schema"].schema
+            if key.schema == CONF_PANEL_SHADING_PROFILE
+        )
+        assert marker.description["suggested_value"] == "roof.json"
+        route.assert_success(
+            await route.submit(form, {**settings, CONF_PANEL_SHADING_PROFILE: ""})
+        )
+        load.assert_not_called()
+    assert CONF_PANEL_SHADING_PROFILE not in entry.options

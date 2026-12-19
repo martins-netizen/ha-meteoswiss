@@ -69,6 +69,7 @@ from .panel_forecast import (
     PANEL_SLOTS,
     panel_geometries,
 )
+from .panel_shading import CONF_PANEL_SHADING_PROFILE, load_shading_profile
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
@@ -554,9 +555,19 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                     visible=visible,
                 )
             ] = NumberSelector(selector_config)
+        profile = yield_values.get(CONF_PANEL_SHADING_PROFILE)
+        fields[
+            data_entry_flow.Optional(
+                CONF_PANEL_SHADING_PROFILE,
+                description=(
+                    {"suggested_value": profile} if isinstance(profile, str) else None
+                ),
+                visible=visible,
+            )
+        ] = TextSelector()
         return fields
 
-    def _stage_panel_settings(self, user_input: dict[str, Any]) -> str | None:
+    async def _stage_panel_settings(self, user_input: dict[str, Any]) -> str | None:
         """Apply submitted values, preserving solar settings while disabled."""
         enabled = user_input.get(
             CONF_PANEL_FORECAST_ENABLED,
@@ -588,6 +599,17 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                 options.pop(key, None)
             else:
                 options[key] = value
+        filename = user_input.get(CONF_PANEL_SHADING_PROFILE, "").strip()
+        if filename:
+            try:
+                await self.hass.async_add_executor_job(
+                    load_shading_profile, self.hass.config.path(DOMAIN), filename
+                )
+            except ValueError:
+                return "invalid_panel_shading_profile"
+            options[CONF_PANEL_SHADING_PROFILE] = filename
+        else:
+            options.pop(CONF_PANEL_SHADING_PROFILE, None)
         self._pending_options = options
         return None
 
@@ -725,7 +747,7 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         data, errors = await self._stage_settings(user_input, station_based)
         if errors:
             return await self._settings_form(station_based, errors)
-        if (error := self._stage_panel_settings(user_input)) is not None:
+        if (error := await self._stage_panel_settings(user_input)) is not None:
             return await self._settings_form(station_based, {"base": error})
         self._pending_data = data
         self._pending_options[CONF_POLLEN_STATION] = user_input[CONF_POLLEN_STATION]
