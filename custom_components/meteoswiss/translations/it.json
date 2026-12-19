@@ -660,6 +660,9 @@
     "station_condition_unavailable": {
       "message": "Non è stato possibile aggiornare la condizione meteorologica modellizzata per la stazione di misura."
     },
+    "panel_shading_profile_unavailable": {
+      "message": "Impossibile leggere il profilo di ombreggiamento fotovoltaico locale. Verifica il file e il suo contenuto."
+    },
     "forecast_unavailable": {
       "message": "Non è stato possibile aggiornare le previsioni meteorologiche."
     },

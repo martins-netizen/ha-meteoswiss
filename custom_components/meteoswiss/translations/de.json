@@ -660,6 +660,9 @@
     "station_condition_unavailable": {
       "message": "Der modellierte Wetterzustand für die Messstation konnte nicht aktualisiert werden."
     },
+    "panel_shading_profile_unavailable": {
+      "message": "Das lokale PV-Verschattungsprofil konnte nicht gelesen werden. Prüfe die Datei und ihren Inhalt."
+    },
     "forecast_unavailable": {
       "message": "Die Wetterprognose konnte nicht aktualisiert werden."
     },

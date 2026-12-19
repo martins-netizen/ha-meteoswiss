@@ -218,8 +218,24 @@ async def test_shared_provider_separate_shadows_before_loss_and_clipping(
 
     # File loss must not silently turn shading off. Next refresh can recover.
     await hass.async_add_executor_job(path.unlink)
-    with pytest.raises(UpdateFailed, match="Local PV shading profile unavailable"):
+    with pytest.raises(UpdateFailed) as error:
         await source._async_update_data()
+    assert error.value.translation_key == "panel_shading_profile_unavailable"
+    assert error.value.__suppress_context__
     assert len(calls) == 1
     await hass.async_add_executor_job(write_profile, path, {"a": [BLOCK]})
     assert await source._async_update_data() == {"a": {NOON: 100}, "b": {NOON: 500}}
+
+
+async def test_missing_forecast_target_skips_profile_and_provider(hass, monkeypatch):
+    provider = Mock(side_effect=AssertionError("Unexpected provider request"))
+    monkeypatch.setattr(coordinator, "async_get_json", provider)
+    source = PanelForecastCoordinator(
+        hass,
+        Mock(),
+        ForecastTarget("invalid", None, None),
+        {"a": FLAT, "b": FLAT},
+        shading_profile="missing.json",
+    )
+    assert await source._async_update_data() == {"a": {}, "b": {}}
+    provider.assert_not_called()

@@ -1024,6 +1024,9 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         }
 
     async def _async_update_data(self) -> dict[str, dict[datetime, float]]:
+        if self.target.latitude is None or self.target.longitude is None:
+            return {slot: {} for slot in self.geometries}
+
         profiles: dict[str, tuple[Horizon, ...]] = {}
         if self._shading_profile:
             try:
@@ -1032,7 +1035,10 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
                 )
             except ValueError:
                 # Retry next refresh. Never publish an unexpectedly unshaded forecast.
-                raise UpdateFailed("Local PV shading profile unavailable") from None
+                raise UpdateFailed(
+                    translation_domain=DOMAIN,
+                    translation_key="panel_shading_profile_unavailable",
+                ) from None
 
         # Share weather data even if identical planes have different local horizons.
         planes = list(dict.fromkeys(self.geometries.values()))
@@ -1046,9 +1052,6 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
             payload = by_geometry[plane]
             if slot not in profiles:
                 forecasts[slot] = parse_panel_forecast(payload)
-                continue
-            if self.target.latitude is None or self.target.longitude is None:
-                forecasts[slot] = {}
                 continue
             forecasts[slot] = await self.hass.async_add_executor_job(
                 shaded_forecast, payload, plane, profiles[slot],

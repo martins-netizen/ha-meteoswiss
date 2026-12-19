@@ -660,6 +660,9 @@
     "station_condition_unavailable": {
       "message": "L’état météorologique modélisé pour la station de mesure n’a pas pu être actualisé."
     },
+    "panel_shading_profile_unavailable": {
+      "message": "Impossible de lire le profil d’ombrage photovoltaïque local. Vérifiez le fichier et son contenu."
+    },
     "forecast_unavailable": {
       "message": "Les prévisions météorologiques n’ont pas pu être actualisées."
     },

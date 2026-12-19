@@ -660,6 +660,9 @@
     "station_condition_unavailable": {
       "message": "The modelled condition for the measurement station could not be updated."
     },
+    "panel_shading_profile_unavailable": {
+      "message": "The local PV shading profile could not be read. Check the file and its contents."
+    },
     "forecast_unavailable": {
       "message": "The weather forecast could not be updated."
     },
