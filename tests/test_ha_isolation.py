@@ -3,11 +3,13 @@
 import hashlib
 import io
 import runpy
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import yaml
 
 from scripts.check_test_lockfiles import HA_LOCKS, parse_lock
@@ -21,11 +23,11 @@ def test_both_matrix_roles_require_the_complete_isolated_suite():
     job = workflow["jobs"]["compatibility"]
     assert job["env"]["UV_OFFLINE"] == "true"
     assert {
-        case["role"]: case["requirements"]
+        case["role"]: (case["ha"], case["requirements"])
         for case in job["strategy"]["matrix"]["include"]
     } == {
-        "minimum": "requirements_test_min.txt",
-        "current": "requirements_test.txt",
+        "minimum": ("2026.12.2", "requirements_test_min.txt"),
+        "current": ("2026.12.3", "requirements_test.txt"),
     }
     checkout, setup, bootstrap, run = job["steps"]
     assert checkout["with"] == {"persist-credentials": False}
@@ -57,6 +59,35 @@ def test_both_matrix_roles_require_the_complete_isolated_suite():
         "python -m mypy --strict"
     )
     assert suite.index("python -m mypy --strict") < suite.rindex("check.py preflight")
+
+
+@pytest.mark.parametrize(
+    ("role", "version", "lock"),
+    [
+        ("minimum", "2026.12.3", "requirements_test_min.txt"),
+        ("current", "2026.12.2", "requirements_test.txt"),
+        ("minimum", "2026.12.2", "requirements_test.txt"),
+        ("current", "2026.12.3", "requirements_test_min.txt"),
+    ],
+)
+def test_runner_rejects_crossed_fixtures_before_staging(role, version, lock):
+    result = subprocess.run(
+        ["bash", str(ISOLATION / "run.sh"), role],
+        env={"UV_OFFLINE": "true", "HA_VERSION": version, "LOCKFILE": lock},
+        check=False,
+    )
+    assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("expected", "other"), [("2026.12.2", "2026.12.3"), ("2026.12.3", "2026.12.2")]
+)
+def test_runtime_requires_the_matching_test_package(monkeypatch, expected, other):
+    check = runpy.run_path(str(ISOLATION / "check.py"))
+    monkeypatch.setenv("HA_VERSION", expected)
+    with patch.object(check["metadata"], "version", side_effect=[expected, other]):
+        with pytest.raises(SystemExit, match="BLOCK: pytest-homeassistant"):
+            check["runtime"]()
 
 
 def test_fetch_separates_original_and_does_not_send_sources_to_pip():

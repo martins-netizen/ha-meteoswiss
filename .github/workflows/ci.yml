@@ -130,7 +130,7 @@ jobs:
             suffix: ' (minimum)'
             requirements: requirements_test_min.txt
             role: minimum
-          - ha: '2026.12.2'
+          - ha: '2026.12.3'
             suffix: ''
             requirements: requirements_test.txt
             role: current

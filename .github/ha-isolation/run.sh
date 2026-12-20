@@ -1,9 +1,9 @@
 #!/bin/bash
 # No repository credentials enter any container. Each role gets a private fixture.
 set -euo pipefail
-[[ ${HA_VERSION:-} == 2026.12.2 && ${UV_OFFLINE:-} == true ]]
-case "$1:${LOCKFILE:-}" in
-    minimum:requirements_test_min.txt|current:requirements_test.txt) ;;
+[[ $# == 1 && ${UV_OFFLINE:-} == true ]] || exit 2
+case "$1:${HA_VERSION:-}:${LOCKFILE:-}" in
+    minimum:2026.12.2:requirements_test_min.txt|current:2026.12.3:requirements_test.txt) ;;
     *) exit 2 ;;
 esac
 root=$(mktemp -d "${RUNNER_TEMP:?}/ha-isolation.XXXXXXXX")
