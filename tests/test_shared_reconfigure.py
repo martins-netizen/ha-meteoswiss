@@ -559,3 +559,85 @@ async def test_hidden_profile_is_retained_and_blank_removes_it(route, entry):
         )
         load.assert_not_called()
     assert CONF_PANEL_SHADING_PROFILE not in entry.options
+
+
+THERMAL_SETTINGS = {
+    "panel_temperature_enabled": True,
+    "panel_temperature_coefficient": -0.31,
+    "panel_temperature_height": 4.5,
+    "panel_temperature_ventilated": False,
+    "panel_temperature_loss_percent": 7.25,
+}
+
+
+async def test_temperature_settings_are_optional_and_reversible(route, entry):
+    form = await route.start(entry)
+    assert form["data_schema"]({})["panel_temperature_enabled"] is False
+    static = {"panel_forecast_enabled": True, "panel_loss_percent": 12}
+    route.assert_success(await route.submit(form, static))
+    original = snapshot(entry)
+
+    form = await route.start(entry)
+    # Hidden static losses must not be validated, discarded or added to the residual.
+    result = await route.manager.async_configure(
+        form["flow_id"], {**THERMAL_SETTINGS, "panel_loss_percent": []}
+    )
+    route.assert_success(result)
+    assert entry.options == {**original[1], **THERMAL_SETTINGS}
+
+    form = await route.start(entry)
+    defaults = form["data_schema"]({})
+    assert defaults["panel_temperature_enabled"] is True
+    assert defaults["panel_temperature_ventilated"] is False
+    suggestions = {
+        key.schema: key.description["suggested_value"]
+        for key in form["data_schema"].schema
+        if key.schema in {
+            "panel_temperature_coefficient",
+            "panel_temperature_height",
+            "panel_temperature_loss_percent",
+            "panel_loss_percent",
+        }
+    }
+    assert suggestions == {key: entry.options[key] for key in suggestions}
+    assert len(suggestions) == 4
+    result = await route.manager.async_configure(
+        form["flow_id"],
+        {"panel_forecast_enabled": False, "panel_temperature_coefficient": []},
+    )
+    route.assert_success(result)
+    assert all(entry.options[key] == value for key, value in THERMAL_SETTINGS.items())
+
+    form = await route.start(entry)
+    result = await route.manager.async_configure(
+        form["flow_id"],
+        {
+            **static,
+            "panel_temperature_enabled": False,
+            "panel_temperature_coefficient": [],
+            "panel_temperature_loss_percent": [],
+        },
+    )
+    route.assert_success(result)
+    assert snapshot(entry) == original
+
+
+async def test_temperature_requires_explicit_residual_and_valid_inputs(route, entry):
+    original = snapshot(entry)
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, **THERMAL_SETTINGS}
+    del settings["panel_temperature_loss_percent"]
+    for attempt in (
+        settings,
+        {**settings, "panel_temperature_loss_percent": 0, "panel_temperature_height": 0},
+    ):
+        form = await route.submit(form, attempt)
+        assert form["errors"] == {"base": "invalid_panel_temperature"}
+        assert snapshot(entry) == original
+
+    settings["panel_temperature_loss_percent"] = 0
+    confirm = await route.submit(form, {**settings, "forecast_action": "base"})
+    assert confirm["type"] == "form" and snapshot(entry) == original
+    route.assert_success(await route.submit(confirm, {}))
+    assert entry.options["panel_temperature_loss_percent"] == 0
+    assert "panel_loss_percent" not in entry.options

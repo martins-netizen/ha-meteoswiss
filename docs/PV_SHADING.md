@@ -97,7 +97,8 @@ Never add independent tree and building losses for the same ray.
 
 ## What changes in the forecast
 
-With no profile the original requests and calculations stay unchanged.
+With no profile and temperature correction off, the original requests
+and calculations stay unchanged.
 The default 14% is one overall loss assumption. It has no documented
 shading percentage. If your existing loss already includes a known shade
 allowance, remove it using the same convention as the original estimate.
@@ -123,7 +124,9 @@ retained. Sky shading uses an isotropic sky weighted by the panel angle.
 The local horizon correction leaves the ground reflection unchanged.
 
 This changes both the irradiance sensors and the energy forecast.
-Configured system losses apply once to electrical yield. The inverter
+The optional [module temperature correction](FORECAST_SENSORS.md#electrical-production)
+uses each plane's shaded irradiance. When enabled, specify the remaining
+losses excluding temperature and shade. Losses apply once to electrical yield. The inverter
 limit applies once to the sum of all active planes. The Energy dashboard
 uses the same adjusted series. Neither row weights nor the number of
 profile samples create new sensors.

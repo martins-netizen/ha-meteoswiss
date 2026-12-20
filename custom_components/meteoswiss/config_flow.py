@@ -70,6 +70,14 @@ from .panel_forecast import (
     panel_geometries,
 )
 from .panel_shading import CONF_PANEL_SHADING_PROFILE, load_shading_profile
+from .panel_temperature import (
+    CONF_PANEL_TEMPERATURE_COEFFICIENT,
+    CONF_PANEL_TEMPERATURE_ENABLED,
+    CONF_PANEL_TEMPERATURE_HEIGHT,
+    CONF_PANEL_TEMPERATURE_LOSS_PERCENT,
+    CONF_PANEL_TEMPERATURE_VENTILATED,
+    temperature_model,
+)
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
@@ -82,6 +90,11 @@ _PANEL_YIELD_FIELDS: dict[str, float | None] = {
     **{f"panel_{slot}_peak_power": None for slot in PANEL_SLOTS},
     CONF_PANEL_LOSS_PERCENT: 100,
     CONF_PANEL_INVERTER_POWER: None,
+}
+_TEMPERATURE_FIELDS = {
+    CONF_PANEL_TEMPERATURE_COEFFICIENT: (-1, 0),
+    CONF_PANEL_TEMPERATURE_HEIGHT: (0, 500),
+    CONF_PANEL_TEMPERATURE_LOSS_PERCENT: (0, 100),
 }
 STATION_MAP_URLS = {
     "de": (
@@ -531,8 +544,21 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                     )
                 )
         yield_values = self._settings_input or self._original_options
+        fields[
+            data_entry_flow.Optional(
+                CONF_PANEL_TEMPERATURE_ENABLED,
+                default=values.get(CONF_PANEL_TEMPERATURE_ENABLED, False),
+                visible=visible,
+            )
+        ] = BooleanSelector()
+        static: FieldCondition = {"field": CONF_PANEL_TEMPERATURE_ENABLED, "value": False}
+        thermal: FieldCondition = {"field": CONF_PANEL_TEMPERATURE_ENABLED, "value": True}
         for key, numeric_max in _PANEL_YIELD_FIELDS.items():
             suggested_value = weather_number(yield_values.get(key), 0, numeric_max)
+            if key == CONF_PANEL_LOSS_PERCENT and yield_values.get(
+                CONF_PANEL_TEMPERATURE_ENABLED
+            ):
+                suggested_value = self._original_options.get(key, DEFAULT_PANEL_LOSS_PERCENT)
             if (
                 key == CONF_PANEL_LOSS_PERCENT
                 and not self._settings_input
@@ -552,9 +578,33 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                         if suggested_value is not None
                         else None
                     ),
-                    visible=visible,
+                    visible=[visible, static] if key == CONF_PANEL_LOSS_PERCENT else visible,
                 )
             ] = NumberSelector(selector_config)
+        for key, (minimum, maximum) in _TEMPERATURE_FIELDS.items():
+            suggested_value = weather_number(yield_values.get(key), minimum, maximum)
+            fields[
+                data_entry_flow.Optional(
+                    key,
+                    description=(
+                        {"suggested_value": suggested_value}
+                        if suggested_value is not None
+                        else None
+                    ),
+                    visible=[visible, thermal],
+                )
+            ] = NumberSelector(
+                NumberSelectorConfig(
+                    min=minimum, max=maximum, step="any", mode=NumberSelectorMode.BOX
+                )
+            )
+        fields[
+            data_entry_flow.Optional(
+                CONF_PANEL_TEMPERATURE_VENTILATED,
+                default=values.get(CONF_PANEL_TEMPERATURE_VENTILATED, True),
+                visible=[visible, thermal],
+            )
+        ] = BooleanSelector()
         profile = yield_values.get(CONF_PANEL_SHADING_PROFILE)
         fields[
             data_entry_flow.Optional(
@@ -584,7 +634,31 @@ class _SettingsFlowMixin(_LocationFlowMixin):
                 options[key] = user_input.get(key, options.get(key, default))
         if len(panel_geometries(options)) != len(PANEL_SLOTS):
             return "invalid_panel_geometry"
+        try:
+            model = temperature_model(user_input)
+        except ValueError:
+            return "invalid_panel_temperature"
+        if model is None:
+            for key in (
+                CONF_PANEL_TEMPERATURE_ENABLED,
+                CONF_PANEL_TEMPERATURE_VENTILATED,
+                *_TEMPERATURE_FIELDS,
+            ):
+                options.pop(key, None)
+        else:
+            options.update(
+                {
+                    CONF_PANEL_TEMPERATURE_ENABLED: True,
+                    CONF_PANEL_TEMPERATURE_COEFFICIENT: model.gamma,
+                    CONF_PANEL_TEMPERATURE_HEIGHT: model.height,
+                    CONF_PANEL_TEMPERATURE_VENTILATED: model.ventilated,
+                    CONF_PANEL_TEMPERATURE_LOSS_PERCENT: model.loss_percent,
+                }
+            )
         for key, maximum in _PANEL_YIELD_FIELDS.items():
+            if key == CONF_PANEL_LOSS_PERCENT and model is not None:
+                # Keep the static value for later, never apply both loss factors.
+                continue
             raw = user_input.get(key)
             if raw is None:
                 options.pop(key, None)

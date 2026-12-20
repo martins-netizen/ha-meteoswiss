@@ -152,6 +152,8 @@ async def test_all_three_locations_are_on_the_same_form_and_apply_together(
         "postal_code",
         "forecast_action",
         "panel_forecast_enabled",
+        "panel_temperature_enabled",
+        "panel_temperature_ventilated",
         "panel_a_tilt",
         "panel_a_azimuth",
         "panel_b_tilt",

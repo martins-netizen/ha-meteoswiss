@@ -101,7 +101,12 @@
           "panel_b_peak_power": "Puissance crête installée B (kWp)",
           "panel_loss_percent": "Pertes du système (%)",
           "panel_inverter_power": "Limite de sortie de l’onduleur (kW)",
-          "panel_shading_profile": "Profil d’ombrage local (.json)"
+          "panel_shading_profile": "Profil d’ombrage local (.json)",
+          "panel_temperature_enabled": "Ajuster la production selon la température des modules",
+          "panel_temperature_coefficient": "Coefficient de température de Pmax (%/°C)",
+          "panel_temperature_height": "Hauteur des modules au-dessus du sol (m)",
+          "panel_temperature_ventilated": "Libre circulation de l’air derrière les modules",
+          "panel_temperature_loss_percent": "Pertes résiduelles du système (%)"
         },
         "data_description": {
           "station_id": "Consultez la [carte officielle SwissMetNet]({station_map_url}). Les entités gardent leur historique et reçoivent les nouvelles mesures de cette station. Son symbole météo vient du modèle ICON de MétéoSuisse via Open-Meteo. Les coordonnées de base sont celles de Home Assistant.",
@@ -118,9 +123,14 @@
           "panel_b_azimuth": "Vers où les panneaux sont-ils orientés ? Mesurez dans le sens horaire depuis le nord. Le nord vaut 0°, l’est 90°, le sud 180° et l’ouest 270°.",
           "panel_a_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
           "panel_b_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
-          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil.",
+          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil. Cette valeur s’applique uniquement si la correction de température est désactivée.",
           "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite.",
-          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local."
+          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local.",
+          "panel_temperature_enabled": "La température des modules est estimée chaque heure à partir du rayonnement, de la température de l’air et du vent. Elle ajuste la production des deux surfaces. Le rayonnement reste inchangé.",
+          "panel_temperature_coefficient": "Saisissez le coefficient de puissance de la fiche technique du module avec le signe moins. La valeur doit être comprise entre −1 inclus et 0 exclu.",
+          "panel_temperature_height": "Indiquez la hauteur moyenne des modules au-dessus du sol, supérieure à 0 et au maximum de 500 m. Elle sert à estimer le vent au niveau des modules.",
+          "panel_temperature_ventilated": "Laissez cette option activée sur un support ouvert. Désactivez-la si le toit ou le montage limite la circulation de l’air derrière les modules.",
+          "panel_temperature_loss_percent": "Avec la correction de température, cette valeur obligatoire remplace les pertes du système. Incluez les pertes de l’onduleur et des câbles. Excluez celles dues à la température et à l’ombrage déjà modélisé (0 à 100 %)."
         }
       },
       "settings_confirm": {
@@ -148,7 +158,8 @@
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
       "invalid_panel_geometry": "Pour les deux surfaces, indiquez une inclinaison de 0° à 90° et une orientation de 0° à 360°.",
       "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %.",
-      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json."
+      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json.",
+      "invalid_panel_temperature": "Vérifiez le coefficient de Pmax (de −1 inclus à 0 exclu), la hauteur (supérieure à 0 et au maximum de 500 m) et les pertes résiduelles (0 à 100 %)."
     },
     "abort": {
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
@@ -178,7 +189,12 @@
           "panel_b_peak_power": "Puissance crête installée B (kWp)",
           "panel_loss_percent": "Pertes du système (%)",
           "panel_inverter_power": "Limite de sortie de l’onduleur (kW)",
-          "panel_shading_profile": "Profil d’ombrage local (.json)"
+          "panel_shading_profile": "Profil d’ombrage local (.json)",
+          "panel_temperature_enabled": "Ajuster la production selon la température des modules",
+          "panel_temperature_coefficient": "Coefficient de température de Pmax (%/°C)",
+          "panel_temperature_height": "Hauteur des modules au-dessus du sol (m)",
+          "panel_temperature_ventilated": "Libre circulation de l’air derrière les modules",
+          "panel_temperature_loss_percent": "Pertes résiduelles du système (%)"
         },
         "data_description": {
           "station_id": "Consultez la [carte officielle SwissMetNet]({station_map_url}). Les entités gardent leur historique et reçoivent les nouvelles mesures de cette station. Son symbole météo vient du modèle ICON de MétéoSuisse via Open-Meteo. Les coordonnées de base sont celles de Home Assistant.",
@@ -195,9 +211,14 @@
           "panel_b_azimuth": "Vers où les panneaux sont-ils orientés ? Mesurez dans le sens horaire depuis le nord. Le nord vaut 0°, l’est 90°, le sud 180° et l’ouest 270°.",
           "panel_a_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
           "panel_b_peak_power": "Additionnez les puissances nominales en courant continu de cette surface. 10 panneaux de 400 Wp donnent 4 kWp. Laissez vide ou saisissez 0 pour le rayonnement seul.",
-          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil.",
+          "panel_loss_percent": "Estimez les pertes totales des deux surfaces, onduleur et câbles compris (0 à 100 %). Laissez vide pour appliquer 14 %. Avec un profil d’ombrage, saisissez uniquement les pertes qui ne sont pas déjà prises en compte par le profil. Cette valeur s’applique uniquement si la correction de température est désactivée.",
           "panel_inverter_power": "Indiquez la puissance maximale en courant alternatif pour les deux surfaces réunies. Elle limite la production totale après les pertes. Laissez vide ou saisissez 0 pour ne pas fixer de limite.",
-          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local."
+          "panel_shading_profile": "Indiquez le nom d’un fichier JSON placé dans le dossier meteoswiss du répertoire de configuration de Home Assistant. Laissez ce champ vide pour désactiver l’ombrage local.",
+          "panel_temperature_enabled": "La température des modules est estimée chaque heure à partir du rayonnement, de la température de l’air et du vent. Elle ajuste la production des deux surfaces. Le rayonnement reste inchangé.",
+          "panel_temperature_coefficient": "Saisissez le coefficient de puissance de la fiche technique du module avec le signe moins. La valeur doit être comprise entre −1 inclus et 0 exclu.",
+          "panel_temperature_height": "Indiquez la hauteur moyenne des modules au-dessus du sol, supérieure à 0 et au maximum de 500 m. Elle sert à estimer le vent au niveau des modules.",
+          "panel_temperature_ventilated": "Laissez cette option activée sur un support ouvert. Désactivez-la si le toit ou le montage limite la circulation de l’air derrière les modules.",
+          "panel_temperature_loss_percent": "Avec la correction de température, cette valeur obligatoire remplace les pertes du système. Incluez les pertes de l’onduleur et des câbles. Excluez celles dues à la température et à l’ombrage déjà modélisé (0 à 100 %)."
         }
       },
       "forecast_search": {
@@ -245,7 +266,8 @@
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",
       "invalid_panel_geometry": "Pour les deux surfaces, indiquez une inclinaison de 0° à 90° et une orientation de 0° à 360°.",
       "invalid_panel_energy": "Pour les puissances des panneaux et de l’onduleur, saisissez des nombres finis supérieurs ou égaux à 0. Les pertes doivent être comprises entre 0 et 100 %.",
-      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json."
+      "invalid_panel_shading_profile": "Vérifiez que le profil d’ombrage est valide et lisible dans le dossier meteoswiss. Saisissez uniquement le nom du fichier avec son extension .json.",
+      "invalid_panel_temperature": "Vérifiez le coefficient de Pmax (de −1 inclus à 0 exclu), la hauteur (supérieure à 0 et au maximum de 500 m) et les pertes résiduelles (0 à 100 %)."
     },
     "abort": {
       "already_configured": "Une entrée utilise déjà cette source météo, ce lieu et ce code postal pour les alertes. Ouvrez cette entrée pour modifier ses réglages.",

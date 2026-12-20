@@ -107,6 +107,8 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
             attributes["azimuth"] = self._geometry.azimuth
         if self._energy:
             attributes["loss_percent"] = self.coordinator.loss_percent
+            if self.coordinator.temperature is not None:
+                attributes["temperature_correction"] = True
             if self._geometry is not None:
                 attributes["peak_power_kwp"] = self._geometry.peak_power_kwp
             elif self.coordinator.inverter_power_kw is not None:

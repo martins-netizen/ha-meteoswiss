@@ -101,7 +101,12 @@
           "panel_b_peak_power": "Installed module capacity B (kWp)",
           "panel_loss_percent": "System losses (%)",
           "panel_inverter_power": "Inverter output limit (kW)",
-          "panel_shading_profile": "Local shading profile (.json)"
+          "panel_shading_profile": "Local shading profile (.json)",
+          "panel_temperature_enabled": "Adjust PV yield for module temperature",
+          "panel_temperature_coefficient": "Pmax temperature coefficient (%/°C)",
+          "panel_temperature_height": "Module height above ground (m)",
+          "panel_temperature_ventilated": "Free airflow behind modules",
+          "panel_temperature_loss_percent": "Remaining system losses (%)"
         },
         "data_description": {
           "station_id": "Find a station on the [official SwissMetNet map]({station_map_url}). Existing entities keep their history and receive new measurements from this station. Its weather symbol comes from MeteoSwiss ICON via Open-Meteo. The Home Assistant location supplies the base coordinates.",
@@ -118,9 +123,14 @@
           "panel_b_azimuth": "Which way do the panels face? Measure clockwise from north. North is 0°, east 90°, south 180° and west 270°.",
           "panel_a_peak_power": "Add the rated DC power of the panels on this plane. Ten 400 Wp panels give 4 kWp. Leave blank or enter 0 for irradiance only.",
           "panel_b_peak_power": "Add the rated DC power of the panels on this plane. Ten 400 Wp panels give 4 kWp. Leave blank or enter 0 for irradiance only.",
-          "panel_loss_percent": "Estimate total losses for both planes, including inverter and cables (0–100%). Leave blank to use 14%. With a shading profile, include only losses the profile does not already cover.",
+          "panel_loss_percent": "Estimate total losses for both planes, including inverter and cables (0–100%). Leave blank to use 14%. With a shading profile, include only losses the profile does not already cover. Apply this value only when temperature correction is off.",
           "panel_inverter_power": "Enter the maximum AC output shared by both planes. This caps the combined estimate after losses. Leave blank or enter 0 for no limit.",
-          "panel_shading_profile": "Enter the name of a JSON file in the meteoswiss folder of your Home Assistant configuration directory. Leave blank to disable local shading."
+          "panel_shading_profile": "Enter the name of a JSON file in the meteoswiss folder of your Home Assistant configuration directory. Leave blank to disable local shading.",
+          "panel_temperature_enabled": "Estimate module temperature each hour from irradiance, air temperature and wind. This adjusts energy production for both planes. Irradiance stays unchanged.",
+          "panel_temperature_coefficient": "Enter the signed power coefficient from the module datasheet. Use a negative value from −1 up to, but excluding, 0.",
+          "panel_temperature_height": "Enter the average height of the modules above ground, greater than 0 and at most 500 m. This helps estimate wind at the panels.",
+          "panel_temperature_ventilated": "Leave on for open racks. Turn off if the roof or mounting restricts airflow behind the panels.",
+          "panel_temperature_loss_percent": "Required with temperature correction. This value replaces system losses. Include inverter and cable losses, but exclude temperature and any shading already modelled (0–100%)."
         }
       },
       "settings_confirm": {
@@ -148,7 +158,8 @@
       "already_configured": "An entry already uses this weather source, location and warning postcode. Open the existing entry to change its settings.",
       "invalid_panel_geometry": "For both planes, enter a tilt from 0° to 90° and a compass direction from 0° to 360°.",
       "invalid_panel_energy": "Enter finite, non-negative values for panel capacity and inverter output. Set losses between 0% and 100%.",
-      "invalid_panel_shading_profile": "Check that the shading profile is a valid, readable JSON profile in the meteoswiss folder. Enter only its filename, including .json."
+      "invalid_panel_shading_profile": "Check that the shading profile is a valid, readable JSON profile in the meteoswiss folder. Enter only its filename, including .json.",
+      "invalid_panel_temperature": "Check the Pmax coefficient (at least −1 and below 0), height (above 0 and up to 500 m) and remaining losses (0–100%)."
     },
     "abort": {
       "already_configured": "An entry already uses this weather source, location and warning postcode. Open the existing entry to change its settings.",
@@ -178,7 +189,12 @@
           "panel_b_peak_power": "Installed module capacity B (kWp)",
           "panel_loss_percent": "System losses (%)",
           "panel_inverter_power": "Inverter output limit (kW)",
-          "panel_shading_profile": "Local shading profile (.json)"
+          "panel_shading_profile": "Local shading profile (.json)",
+          "panel_temperature_enabled": "Adjust PV yield for module temperature",
+          "panel_temperature_coefficient": "Pmax temperature coefficient (%/°C)",
+          "panel_temperature_height": "Module height above ground (m)",
+          "panel_temperature_ventilated": "Free airflow behind modules",
+          "panel_temperature_loss_percent": "Remaining system losses (%)"
         },
         "data_description": {
           "station_id": "Find a station on the [official SwissMetNet map]({station_map_url}). Existing entities keep their history and receive new measurements from this station. Its weather symbol comes from MeteoSwiss ICON via Open-Meteo. The Home Assistant location supplies the base coordinates.",
@@ -195,9 +211,14 @@
           "panel_b_azimuth": "Which way do the panels face? Measure clockwise from north. North is 0°, east 90°, south 180° and west 270°.",
           "panel_a_peak_power": "Add the rated DC power of the panels on this plane. Ten 400 Wp panels give 4 kWp. Leave blank or enter 0 for irradiance only.",
           "panel_b_peak_power": "Add the rated DC power of the panels on this plane. Ten 400 Wp panels give 4 kWp. Leave blank or enter 0 for irradiance only.",
-          "panel_loss_percent": "Estimate total losses for both planes, including inverter and cables (0–100%). Leave blank to use 14%. With a shading profile, include only losses the profile does not already cover.",
+          "panel_loss_percent": "Estimate total losses for both planes, including inverter and cables (0–100%). Leave blank to use 14%. With a shading profile, include only losses the profile does not already cover. Apply this value only when temperature correction is off.",
           "panel_inverter_power": "Enter the maximum AC output shared by both planes. This caps the combined estimate after losses. Leave blank or enter 0 for no limit.",
-          "panel_shading_profile": "Enter the name of a JSON file in the meteoswiss folder of your Home Assistant configuration directory. Leave blank to disable local shading."
+          "panel_shading_profile": "Enter the name of a JSON file in the meteoswiss folder of your Home Assistant configuration directory. Leave blank to disable local shading.",
+          "panel_temperature_enabled": "Estimate module temperature each hour from irradiance, air temperature and wind. This adjusts energy production for both planes. Irradiance stays unchanged.",
+          "panel_temperature_coefficient": "Enter the signed power coefficient from the module datasheet. Use a negative value from −1 up to, but excluding, 0.",
+          "panel_temperature_height": "Enter the average height of the modules above ground, greater than 0 and at most 500 m. This helps estimate wind at the panels.",
+          "panel_temperature_ventilated": "Leave on for open racks. Turn off if the roof or mounting restricts airflow behind the panels.",
+          "panel_temperature_loss_percent": "Required with temperature correction. This value replaces system losses. Include inverter and cable losses, but exclude temperature and any shading already modelled (0–100%)."
         }
       },
       "forecast_search": {
@@ -245,7 +266,8 @@
       "already_configured": "An entry already uses this weather source, location and warning postcode. Open the existing entry to change its settings.",
       "invalid_panel_geometry": "For both planes, enter a tilt from 0° to 90° and a compass direction from 0° to 360°.",
       "invalid_panel_energy": "Enter finite, non-negative values for panel capacity and inverter output. Set losses between 0% and 100%.",
-      "invalid_panel_shading_profile": "Check that the shading profile is a valid, readable JSON profile in the meteoswiss folder. Enter only its filename, including .json."
+      "invalid_panel_shading_profile": "Check that the shading profile is a valid, readable JSON profile in the meteoswiss folder. Enter only its filename, including .json.",
+      "invalid_panel_temperature": "Check the Pmax coefficient (at least −1 and below 0), height (above 0 and up to 500 m) and remaining losses (0–100%)."
     },
     "abort": {
       "already_configured": "An entry already uses this weather source, location and warning postcode. Open the existing entry to change its settings.",
