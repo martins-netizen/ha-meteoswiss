@@ -45,14 +45,15 @@ def test_real_lock_inventory_includes_all_host_platforms():
         "requirements_test.txt": 138, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
         "requirements_ci_build.txt": 5,
     }
-    assert len(packages) == 148
+    assert len(packages) == 150
     for pair in (("pip", "26.3.1"), ("setuptools", "84.2.1"), ("wheel", "0.48.0"),
                  ("poetry-core", "2.5.0"), ("cython", "3.3.2")):
         assert packages[pair] == ["requirements_ci_build.txt"]
     assert packages[("mypy", "2.4.0")] == ["requirements_typing.txt"]
     both_locks = ["requirements_test.txt", "requirements_test_min.txt"]
     for name in ("homeassistant", "pytest-homeassistant"):
-        assert packages[(name, "2026.12.2")] == both_locks
+        assert packages[(name, "2026.12.2")] == ["requirements_test_min.txt"]
+        assert packages[(name, "2026.12.3")] == ["requirements_test.txt"]
     assert packages[("meteorjson", "3.13.0")] == both_locks
     assert packages[("meteorjson-orjson", "0.1.0")] == both_locks
     assert packages[("orjson", "3.13.0")] == both_locks
