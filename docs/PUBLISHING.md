@@ -4,7 +4,7 @@
 
 Check that `hacs.json`, the minimum CI job and the
 [installation guide](GETTING_STARTED.md) all specify Core **2026.12.2**.
-Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.2` on the reviewed
+Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.3` on the reviewed
 commit and the actual package merge. Require all existing release checks,
 including `tests` and the [dependency audit](DEPENDENCY_ADVISORIES.md).
 Published tags retain their original requirements and release procedures.
