@@ -57,6 +57,8 @@ from .panel_forecast import (
     PanelGeometry,
     parse_panel_forecast,
 )
+from .panel_shading import Horizon, load_shading_profile, shaded_forecast
+from .panel_temperature import PanelTemperature, thermal_factors
 from .pollen_meteoswiss import (
     InvalidMeasuredPollenData,
     MeasuredPollenUnavailable,
@@ -975,14 +977,19 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         *,
         loss_percent: float = DEFAULT_PANEL_LOSS_PERCENT,
         inverter_power_kw: float | None = None,
+        shading_profile: str | None = None,
+        temperature: PanelTemperature | None = None,
     ) -> None:
         super().__init__(
             hass, _LOGGER, name="meteoswiss_panel_forecast", update_interval=timedelta(hours=1)
         )
         self.geometries = geometries
         self.target = target
-        self.loss_percent = loss_percent
+        self.temperature = temperature
+        self.loss_percent = temperature.loss_percent if temperature else loss_percent
+        self._thermal_factors: dict[str, dict[datetime, float]] = {}
         self.inverter_power_kw = inverter_power_kw
+        self._shading_profile = shading_profile
         self._session = session
 
     def energy_wh(self, slot: str | None = None) -> dict[datetime, float]:
@@ -998,10 +1005,12 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
             # Relative to 1000 W/m², one hour at the nominal kWp yields kWh.
             # The two factors of 1000 cancel when the result is expressed in Wh.
             factor = geometry.peak_power_kwp * efficiency
+            corrections = self._thermal_factors.get(name, {})
             per_plane.append({
                 end: wh
                 for end, value in irradiance.get(name, {}).items()
-                if math.isfinite(wh := value * factor)
+                if self.temperature is None or end in corrections
+                if math.isfinite(wh := value * factor * corrections.get(end, 1.0))
             })
         if not per_plane:
             return {}
@@ -1021,18 +1030,59 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
         }
 
     async def _async_update_data(self) -> dict[str, dict[datetime, float]]:
-        # Geometrically identical planes can share one provider response.
-        planes = list(dict.fromkeys(self.geometries.values()))
-        results = await asyncio.gather(*(self._fetch_plane(plane) for plane in planes))
-        by_geometry = dict(zip(planes, results, strict=True))
-        return {slot: by_geometry[plane] for slot, plane in self.geometries.items()}
+        if self.target.latitude is None or self.target.longitude is None:
+            return {slot: {} for slot in self.geometries}
 
-    async def _fetch_plane(self, plane: PanelGeometry) -> dict[datetime, float]:
+        profiles: dict[str, tuple[Horizon, ...]] = {}
+        if self._shading_profile:
+            try:
+                profiles = await self.hass.async_add_executor_job(
+                    load_shading_profile, self.hass.config.path(DOMAIN), self._shading_profile
+                )
+            except ValueError:
+                # Retry next refresh. Never publish an unexpectedly unshaded forecast.
+                raise UpdateFailed(
+                    translation_domain=DOMAIN,
+                    translation_key="panel_shading_profile_unavailable",
+                ) from None
+
+        # Share weather data even if identical planes have different local horizons.
+        planes = list(dict.fromkeys(self.geometries.values()))
+        split = {plane for slot, plane in self.geometries.items() if slot in profiles}
+        results = await asyncio.gather(
+            *(self._fetch_plane(plane, plane in split) for plane in planes)
+        )
+        by_geometry = dict(zip(planes, results, strict=True))
+        forecasts = {}
+        for slot, plane in self.geometries.items():
+            payload = by_geometry[plane]
+            if slot not in profiles:
+                forecasts[slot] = parse_panel_forecast(payload)
+                continue
+            forecasts[slot] = await self.hass.async_add_executor_job(
+                shaded_forecast, payload, plane, profiles[slot],
+                self.target.latitude, self.target.longitude,
+            )
+        # Keep the irradiance series physical. Replace all power corrections together
+        # once the shade calculations for this update have completed.
+        if self.temperature is not None:
+            self._thermal_factors = {
+                slot: thermal_factors(forecasts[slot], by_geometry[plane], self.temperature)
+                for slot, plane in self.geometries.items()
+            }
+        return forecasts
+
+    async def _fetch_plane(self, plane: PanelGeometry, split: bool) -> Any:
+        hourly = "global_tilted_irradiance"
+        if split:
+            hourly += ",shortwave_radiation,diffuse_radiation"
+        if self.temperature is not None:
+            hourly += ",temperature_2m,wind_speed_10m"
         query = {
             "latitude": self.target.latitude,
             "longitude": self.target.longitude,
             "models": "meteoswiss_icon_seamless",
-            "hourly": "global_tilted_irradiance",
+            "hourly": hourly,
             "past_hours": CALENDAR_PAST_HOURS,
             "forecast_hours": FORECAST_HOURS,
             "timezone": "Europe/Zurich",
@@ -1040,6 +1090,8 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
             "tilt": plane.tilt,
             "azimuth": plane.provider_azimuth,
         }
+        if self.temperature is not None:
+            query.update(temperature_unit="celsius", wind_speed_unit="ms")
         if self.target.elevation is not None:
             query["elevation"] = self.target.elevation
         try:
@@ -1053,7 +1105,7 @@ class PanelForecastCoordinator(DataUpdateCoordinator[dict[str, dict[datetime, fl
             # provider exception chains that can contain forecast coordinates.
             _LOGGER.debug("Module-plane irradiance forecast unavailable")
             return {}
-        return parse_panel_forecast(payload)
+        return payload
 
 
 class OpenMeteoPollenCoordinator(DataUpdateCoordinator[dict[str, Any]]):

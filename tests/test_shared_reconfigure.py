@@ -26,6 +26,7 @@ from custom_components.meteoswiss.forecast_locations import (
     ForecastLocation,
     parse_forecast_catalogue,
 )
+from custom_components.meteoswiss.panel_shading import CONF_PANEL_SHADING_PROFILE
 
 STATIONS = [
     {"id": "klo", "name": "Kloten", "label": "Kloten (KLO)", "lat": 47.48, "lon": 8.53},
@@ -511,3 +512,132 @@ async def test_full_fields_confirmation_and_concurrency_message_are_translated(
     fields = {"station", "pollen_station", "location", "postal_code"}
     assert fields <= form["description_placeholders"].keys()
     assert texts[f"{prefix}.abort.configuration_changed"]
+
+
+PROFILE_LOADER = "custom_components.meteoswiss.config_flow.load_shading_profile"
+
+
+async def test_validate_profile_before_saving_and_allow_retry(hass, route, entry):
+    before = snapshot(entry)
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, "panel_loss_percent": 7}
+    with patch(PROFILE_LOADER, side_effect=ValueError):
+        retry = await route.submit(
+            form, {**settings, CONF_PANEL_SHADING_PROFILE: "invalid.json"}
+        )
+    assert retry["errors"] == {"base": "invalid_panel_shading_profile"}
+    assert snapshot(entry) == before
+    with patch(PROFILE_LOADER) as load:
+        route.assert_success(
+            await route.submit(
+                retry, {**settings, CONF_PANEL_SHADING_PROFILE: "roof.json"}
+            )
+        )
+    load.assert_called_once_with(hass.config.path("meteoswiss"), "roof.json")
+    assert entry.options[CONF_PANEL_SHADING_PROFILE] == "roof.json"
+    assert entry.options["panel_loss_percent"] == 7
+
+
+async def test_hidden_profile_is_retained_and_blank_removes_it(route, entry):
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, CONF_PANEL_SHADING_PROFILE: "roof.json"}
+    with patch(PROFILE_LOADER):
+        route.assert_success(await route.submit(form, settings))
+    assert "panel_loss_percent" not in entry.options
+    with patch(PROFILE_LOADER) as load:
+        form = await route.start(entry)
+        route.assert_success(await route.submit(form, {"panel_forecast_enabled": False}))
+        assert entry.options[CONF_PANEL_SHADING_PROFILE] == "roof.json"
+        form = await route.start(entry)
+        marker = next(
+            key for key in form["data_schema"].schema
+            if key.schema == CONF_PANEL_SHADING_PROFILE
+        )
+        assert marker.description["suggested_value"] == "roof.json"
+        route.assert_success(
+            await route.submit(form, {**settings, CONF_PANEL_SHADING_PROFILE: ""})
+        )
+        load.assert_not_called()
+    assert CONF_PANEL_SHADING_PROFILE not in entry.options
+
+
+THERMAL_SETTINGS = {
+    "panel_temperature_enabled": True,
+    "panel_temperature_coefficient": -0.31,
+    "panel_temperature_height": 4.5,
+    "panel_temperature_ventilated": False,
+    "panel_temperature_loss_percent": 7.25,
+}
+
+
+async def test_temperature_settings_are_optional_and_reversible(route, entry):
+    form = await route.start(entry)
+    assert form["data_schema"]({})["panel_temperature_enabled"] is False
+    static = {"panel_forecast_enabled": True, "panel_loss_percent": 12}
+    route.assert_success(await route.submit(form, static))
+    original = snapshot(entry)
+
+    form = await route.start(entry)
+    # Hidden static losses must not be validated, discarded or added to the residual.
+    result = await route.manager.async_configure(
+        form["flow_id"], {**THERMAL_SETTINGS, "panel_loss_percent": []}
+    )
+    route.assert_success(result)
+    assert entry.options == {**original[1], **THERMAL_SETTINGS}
+
+    form = await route.start(entry)
+    defaults = form["data_schema"]({})
+    assert defaults["panel_temperature_enabled"] is True
+    assert defaults["panel_temperature_ventilated"] is False
+    suggestions = {
+        key.schema: key.description["suggested_value"]
+        for key in form["data_schema"].schema
+        if key.schema in {
+            "panel_temperature_coefficient",
+            "panel_temperature_height",
+            "panel_temperature_loss_percent",
+            "panel_loss_percent",
+        }
+    }
+    assert suggestions == {key: entry.options[key] for key in suggestions}
+    assert len(suggestions) == 4
+    result = await route.manager.async_configure(
+        form["flow_id"],
+        {"panel_forecast_enabled": False, "panel_temperature_coefficient": []},
+    )
+    route.assert_success(result)
+    assert all(entry.options[key] == value for key, value in THERMAL_SETTINGS.items())
+
+    form = await route.start(entry)
+    result = await route.manager.async_configure(
+        form["flow_id"],
+        {
+            **static,
+            "panel_temperature_enabled": False,
+            "panel_temperature_coefficient": [],
+            "panel_temperature_loss_percent": [],
+        },
+    )
+    route.assert_success(result)
+    assert snapshot(entry) == original
+
+
+async def test_temperature_requires_explicit_residual_and_valid_inputs(route, entry):
+    original = snapshot(entry)
+    form = await route.start(entry)
+    settings = {"panel_forecast_enabled": True, **THERMAL_SETTINGS}
+    del settings["panel_temperature_loss_percent"]
+    for attempt in (
+        settings,
+        {**settings, "panel_temperature_loss_percent": 0, "panel_temperature_height": 0},
+    ):
+        form = await route.submit(form, attempt)
+        assert form["errors"] == {"base": "invalid_panel_temperature"}
+        assert snapshot(entry) == original
+
+    settings["panel_temperature_loss_percent"] = 0
+    confirm = await route.submit(form, {**settings, "forecast_action": "base"})
+    assert confirm["type"] == "form" and snapshot(entry) == original
+    route.assert_success(await route.submit(confirm, {}))
+    assert entry.options["panel_temperature_loss_percent"] == 0
+    assert "panel_loss_percent" not in entry.options

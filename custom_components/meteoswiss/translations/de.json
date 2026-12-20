@@ -100,7 +100,13 @@
           "panel_a_peak_power": "Installierte Modulleistung A (kWp)",
           "panel_b_peak_power": "Installierte Modulleistung B (kWp)",
           "panel_loss_percent": "Pauschale Systemverluste (%)",
-          "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)"
+          "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)",
+          "panel_shading_profile": "Lokales Verschattungsprofil (.json)",
+          "panel_temperature_enabled": "PV-Ertrag an die Modultemperatur anpassen",
+          "panel_temperature_coefficient": "Temperaturkoeffizient von Pmax (%/°C)",
+          "panel_temperature_height": "Modulhöhe über Grund (m)",
+          "panel_temperature_ventilated": "Freie Luftzirkulation hinter den Modulen",
+          "panel_temperature_loss_percent": "Übrige Systemverluste (%)"
         },
         "data_description": {
           "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
@@ -117,8 +123,14 @@
           "panel_b_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
           "panel_a_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
           "panel_b_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
-          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %.",
-          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt."
+          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %. Bei aktivem Verschattungsprofil gib nur die Verluste an, die das Profil noch nicht abdeckt. Dieser Wert gilt nur bei ausgeschalteter Temperaturkorrektur.",
+          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt.",
+          "panel_shading_profile": "Gib den Namen einer JSON-Datei im Ordner meteoswiss des Home-Assistant-Konfigurationsverzeichnisses ein. Lass das Feld leer, um die lokale Verschattung auszuschalten.",
+          "panel_temperature_enabled": "Die stündliche Schätzung der Modultemperatur nutzt Einstrahlung, Lufttemperatur und Wind. Sie korrigiert den Ertrag beider Flächen. Die Einstrahlung bleibt unverändert.",
+          "panel_temperature_coefficient": "Gib den Leistungskoeffizienten aus dem Moduldatenblatt mit Minuszeichen ein. Zulässig sind Werte ab −1 bis unter 0.",
+          "panel_temperature_height": "Gib die mittlere Höhe der Module über dem Boden an. Sie muss über 0 und höchstens 500 m betragen. Daraus wird der Wind an den Modulen geschätzt.",
+          "panel_temperature_ventilated": "Lass diese Option bei frei hinterlüfteten Modulen aktiviert. Schalte sie aus, wenn Dach oder Montage die Luftzirkulation einschränken.",
+          "panel_temperature_loss_percent": "Bei aktiver Temperaturkorrektur ersetzt dieser Pflichtwert die pauschalen Systemverluste. Berücksichtige Wechselrichter und Kabel, aber keine Temperaturverluste oder bereits berechnete Verschattung (0–100 %)."
         }
       },
       "settings_confirm": {
@@ -145,7 +157,9 @@
       "forecast_too_many_matches": "Mehr als 20 Treffer. Gib den Namen genauer ein oder nutze eine vierstellige PLZ.",
       "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
       "invalid_panel_geometry": "Gib für beide Modulflächen eine Neigung von 0° bis 90° und eine Ausrichtung von 0° bis 360° ein.",
-      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen."
+      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen.",
+      "invalid_panel_shading_profile": "Prüfe, ob das Verschattungsprofil im Ordner meteoswiss lesbar und gültig ist. Gib nur den Dateinamen mit der Endung .json ein.",
+      "invalid_panel_temperature": "Prüfe den Pmax-Koeffizienten (ab −1 bis unter 0), die Höhe (über 0 bis 500 m) und die übrigen Verluste (0–100 %)."
     },
     "abort": {
       "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
@@ -174,7 +188,13 @@
           "panel_a_peak_power": "Installierte Modulleistung A (kWp)",
           "panel_b_peak_power": "Installierte Modulleistung B (kWp)",
           "panel_loss_percent": "Pauschale Systemverluste (%)",
-          "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)"
+          "panel_inverter_power": "Wechselrichter-Ausgangsgrenze (kW)",
+          "panel_shading_profile": "Lokales Verschattungsprofil (.json)",
+          "panel_temperature_enabled": "PV-Ertrag an die Modultemperatur anpassen",
+          "panel_temperature_coefficient": "Temperaturkoeffizient von Pmax (%/°C)",
+          "panel_temperature_height": "Modulhöhe über Grund (m)",
+          "panel_temperature_ventilated": "Freie Luftzirkulation hinter den Modulen",
+          "panel_temperature_loss_percent": "Übrige Systemverluste (%)"
         },
         "data_description": {
           "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
@@ -191,8 +211,14 @@
           "panel_b_azimuth": "Wohin zeigt die Vorderseite der Module? Zähle im Uhrzeigersinn ab Norden. Norden liegt bei 0°, Osten bei 90°, Süden bei 180° und Westen bei 270°.",
           "panel_a_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
           "panel_b_peak_power": "Addiere die DC-Nennleistungen dieser Fläche. 10 Module à 400 Wp ergeben 4 kWp. Bei leerem Feld oder 0 siehst du nur die Einstrahlung.",
-          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %.",
-          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt."
+          "panel_loss_percent": "Schätze die gesamten Verluste einschliesslich Wechselrichter und Kabeln (0–100 %). Der Wert gilt für beide Flächen. Leer bedeutet 14 %. Bei aktivem Verschattungsprofil gib nur die Verluste an, die das Profil noch nicht abdeckt. Dieser Wert gilt nur bei ausgeschalteter Temperaturkorrektur.",
+          "panel_inverter_power": "Gib die maximale Wechselstromleistung für beide Flächen zusammen ein. Sie begrenzt den Gesamtertrag nach den Verlusten. Leer oder 0 lässt ihn unbegrenzt.",
+          "panel_shading_profile": "Gib den Namen einer JSON-Datei im Ordner meteoswiss des Home-Assistant-Konfigurationsverzeichnisses ein. Lass das Feld leer, um die lokale Verschattung auszuschalten.",
+          "panel_temperature_enabled": "Die stündliche Schätzung der Modultemperatur nutzt Einstrahlung, Lufttemperatur und Wind. Sie korrigiert den Ertrag beider Flächen. Die Einstrahlung bleibt unverändert.",
+          "panel_temperature_coefficient": "Gib den Leistungskoeffizienten aus dem Moduldatenblatt mit Minuszeichen ein. Zulässig sind Werte ab −1 bis unter 0.",
+          "panel_temperature_height": "Gib die mittlere Höhe der Module über dem Boden an. Sie muss über 0 und höchstens 500 m betragen. Daraus wird der Wind an den Modulen geschätzt.",
+          "panel_temperature_ventilated": "Lass diese Option bei frei hinterlüfteten Modulen aktiviert. Schalte sie aus, wenn Dach oder Montage die Luftzirkulation einschränken.",
+          "panel_temperature_loss_percent": "Bei aktiver Temperaturkorrektur ersetzt dieser Pflichtwert die pauschalen Systemverluste. Berücksichtige Wechselrichter und Kabel, aber keine Temperaturverluste oder bereits berechnete Verschattung (0–100 %)."
         }
       },
       "forecast_search": {
@@ -239,7 +265,9 @@
       "forecast_too_many_matches": "Mehr als 20 Treffer. Gib den Namen genauer ein oder nutze eine vierstellige PLZ.",
       "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
       "invalid_panel_geometry": "Gib für beide Modulflächen eine Neigung von 0° bis 90° und eine Ausrichtung von 0° bis 360° ein.",
-      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen."
+      "invalid_panel_energy": "Gib für Modul- und Wechselrichterleistung endliche Zahlen ab 0 ein. Die Verluste müssen zwischen 0 und 100 % liegen.",
+      "invalid_panel_shading_profile": "Prüfe, ob das Verschattungsprofil im Ordner meteoswiss lesbar und gültig ist. Gib nur den Dateinamen mit der Endung .json ein.",
+      "invalid_panel_temperature": "Prüfe den Pmax-Koeffizienten (ab −1 bis unter 0), die Höhe (über 0 bis 500 m) und die übrigen Verluste (0–100 %)."
     },
     "abort": {
       "already_configured": "Für diese Wetterquelle, diesen Ort und diese Warn-PLZ gibt es bereits einen Eintrag. Öffne ihn, um die Einstellungen zu ändern.",
@@ -653,6 +681,9 @@
     },
     "station_condition_unavailable": {
       "message": "Der modellierte Wetterzustand für die Messstation konnte nicht aktualisiert werden."
+    },
+    "panel_shading_profile_unavailable": {
+      "message": "Das lokale PV-Verschattungsprofil konnte nicht gelesen werden. Prüfe die Datei und ihren Inhalt."
     },
     "forecast_unavailable": {
       "message": "Die Wetterprognose konnte nicht aktualisiert werden."

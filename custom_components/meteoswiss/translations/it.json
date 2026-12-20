@@ -100,7 +100,13 @@
           "panel_a_peak_power": "Potenza di picco installata A (kWp)",
           "panel_b_peak_power": "Potenza di picco installata B (kWp)",
           "panel_loss_percent": "Perdite del sistema (%)",
-          "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
+          "panel_inverter_power": "Limite di uscita dell’inverter (kW)",
+          "panel_shading_profile": "Profilo di ombreggiamento locale (.json)",
+          "panel_temperature_enabled": "Adegua la produzione alla temperatura dei moduli",
+          "panel_temperature_coefficient": "Coefficiente di temperatura di Pmax (%/°C)",
+          "panel_temperature_height": "Altezza dei moduli dal suolo (m)",
+          "panel_temperature_ventilated": "Libera circolazione dell’aria dietro i moduli",
+          "panel_temperature_loss_percent": "Perdite residue del sistema (%)"
         },
         "data_description": {
           "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
@@ -117,8 +123,14 @@
           "panel_b_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
           "panel_a_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
           "panel_b_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
-          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %.",
-          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti."
+          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %. Se usi un profilo di ombreggiamento, includi solo le perdite che il profilo non considera già. Questo valore si applica solo quando la correzione della temperatura è disattivata.",
+          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti.",
+          "panel_shading_profile": "Inserisci il nome di un file JSON nella cartella meteoswiss della directory di configurazione di Home Assistant. Lascia il campo vuoto per disattivare l’ombreggiamento locale.",
+          "panel_temperature_enabled": "La temperatura dei moduli viene stimata ogni ora in base a irraggiamento, temperatura dell’aria e vento. La correzione si applica alla produzione di entrambe le superfici. L’irraggiamento resta invariato.",
+          "panel_temperature_coefficient": "Inserisci il coefficiente di potenza della scheda tecnica del modulo con il segno meno. Il valore deve essere compreso tra −1 incluso e 0 escluso.",
+          "panel_temperature_height": "Indica l’altezza media dei moduli dal suolo, superiore a 0 e fino a 500 m. Serve a stimare il vento all’altezza dei moduli.",
+          "panel_temperature_ventilated": "Lascia attiva questa opzione per le strutture aperte. Disattivala se il tetto o il montaggio limita la circolazione dell’aria dietro i moduli.",
+          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %)."
         }
       },
       "settings_confirm": {
@@ -145,7 +157,9 @@
       "forecast_too_many_matches": "Oltre 20 risultati. Precisa il nome o inserisci un codice postale di quattro cifre.",
       "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
       "invalid_panel_geometry": "Per entrambe le superfici inserisci un’inclinazione da 0° a 90° e un orientamento da 0° a 360°.",
-      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %."
+      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %.",
+      "invalid_panel_shading_profile": "Verifica che il profilo di ombreggiamento sia valido e leggibile nella cartella meteoswiss. Inserisci solo il nome del file con l’estensione .json.",
+      "invalid_panel_temperature": "Verifica il coefficiente di Pmax (da −1 incluso a 0 escluso), l’altezza (superiore a 0 e fino a 500 m) e le perdite residue (da 0 a 100 %)."
     },
     "abort": {
       "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
@@ -174,7 +188,13 @@
           "panel_a_peak_power": "Potenza di picco installata A (kWp)",
           "panel_b_peak_power": "Potenza di picco installata B (kWp)",
           "panel_loss_percent": "Perdite del sistema (%)",
-          "panel_inverter_power": "Limite di uscita dell’inverter (kW)"
+          "panel_inverter_power": "Limite di uscita dell’inverter (kW)",
+          "panel_shading_profile": "Profilo di ombreggiamento locale (.json)",
+          "panel_temperature_enabled": "Adegua la produzione alla temperatura dei moduli",
+          "panel_temperature_coefficient": "Coefficiente di temperatura di Pmax (%/°C)",
+          "panel_temperature_height": "Altezza dei moduli dal suolo (m)",
+          "panel_temperature_ventilated": "Libera circolazione dell’aria dietro i moduli",
+          "panel_temperature_loss_percent": "Perdite residue del sistema (%)"
         },
         "data_description": {
           "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
@@ -191,8 +211,14 @@
           "panel_b_azimuth": "In quale direzione sono rivolti i moduli? Misura in senso orario partendo da nord. Il nord è a 0°, l’est a 90°, il sud a 180° e l’ovest a 270°.",
           "panel_a_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
           "panel_b_peak_power": "Somma le potenze nominali in corrente continua di questa superficie. 10 moduli da 400 Wp danno 4 kWp. Lascia vuoto o inserisci 0 per il solo irraggiamento.",
-          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %.",
-          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti."
+          "panel_loss_percent": "Stima le perdite complessive di entrambe le superfici, inclusi inverter e cavi (da 0 a 100 %). Lascia vuoto per usare il 14 %. Se usi un profilo di ombreggiamento, includi solo le perdite che il profilo non considera già. Questo valore si applica solo quando la correzione della temperatura è disattivata.",
+          "panel_inverter_power": "Indica la potenza massima in corrente alternata condivisa dalle due superfici. Limita la produzione totale dopo le perdite. Lascia vuoto o inserisci 0 per non applicare limiti.",
+          "panel_shading_profile": "Inserisci il nome di un file JSON nella cartella meteoswiss della directory di configurazione di Home Assistant. Lascia il campo vuoto per disattivare l’ombreggiamento locale.",
+          "panel_temperature_enabled": "La temperatura dei moduli viene stimata ogni ora in base a irraggiamento, temperatura dell’aria e vento. La correzione si applica alla produzione di entrambe le superfici. L’irraggiamento resta invariato.",
+          "panel_temperature_coefficient": "Inserisci il coefficiente di potenza della scheda tecnica del modulo con il segno meno. Il valore deve essere compreso tra −1 incluso e 0 escluso.",
+          "panel_temperature_height": "Indica l’altezza media dei moduli dal suolo, superiore a 0 e fino a 500 m. Serve a stimare il vento all’altezza dei moduli.",
+          "panel_temperature_ventilated": "Lascia attiva questa opzione per le strutture aperte. Disattivala se il tetto o il montaggio limita la circolazione dell’aria dietro i moduli.",
+          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %)."
         }
       },
       "forecast_search": {
@@ -239,7 +265,9 @@
       "forecast_too_many_matches": "Oltre 20 risultati. Precisa il nome o inserisci un codice postale di quattro cifre.",
       "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
       "invalid_panel_geometry": "Per entrambe le superfici inserisci un’inclinazione da 0° a 90° e un orientamento da 0° a 360°.",
-      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %."
+      "invalid_panel_energy": "Per la potenza dei moduli e dell’inverter inserisci numeri finiti maggiori o uguali a 0. Le perdite devono essere comprese tra 0 e 100 %.",
+      "invalid_panel_shading_profile": "Verifica che il profilo di ombreggiamento sia valido e leggibile nella cartella meteoswiss. Inserisci solo il nome del file con l’estensione .json.",
+      "invalid_panel_temperature": "Verifica il coefficiente di Pmax (da −1 incluso a 0 escluso), l’altezza (superiore a 0 e fino a 500 m) e le perdite residue (da 0 a 100 %)."
     },
     "abort": {
       "already_configured": "Esiste già una voce con questa fonte meteo, località e codice postale per le allerte. Apri la voce esistente per modificare le impostazioni.",
@@ -653,6 +681,9 @@
     },
     "station_condition_unavailable": {
       "message": "Non è stato possibile aggiornare la condizione meteorologica modellizzata per la stazione di misura."
+    },
+    "panel_shading_profile_unavailable": {
+      "message": "Impossibile leggere il profilo di ombreggiamento fotovoltaico locale. Verifica il file e il suo contenuto."
     },
     "forecast_unavailable": {
       "message": "Non è stato possibile aggiornare le previsioni meteorologiche."

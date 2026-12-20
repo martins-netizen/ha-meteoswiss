@@ -49,13 +49,15 @@ def panel_geometries(options: Mapping[str, Any]) -> dict[str, PanelGeometry]:
     return result
 
 
-def parse_panel_forecast(payload: Any) -> dict[datetime, float]:
+def parse_panel_forecast(
+    payload: Any, variable: str = "global_tilted_irradiance"
+) -> dict[datetime, float]:
     """Take valid preceding-hour averages keyed by their UTC end time."""
     hourly = payload.get("hourly") if isinstance(payload, dict) else None
     if not isinstance(hourly, dict):
         return {}
     times = hourly.get("time")
-    values = hourly.get("global_tilted_irradiance")
+    values = hourly.get(variable)
     if not isinstance(times, list) or not isinstance(values, list):
         return {}
 

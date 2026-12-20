@@ -53,6 +53,8 @@ from .panel_forecast import (
     DEFAULT_PANEL_LOSS_PERCENT,
     panel_geometries,
 )
+from .panel_shading import CONF_PANEL_SHADING_PROFILE
+from .panel_temperature import temperature_model
 from .precipitation import (
     ARCHIVE_LOOKBACK_MONTHS,
     ARCHIVE_UPDATE_INTERVAL,
@@ -288,6 +290,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
             forecast_target,
             panels,
             loss_percent=DEFAULT_PANEL_LOSS_PERCENT if panel_losses is None else panel_losses,
+            shading_profile=entry.options.get(CONF_PANEL_SHADING_PROFILE),
+            temperature=temperature_model(entry.options),
             inverter_power_kw=weather_number(
                 entry.options.get(CONF_PANEL_INVERTER_POWER), 0
             ) or None,

@@ -105,11 +105,49 @@ capacity B (kWp)**. Use the rated DC power for each plane. A blank or zero
 capacity leaves the sunlight forecast available and excludes that plane from
 electrical production.
 
-Set **System losses (%)** for both planes. Enter 0–100% or leave the field
+With temperature correction off, set **System losses (%)** for both planes.
+Enter 0–100% or leave the field
 blank for 14%. The optional **Inverter output limit (kW)** caps the combined
 output after losses. Leave it blank or enter zero for no limit. Select
 **Keep the current location** if the point already matches your
 panels and submit the form.
+
+**Optional [local shading profile](PV_SHADING.md).** Leave the profile
+blank to keep the original calculation. With a profile, enter only system
+losses that remain after local shading. The 14% default has no specified
+shade share. The same local correction applies to irradiance, PV yield
+and the Energy dashboard.
+
+**Optional hourly module temperature.** Enable **Adjust PV yield for
+module temperature** to account for heating and cooling. This works with
+or without a shading profile. The settings apply to both orientations.
+
+1. Enter the signed Pmax temperature coefficient in %/°C from the module
+   datasheet. For example, enter −0.35 for a 0.35% loss per degree above
+   25 °C. Values from −1 up to, but excluding, 0 are supported.
+2. Enter the module height above ground in metres. Keep **Free airflow
+   behind modules** on for open racks. Turn it off for restricted airflow.
+3. Enter **Remaining system losses (%)** explicitly. Include inverter,
+   cables and other unmodelled losses. Exclude temperature and any shading
+   already accounted for by the profile. This replaces the ordinary loss
+   setting. Turn off temperature correction to use that setting again.
+
+The integration adds air temperature and wind speed to the existing
+hourly request per distinct orientation. It estimates module temperature
+from the irradiance on each plane after any local shading. The temperature
+factor changes electrical production only. The shared inverter limit
+applies last. The energy sensors report the remaining percentage in
+`loss_percent` and set `temperature_correction` to true while active.
+
+For each preceding hour, the model averages the instantaneous 2 m air
+temperatures and 10 m wind speeds in m/s at the two UTC boundaries.
+Missing inputs leave a gap in daytime yield. Zero irradiance still means
+zero yield. The [Faiman model for crystalline silicon](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en)
+uses U₀ / U₁ of 26.9 / 6.2 for free airflow or 20 / 3.2 for restricted
+airflow. [Wind at module height](https://www.mdpi.com/1996-1073/8/6/5159)
+is approximated by multiplying 10 m wind speed by (height / 10)⁰·².
+The calculation uses hourly plane averages. Individual row temperatures,
+roof turbulence and thermal lag can differ from this estimate.
 
 **Example for a single roof face.** At 14:25, you want to know how much
 electricity your roof could generate between 15:00 and 16:00. Suppose the
