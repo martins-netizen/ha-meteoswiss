@@ -2,6 +2,10 @@
 
 For **8.5.0**, see the [sunshine and solar forecast guide](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes)
 for the next full hour, the whole day and the Energy dashboard.
+In [8.6.0b2](RELEASE_8.6.0b2.md), a [local horizon](PV_SHADING.md) changes
+panel irradiance and yield. [Module temperature](FORECAST_SENSORS.md#electrical-production)
+affects yield only. Both options use the existing forecast entities.
+
 The measured sunshine sensor below reports minutes over a ten-minute interval.
 The forecast sensors report hours of sunshine per day.
 
