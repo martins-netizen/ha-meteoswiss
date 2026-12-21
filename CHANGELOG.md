@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.6.0b2] — second beta
+
+- Describe local shading with a horizon profile for each orientation or group
+  of rows. The forecast accounts for direct and diffuse light separately.
+- Optionally adjust PV yield for module temperature using hourly irradiance,
+  air temperature and wind. Both corrections are off by default.
+  The Energy dashboard uses the same corrected forecast.
+
+[Beta setup, loss settings and recovery](docs/RELEASE_8.6.0b2.md)
+
 ## [8.6.0b1] — first beta
 
 - Add **Apparent temperature in the shade** to the current weather device.
