@@ -95,13 +95,15 @@ this recipe to run untrusted changes on a workstation with credentials.
 
 The runner and the acquisition container need network access to pull the
 digest-pinned Python image and fetch hash-pinned files. The source builds
-run offline without the original orjson wheel. A separate offline interpreter
-installs that wheel and checks its native file. Before the test interpreter
-initializes site packages, a read-only empty mount hides the original package.
-Its distribution metadata stays visible. Each job exercises five negative
-controls and verifies the mask, package records, import identity and Home
-Assistant JSON round trip before and after the suite. The fixture is read-only
-throughout testing. The test container has loopback only.
+run offline without the original orjson and Pillow wheels. A separate offline
+interpreter installs both wheels, verifies the original files and moves the
+ImageMath files out of the test fixture. A read-only mount hides the original
+orjson package before site initialization. Its distribution metadata remains
+visible. Each job runs seven negative controls. Before and after each suite
+it checks the mask, package records, import identities and Home Assistant
+JSON operations. It also verifies basic Pillow operations and the absence
+of ImageMath. The fixture is read-only throughout testing. The test container
+has loopback only.
 
 A Python patch change stops both roles until the image, digest and fixtures
 are reviewed. Review changes to the archive, tools and isolation scripts
