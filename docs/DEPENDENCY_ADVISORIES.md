@@ -80,10 +80,31 @@ override HA's dependency pins, lower a security floor, suppress an advisory or
 dismiss an alert to make CI pass. [Dependency maintenance](../DEVELOPMENT.md#test-dependency-lockfiles)
 and [confidential reporting](../SECURITY.md) retain their existing procedures.
 
+## Inspecting a failed pull request audit
+
+The advisory job logs the normalized report for a failed pull request scan.
+Use the job for the exact tested revision and attempt. Read the `PR-AUDIT header`
+JSON object, then append the `PR-AUDIT package` records in order as its
+`packages` array. Check the count and compare every entry with the locks.
+The SHA-256 at `PR-AUDIT sha256` covers the exact scanner output, including
+the timestamp, two-space JSON indentation and final newline. It serves only
+to check the reconstruction. The owner review still uses its separate,
+timestamp-independent digest and original scope. Missing, incomplete or
+oversized evidence cannot support a review.
+
+Both HA roles must reject the original orjson files, missing metadata, a
+startup hook, a staging mount and a copied native binary. They must also
+reject separate copies of Pillow's ImageMath wrapper and native extension.
+Verify that basic Pillow operations work and ImageMath remains unavailable
+before and after each suite. The audit still counts every advisory ID.
+
 ## Temporary review of the isolated HA fixture
 
-The scanner still reports failure and exits with status 1 for the four active
-findings `PYSEC-2026-4403` through `PYSEC-2026-4406` on `orjson==3.13.0`.
+The temporary review covers exactly the four identifiers `PYSEC-2026-4403`
+through `PYSEC-2026-4406` on `orjson==3.13.0`. The scanner reports failure
+and exits with status 1. Additional aliases or the Pillow advisory
+[GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+change the report and block that review even when isolation succeeds.
 Only the regular CI job for an owner-authored same-repository PR into `development` or a push
 to `development` can accept a separate owner decision on exactly this result.
 The first attempt remains blocked. Changed findings, unknowns, failed tests
@@ -93,7 +114,7 @@ The job waits for both test roles and still scans the locks if a role fails.
 1. Independently inspect the exact PR head and base, tested commit and tree,
    workflow and scripts. A PR can change its own checks. Compare the full
    inventory with the locks. Verify that both `minimum` and `current` passed
-   all five negative controls and both sets of runtime checks. Include
+   all seven negative controls and both sets of runtime checks. Include
    [CVE-2026-120505](https://www.kb.cert.org/vuls/id/691395) in the assessment
    even though it is absent from the four PyPI records.
 2. Only if the repository owner accepts that residual test risk, use the

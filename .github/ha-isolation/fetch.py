@@ -26,6 +26,7 @@ sources = {
     "pyric": "08/64/a99f27d3b4347486c7bfc0aa516016c46dc4c0f380ffccbd742a61af1eda/PyRIC-0.1.6.3.tar.gz",
 }
 origin = "25/de/a82acf93bdcca0c79ccff25ef0c6868d24ccbc2e72f21fae39c8cabce4f1/orjson-3.13.0-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+pillow = "1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
 
 
 def download(relative, entry, directory):
@@ -51,6 +52,12 @@ item = take("orjson")
 if not item.startswith("orjson==3.13.0 "):
     raise SystemExit("Unexpected original version")
 download(origin, item, original)
+parts.remove(item)
+# Defer both wheels to the dedicated offline installer, outside the build.
+item = take("pillow")
+if not item.startswith("pillow==13.0.0 "):
+    raise SystemExit("Unexpected Pillow version")
+download(pillow, item, original)
 parts.remove(item)
 (wheels / "fixture.txt").write_text("".join(parts))
 for name, path in sources.items():
@@ -79,5 +86,5 @@ cmd = [
 if (inputs / "typing.txt").exists():
     cmd.extend(["-r", str(inputs / "typing.txt")])
 subprocess.run(cmd, check=True)
-if list(wheels.glob("orjson-*")):
+if any(p.name.lower().startswith(("orjson-", "pillow-")) for p in wheels.iterdir()):
     raise SystemExit("Original package leaked into build inputs")
