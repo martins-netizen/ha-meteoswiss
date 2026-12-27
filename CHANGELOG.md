@@ -2,6 +2,9 @@
 
 ## [8.6.0b2] — second beta
 
+- Align ten-minute weather station polls with the provider's recommended
+  schedule. A cached response from the previous window can no longer
+  suppress the next scheduled download during normal operation.
 - Describe local shading with a horizon profile for each orientation or group
   of rows. The forecast accounts for direct and diffuse light separately.
 - Optionally adjust PV yield for module temperature using hourly irradiance,

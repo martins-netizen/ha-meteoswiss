@@ -93,6 +93,12 @@ _HGT_LOGGER = logging.getLogger(f"{__package__}.hgt_ogd_coordinator")
 _HGT_INITIAL_RETRY_SECONDS = 60
 _HGT_MAX_RETRY_SECONDS = 15 * 60
 
+# MeteoSwiss recommends minute xx:x9 for automated station queries.
+# https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations
+_STATION_PERIOD = 600
+_STATION_PHASE = 540
+_STATION_MARGIN = 10  # seconds inside the minute, allowing for HA timer rounding
+
 # MeteoSwiss CSV parameter IDs (10-minute granularity)
 # These are the column headers in the CSV files from data.geo.admin.ch
 PARAM_TEMPERATURE = "tre200s0"  # Lufttemperatur 2m über Boden; Momentanwert (°C)
@@ -108,6 +114,11 @@ PARAM_GLOBAL_RAD = "gre000z0"  # Globalstrahlung; Zehnminutenmittel (W/m²)
 PARAM_SNOW_DEPTH = "htoauts0"  # Gesamtschneehöhe; Momentanwert (cm)
 PARAM_DEW_POINT = "tde200s0"  # Taupunkt 2m über Boden; Momentanwert (°C)
 PARAM_FOEHN_INDEX = "wcc006s0"  # Föhnindex; Momentanwert (Code)
+
+
+def _next_station_window(now: float) -> float:
+    """Return the next UTC station window boundary in epoch seconds."""
+    return now + (_STATION_PERIOD - (now - _STATION_PHASE) % _STATION_PERIOD)
 
 
 class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -137,6 +148,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             update_interval = MIN_UPDATE_INTERVAL
 
+        self._align_station_polls = update_interval == _STATION_PERIOD
         super().__init__(
             hass,
             _LOGGER,
@@ -512,7 +524,25 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {**result, "last_update": reference.isoformat() if reference else None}
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch data from API with caching."""
+        """Keep HA in charge of scheduling, listener lifetime and disabled polling."""
+        expires = _next_station_window(datetime.now(UTC).timestamp())
+        try:
+            return await self._async_station_observation(expires)
+        finally:
+            if self._align_station_polls:
+                now = datetime.now(UTC).timestamp()
+                delay = expires + _STATION_MARGIN - now
+                if delay < 1:
+                    # Setup or a slow request crossed the next poll. Give the
+                    # current window one chance without an immediate retry loop.
+                    delay = _STATION_MARGIN
+                elif delay > _STATION_PERIOD + _STATION_MARGIN:
+                    # The system clock moved backwards during the request.
+                    delay = _next_station_window(now) + _STATION_MARGIN - now
+                self.update_interval = timedelta(seconds=delay)
+
+    async def _async_station_observation(self, expires: float) -> dict[str, Any]:
+        """Fetch an observation, reusing it only within its request window."""
         # Circuit breaker check
         if self._circuit_open_until and datetime.now(UTC) < self._circuit_open_until:
             raise UpdateFailed(
@@ -577,9 +607,11 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._consecutive_failures = 0
             self._circuit_open_until = None
 
-            # Cache result
-            cache.set(cache_key, parsed_data)
-            _LOGGER.debug("Cached data for station observations (TTL: 600s)")
+            # A slow download must not extend the cache into the next window.
+            completed = self._last_update.timestamp()
+            ttl = max(0.0, min(expires, _next_station_window(completed)) - completed)
+            cache.set(cache_key, parsed_data, ttl=ttl)
+            _LOGGER.debug("Cached station observations for %.1f seconds", ttl)
 
             return parsed_data
 
