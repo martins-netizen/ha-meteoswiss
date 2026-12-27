@@ -5,6 +5,17 @@ describe the view from each row. The forecast follows the sun across
 that horizon. A second option estimates how module temperature changes
 the energy your panels produce. Both options are off by default.
 
+## Station observations
+
+With the default ten-minute interval, station polls now aim for minutes
+09, 19, 29, 39, 49 and 59 of each hour, following the
+[MeteoSwiss guidance](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations).
+This helps avoid skipped observations when the next poll falls just
+inside the previous cache lifetime. Temperature, rain, wind and other
+station sensors share the download. Check the measurement time on a
+station sensor. Late publications may still leave gaps. Longer saved
+intervals and forecast schedules stay unchanged.
+
 ## Try the beta
 
 Keep your existing MeteoSwiss entry. To stay on the stable channel,

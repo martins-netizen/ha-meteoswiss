@@ -95,13 +95,15 @@ this recipe to run untrusted changes on a workstation with credentials.
 
 The runner and the acquisition container need network access to pull the
 digest-pinned Python image and fetch hash-pinned files. The source builds
-run offline without the original orjson wheel. A separate offline interpreter
-installs that wheel and checks its native file. Before the test interpreter
-initializes site packages, a read-only empty mount hides the original package.
-Its distribution metadata stays visible. Each job exercises five negative
-controls and verifies the mask, package records, import identity and Home
-Assistant JSON round trip before and after the suite. The fixture is read-only
-throughout testing. The test container has loopback only.
+run offline without the original orjson and Pillow wheels. A separate offline
+interpreter installs both wheels, verifies the original files and moves the
+ImageMath files out of the test fixture. A read-only mount hides the original
+orjson package before site initialization. Its distribution metadata remains
+visible. Each job runs seven negative controls. Before and after each suite
+it checks the mask, package records, import identities and Home Assistant
+JSON operations. It also verifies basic Pillow operations and the absence
+of ImageMath. The fixture is read-only throughout testing. The test container
+has loopback only.
 
 A Python patch change stops both roles until the image, digest and fixtures
 are reviewed. Review changes to the archive, tools and isolation scripts
@@ -247,8 +249,9 @@ and `requirements_ci_build.txt`, including foreign-platform markers. The existin
 success alongside both HA fixtures, Hassfest and universal-lock verification.
 The scanner has no ignore switch. Unknowns, changed findings and missing
 evidence always block a review. The first attempt fails on active findings.
-Only an independent owner decision for the exact reviewed orjson findings
-can authorize the next full attempt. Version floors remain mandatory.
+Only the [exact isolated orjson and Pillow inventory for PR #194](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
+can qualify for a second full attempt. Its signed squash requires another
+independent owner decision. Version floors remain mandatory.
 
 The isolated network job installs only the existing hash-pinned compiler/parser
 subset after the same bootstrap security check. Before checkout the regular

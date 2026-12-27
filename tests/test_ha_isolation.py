@@ -91,10 +91,10 @@ def test_runtime_requires_the_matching_test_package(monkeypatch, expected, other
 
 
 def test_fetch_separates_original_and_does_not_send_sources_to_pip():
-    """Use the real lock entries and substitute only the two network responses."""
+    """Use the real lock entries and substitute only the three network responses."""
     fixture = (ROOT / "requirements_test.txt").read_text()
-    data = (b"original", b"pyric")
-    for name, content in zip(("orjson", "pyric"), data, strict=True):
+    data = (b"original", b"pillow", b"pyric")
+    for name, content in zip(("orjson", "pillow", "pyric"), data, strict=True):
         start = fixture.index("\n" + name + "==")
         offset = fixture.index("--hash=sha256:", start) + len("--hash=sha256:")
         fixture = (
@@ -123,6 +123,7 @@ def test_fetch_separates_original_and_does_not_send_sources_to_pip():
         files = [Path(call.args[0]).name for call in urls.call_args_list]
         assert files == [
             "orjson-3.13.0-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+            "pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
             "PyRIC-0.1.6.3.tar.gz",
         ]
         bootstrap, download = run.call_args_list
@@ -136,11 +137,13 @@ def test_fetch_separates_original_and_does_not_send_sources_to_pip():
             "--no-cache-dir",
         } <= set(command)
         assert str(inputs / "typing.txt") in command and download.kwargs["check"]
-        assert [file.read_bytes() for file in original.iterdir()] == [b"original"]
+        assert {file.read_bytes() for file in original.iterdir()} == {b"original", b"pillow"}
         assert not list(wheels.glob("orjson-*"))
+        assert not list(wheels.glob("pillow-*"))
         build_lock = (wheels / "fixture.txt").read_text()
         binary_lock = (wheels / "binary.txt").read_text()
         assert "\norjson==" not in build_lock and "\norjson==" not in binary_lock
+        assert "\npillow==" not in build_lock and "\npillow==" not in binary_lock
         assert "\npyric==" in build_lock and "\npyric==" not in binary_lock
         for name in ("habluetooth", "meteorjson", "meteorjson-orjson", "homeassistant"):
             assert f"\n{name}==" in build_lock and f"\n{name}==" in binary_lock
@@ -175,6 +178,8 @@ def test_reviewed_files_match_both_unmodified_locks():
     files = {
         "orjson==3.13.0":
             "58a9619d88f8818d9ab6b39d70d203789457ba13c1ed5d274f33ce9ae7e81a36",
+        "pillow==13.0.0":
+            "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d",
         "pyric==0.1.6.3":
             "b539b01cafebd2406c00097f94525ea0f8ecd1dd92f7731f43eac0ef16c2ccc9",
         "habluetooth==9.0.0":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from http.client import HTTPException, HTTPSConnection
 import json
 import os
 import re
@@ -19,12 +20,18 @@ WORKFLOW = "ci"
 ROLES = ("minimum", "current")
 # Canonical SHA-256 of the entire independently reviewed failed report except its time.
 # This includes all platform selections, versions, lock owners and advisory IDs.
-AUDIT = "d4646e606d36f0d1fae9d8f9d707daa098a614983e56564f1d1ed95e86705ea1"
-START = datetime(2026, 12, 16, tzinfo=UTC)
+AUDIT = "44f3e0cecc06bf9f33a6bdb6c88e1fa972e258eed948d58db9105fae39e82112"
+PR = 194
+SOURCE = "fix/station-window-polling"
+BASE = "4e76ca3985fa29575b9baac6670cf9d763957eed"
+START = datetime(2026, 12, 27, tzinfo=UTC)
 STOP = datetime(2026, 12, 29, 23, tzinfo=UTC)
 DAY = timedelta(hours=24)
-PREFIX = "HA-isolation-v1 "
-SCOPE = "orjson==3.13.0 PYSEC-2026-4403/4404/4405/4406 CVE-2026-120505"
+PREFIX = "HA-isolation-v2 "
+SCOPE = (
+    "PR194 orjson==3.13.0 PYSEC-2026-4403/4404/4405/4406+4aliases CVE-2026-120505 "
+    "pillow==13.0.0 GHSA-rr9w-vmjp-9cg9"
+)
 
 
 class Blocked(ValueError):
@@ -69,6 +76,46 @@ def checked_sha(value):
     return value
 
 
+def public_metadata(path):
+    """Read public merge evidence only. No token, redirect, or alternate origin."""
+    conn = HTTPSConnection("api.github.com", timeout=10)
+    try:
+        conn.request(
+            "GET", f"/repos/{REPOSITORY}/{path}",
+            headers={"User-Agent": "ha-meteoswiss-merge-review", "Accept": "application/vnd.github+json"},
+        )
+        response = conn.getresponse()
+        require(response.status == 200, "merge metadata unavailable")
+        raw = response.read(1048577)
+        require(len(raw) <= 1048576, "merge metadata too large")
+        return json.loads(raw, object_pairs_hook=unique)
+    finally:
+        conn.close()
+
+
+def check_pr(pr):
+    require(pr["number"] == PR, "PR number")
+    require(pr["user"]["id"] == OWNER_ID, "PR author")
+    require(pr["base"]["repo"]["id"] == REPOSITORY_ID, "base repository")
+    require(pr["base"]["ref"] == BRANCH, "base branch")
+    require(pr["head"]["repo"]["id"] == REPOSITORY_ID, "fork")
+    require(pr["head"]["ref"] == SOURCE, "source branch")
+    return checked_sha(pr["head"]["sha"])
+
+
+def check_squash(sha, tree):
+    """Only the signed, single-parent merge of the reviewed PR can qualify."""
+    pr = public_metadata(f"pulls/{PR}")
+    head = check_pr(pr)
+    require(pr["merged"] is True and pr["merge_commit_sha"] == sha, "different merge")
+    source = public_metadata(f"git/commits/{head}")
+    merge = public_metadata(f"git/commits/{sha}")
+    require(source["sha"] == head and merge["sha"] == sha, "wrong commit metadata")
+    require(source["tree"]["sha"] == tree == merge["tree"]["sha"], "changed merge tree")
+    require([p["sha"] for p in merge["parents"]] == [BASE], "squash parent")
+    require(merge["verification"]["verified"] is True, "unverified merge")
+
+
 def context(env, event):
     require(env["GITHUB_REPOSITORY"] == REPOSITORY, "repository")
     require(event["repository"]["id"] == REPOSITORY_ID, "repository id")
@@ -78,11 +125,8 @@ def context(env, event):
     workflow = WORKFLOW
     if env["GITHUB_EVENT_NAME"] == "pull_request":
         pr = event["pull_request"]
-        require(pr["user"]["id"] == OWNER_ID, "PR author")
-        require(ref == f"refs/pull/{int(event['number'])}/merge", "PR ref")
-        require(pr["base"]["ref"] == BRANCH, "base branch")
-        require(pr["head"]["repo"]["id"] == REPOSITORY_ID, "fork")
-        head, base = checked_sha(pr["head"]["sha"]), checked_sha(pr["base"]["sha"])
+        require(event["number"] == PR and ref == f"refs/pull/{PR}/merge", "PR ref")
+        head, base = check_pr(pr), checked_sha(pr["base"]["sha"])
     else:
         require(env["GITHUB_EVENT_NAME"] == "push", "event")
         require(event["ref"] == ref and event["after"] == sha, "push revision")
@@ -93,6 +137,7 @@ def context(env, event):
         == f"{REPOSITORY}/.github/workflows/{workflow}.yml@{ref}",
         "workflow",
     )
+    require(base == BASE, "unreviewed base")
     return head, base
 
 
@@ -153,8 +198,14 @@ def evaluate(env, event, report, rows, now):
     earliest, latest = check_roles(env, tree, now)
     require(latest <= checked, "audit precedes matrix")
     attempt = int(env["GITHUB_RUN_ATTEMPT"])
+    require(attempt in (1, 2), "only one full rerun")
+    if env["GITHUB_EVENT_NAME"] == "push":
+        check_squash(head, tree)
+        # Print only the exact normalized report already matched by verify_audit.
+        print("Merge audit inventory:", AUDIT, file=sys.stderr)
+        print(json.dumps(report, sort_keys=True, indent=2), file=sys.stderr)
     print("Review candidate (independent review required):", file=sys.stderr)
-    print(statement(env, head, base, tree, attempt + 1), file=sys.stderr, flush=True)
+    print(statement(env, head, base, tree, 2), file=sys.stderr, flush=True)
     require(attempt > 1, "first attempt requires independent owner review")
     require(env["REVIEW_ACTOR"] == OWNER, "rerun actor")
     run = f" run={env['GITHUB_RUN_ID']}/{attempt} "
@@ -178,6 +229,7 @@ def main():
         print(f"Isolation review blocked: {err}", file=sys.stderr)
         return 1
     except (
+        HTTPException,
         OSError,
         ValueError,
         IndexError,

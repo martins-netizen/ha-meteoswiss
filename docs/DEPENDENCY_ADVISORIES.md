@@ -80,12 +80,55 @@ override HA's dependency pins, lower a security floor, suppress an advisory or
 dismiss an alert to make CI pass. [Dependency maintenance](../DEVELOPMENT.md#test-dependency-lockfiles)
 and [confidential reporting](../SECURITY.md) retain their existing procedures.
 
+## Inspecting a failed pull request audit
+
+The advisory job logs the normalized report for a failed pull request scan.
+Use the job for the exact tested revision and attempt. Read the `PR-AUDIT header`
+JSON object, then append the `PR-AUDIT package` records in order as its
+`packages` array. Check the count and compare every entry with the locks.
+The SHA-256 at `PR-AUDIT sha256` covers the exact scanner output, including
+the timestamp, two-space JSON indentation and final newline. It serves only
+to check the reconstruction. The owner review still uses its separate,
+timestamp-independent digest. Missing, incomplete or
+oversized evidence cannot support a review.
+
+Both HA roles must reject the original orjson files, missing metadata, a
+startup hook, a staging mount and a copied native binary. They must also
+reject separate copies of Pillow's ImageMath wrapper and native extension.
+Verify that basic Pillow operations work and ImageMath remains unavailable
+before and after each suite. The audit still counts every advisory ID.
+
 ## Temporary review of the isolated HA fixture
 
-The scanner still reports failure and exits with status 1 for the four active
-findings `PYSEC-2026-4403` through `PYSEC-2026-4406` on `orjson==3.13.0`.
-Only the regular CI job for an owner-authored same-repository PR into `development` or a push
-to `development` can accept a separate owner decision on exactly this result.
+For [PR #194](https://github.com/martins-netizen/ha-meteoswiss/pull/194)
+and its signed squash into `development`, review v2 replaces the earlier
+four-ID scope. It requires the complete 150-pair inventory reconstructed
+from [the failed report](https://github.com/martins-netizen/ha-meteoswiss/actions/runs/52103736459/job/161112692901).
+The canonical SHA-256, excluding only the check time, is
+`44f3e0cecc06bf9f33a6bdb6c88e1fa972e258eed948d58db9105fae39e82112`.
+The scanner still reports all nine active identifiers and exits with status 1.
+
+- For orjson 3.13.0 the four PYSEC identifiers and their GitHub aliases
+  describe four findings. Check [4403](https://osv.dev/vulnerability/PYSEC-2026-4403)
+  (`GHSA-8w9h-qcf8-jg86`), [4404](https://osv.dev/vulnerability/PYSEC-2026-4404)
+  (`GHSA-gxwc-9pfr-x84p`), [4405](https://osv.dev/vulnerability/PYSEC-2026-4405)
+  (`GHSA-xx49-6mph-j9xm`) and [4406](https://osv.dev/vulnerability/PYSEC-2026-4406)
+  (`GHSA-x24x-6cph-g679`).
+- For Pillow 13.0.0 also assess
+  [GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9).
+  The isolated fixtures exclude ImageMath. The dependency remains in the locks.
+  A mistake in isolation could expose a test runner. This assessment covers
+  neither installed Home Assistant systems nor other consumers of these wheels.
+
+Only the owner-authored branch `fix/station-window-polling` in this repository
+against `4e76ca3985fa29575b9baac6670cf9d763957eed` can qualify. For the
+separate push review, the checker uses three read-only, unauthenticated
+GitHub API requests to confirm the merge of #194, the exact PR and merge
+trees, a single parent matching the reviewed base and a verified signature.
+Missing evidence or an API error blocks review. The push log includes the
+matched inventory. Review it again and compare the tree with the approved PR.
+A prior decision cannot authorize the push or a different revision.
+
 The first attempt remains blocked. Changed findings, unknowns, failed tests
 or missing evidence block the exception. A clean audit needs no decision.
 The job waits for both test roles and still scans the locks if a role fails.
@@ -93,7 +136,7 @@ The job waits for both test roles and still scans the locks if a role fails.
 1. Independently inspect the exact PR head and base, tested commit and tree,
    workflow and scripts. A PR can change its own checks. Compare the full
    inventory with the locks. Verify that both `minimum` and `current` passed
-   all five negative controls and both sets of runtime checks. Include
+   all seven negative controls and both sets of runtime checks. Include
    [CVE-2026-120505](https://www.kb.cert.org/vuls/id/691395) in the assessment
    even though it is absent from the four PyPI records.
 2. Only if the repository owner accepts that residual test risk, use the
@@ -104,14 +147,15 @@ The job waits for both test roles and still scans the locks if a role fails.
    qualify. The job reads GitHub metadata before checkout with its existing
    read-only token. If the lookup fails, only a clean audit can pass.
 3. As the owner, select [Re-run all jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-   on the same run. The decision covers only the next attempt for that
+   on the same run. The decision covers only the second attempt for that
    repository, event, ref and exact source. Retrying failed jobs alone
    cannot supply fresh evidence for both roles. The full audit runs again.
 
 The aggregate verifies the run, attempt, commit and expiration again.
 If Docker Hub is unavailable the runner can pull the identical Python
 image digest via Google's public Docker Hub cache at `mirror.gcr.io`.
-The decision and test evidence must be less than 24 hours old. The exception
+Review v2 starts on **2026-12-27 UTC**. The decision and test evidence
+must be less than 24 hours old. The exception
 ends at **2026-12-29 23:00 UTC**. Missing or ambiguous approval blocks it.
 To withdraw a decision, remove the comment. Completed GitHub checks retain
 their historical status. Recheck the evidence, comment and deadline before
