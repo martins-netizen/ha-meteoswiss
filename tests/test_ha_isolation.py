@@ -182,8 +182,8 @@ def test_reviewed_files_match_both_unmodified_locks():
             "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d",
         "pyric==0.1.6.3":
             "b539b01cafebd2406c00097f94525ea0f8ecd1dd92f7731f43eac0ef16c2ccc9",
-        "habluetooth==10.0.1":
-            "ef0092a7932f26d1eca27ef0f554bc1c7666265a227ab461a4ac820d733e7274",
+        "habluetooth==9.0.0":
+            "5b0704712faa9bc062d0f2ed426cd6c01db9b80d87971ebf4c4a40f1c0533214",
     }
     for filename in HA_LOCKS:
         lock = parse_lock((ROOT / filename).read_text())
