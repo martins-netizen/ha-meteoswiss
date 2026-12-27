@@ -1,5 +1,6 @@
 """Exercise the photovoltaic yield and HA Energy forecast contract."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
@@ -13,7 +14,11 @@ from custom_components.meteoswiss.const import DOMAIN
 from custom_components.meteoswiss.coordinator import PanelForecastCoordinator
 from custom_components.meteoswiss.energy import async_get_solar_forecast
 from custom_components.meteoswiss.forecast_location_config import ForecastTarget
-from custom_components.meteoswiss.panel_forecast import PanelGeometry, panel_geometries
+from custom_components.meteoswiss.panel_forecast import (
+    PanelGeometry,
+    panel_geometries,
+    plant_hourly_forecast,
+)
 from custom_components.meteoswiss.runtime_data import MeteoSwissRuntimeData
 from ha_helpers import MockConfigEntry
 from test_panel_forecast_entities import (
@@ -142,6 +147,76 @@ async def test_dashboard_exposes_wh_at_interval_start_in_utc(hass):
     }
 
 
+@pytest.mark.parametrize(
+    "first,last,count",
+    [
+        ("2026-01-01T00:00:00+01:00", "2026-01-06T00:00:00+01:00", 120),
+        ("2026-03-29T00:00:00+01:00", "2026-04-03T00:00:00+02:00", 119),
+        ("2026-10-25T00:00:00+02:00", "2026-10-30T00:00:00+01:00", 121),
+    ],
+)
+def test_plant_hours_follow_swiss_dates_and_keep_real_intervals(first, last, count):
+    start = datetime.fromisoformat(first).astimezone(UTC)
+    # At 00:15 local time the UTC date is still the previous day.
+    now = start + timedelta(minutes=15)
+    values = {start + i * HOUR: 100 * i for i in range(1, count + 1)}
+    values[start + HOUR] = 0
+    del values[start + count * HOUR]
+    rows = plant_hourly_forecast(values, now)
+    assert len(rows) == count
+    assert rows[0]["start"] == first
+    assert rows[-1]["end"] == last
+    assert rows[0]["value"] == 0
+    assert rows[-1]["value"] is None
+    for i, row in enumerate(rows):
+        assert set(row) == {"start", "end", "value"}
+        assert datetime.fromisoformat(row["start"]) == start + i * HOUR
+        assert datetime.fromisoformat(row["end"]) == start + (i + 1) * HOUR
+        if 0 < i < count - 1:
+            assert row["value"] == pytest.approx((i + 1) / 10)
+    if count == 121:
+        assert rows[2]["start"] == "2026-10-25T02:00:00+02:00"
+        assert rows[3]["start"] == "2026-10-25T02:00:00+01:00"
+    elif count == 119:
+        assert rows[2]["start"] == "2026-03-29T03:00:00+02:00"
+
+
+async def test_plant_series_agrees_with_energy_and_uses_only_cached_values(
+    hass, setup_panels, monkeypatch, freezer
+):
+    setup, provider, _ = setup_panels
+    monkeypatch.setitem(PANEL_OPTIONS, "panel_a_peak_power", 8.123456789)
+    monkeypatch.setitem(PANEL_OPTIONS, "panel_b_peak_power", 9.012345678)
+    entry = await setup()
+    hourly = sensor_id(hass, entry, "forecast_pv_energy_next_hour")
+    day = sensor_id(hass, entry, "forecast_pv_energy_today")
+    state = hass.states.get(hourly)
+    rows = state.attributes["plant_hourly_forecast"]
+    assert len(rows) == 121
+    assert len(state.attributes["hourly_forecast"]) == 24
+    assert rows[12:36] == state.attributes["hourly_forecast"]
+    assert state.attributes["plant_hourly_forecast_unit"] == "kWh"
+    assert "plant_hourly_forecast" in state.state_info["unrecorded_attributes"]
+    assert len(json.dumps(dict(state.attributes), separators=(",", ":")).encode()) < 16384
+    forecast = await async_get_solar_forecast(hass, entry.entry_id)
+    for row in rows:
+        stamp = datetime.fromisoformat(row["start"]).astimezone(UTC).isoformat()
+        assert row["value"] == pytest.approx(forecast["wh_hours"][stamp] / 1000)
+    for total in hass.states.get(day).attributes["daily_forecast"]:
+        assert sum(
+            row["value"] for row in rows if row["start"].startswith(total["date"])
+        ) == pytest.approx(total["value"])
+    freezer.move_to(datetime(2026, 10, 23, 22, tzinfo=UTC))
+    entity = hass.data[DATA_COMPONENT].get_entity(hourly)
+    later = entity.extra_state_attributes
+    assert later["plant_hourly_forecast"][0] == rows[24]
+    assert later["plant_hourly_forecast"][-1]["value"] is None
+    entry.runtime_data.panel_forecast_coordinator.last_update_success = False
+    assert not entity.available
+    assert entity.extra_state_attributes["plant_hourly_forecast"] == []
+    assert provider.await_count == 2
+
+
 async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolation(
     hass, setup_panels, monkeypatch
 ):
@@ -174,6 +249,11 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
             assert state.attributes["unit_of_measurement"] == "kWh"
             assert "state_class" not in state.attributes
             assert state.attributes["loss_percent"] == 50
+            if state is today or prefix != "pv":
+                assert "plant_hourly_forecast" not in state.attributes
+                assert "plant_hourly_forecast_unit" not in state.attributes
+            else:
+                assert state.attributes["plant_hourly_forecast"][13]["value"] == 1.5
             if prefix == "pv":
                 assert state.attributes["inverter_power_kw"] == 1.5
             else:
@@ -194,6 +274,8 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
     total_hour = hass.states.get(total_hour_id)
     assert total_hour.state == "unknown"
     assert total_hour.attributes["hourly_forecast"][1]["value"] is None
+    assert total_hour.attributes["plant_hourly_forecast"][13]["value"] is None
+    assert total_hour.attributes["plant_hourly_forecast"][14]["value"] == 1.5
     assert hass.states.get(sensor_id(hass, entry, "forecast_pv_energy_today")).state == "unknown"
 
     missing_azimuths.add(-90)
@@ -207,6 +289,7 @@ async def test_configured_forecast_registers_kwh_entities_and_keeps_plane_isolat
     unavailable = hass.data[DATA_COMPONENT].get_entity(total_hour_id)
     assert unavailable.native_value is None
     assert unavailable.extra_state_attributes["hourly_forecast"] == []
+    assert unavailable.extra_state_attributes["plant_hourly_forecast"] == []
 
 
 async def test_single_capacity_does_not_require_weather_for_the_other_plane(

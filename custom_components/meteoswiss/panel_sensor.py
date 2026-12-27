@@ -15,7 +15,7 @@ from .const import DOMAIN
 from .coordinator import PanelForecastCoordinator
 from .entity import MeteoSwissCoordinatorEntity, forecast_device_info
 from .forecast_summary import FORECAST_ATTRIBUTION
-from .panel_forecast import panel_day_totals, panel_window
+from .panel_forecast import panel_day_totals, panel_window, plant_hourly_forecast
 from .runtime_data import MeteoSwissConfigEntry
 
 IRRADIATION_UNIT = "kWh/m²"
@@ -25,7 +25,9 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
     """Expose one physical quantity and its corresponding forecast series."""
 
     _attr_attribution = FORECAST_ATTRIBUTION
-    _unrecorded_attributes = frozenset({"daily_forecast", "hourly_forecast"})
+    _unrecorded_attributes = frozenset(
+        {"daily_forecast", "hourly_forecast", "plant_hourly_forecast"}
+    )
 
     def __init__(
         self,
@@ -64,31 +66,29 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
 
     @property
     def available(self) -> bool:
-        return super().available and bool(self._values())
+        return bool(self._values())
 
     def _values(self) -> dict[datetime, float]:
+        if not super().available:
+            return {}
         if self._energy:
             return self.coordinator.energy_wh(self._slot)
         if self._slot is None:
             return {}
         return (self.coordinator.data or {}).get(self._slot, {})
 
-    def _series(self) -> list[dict[str, Any]]:
-        if not super().available or not (values := self._values()):
+    def _series(
+        self, values: dict[datetime, float], now: datetime
+    ) -> list[dict[str, Any]]:
+        if not values:
             return []
-        now = dt_util.utcnow()
         if self._daily:
             return panel_day_totals(values, now)
-        hours = panel_window(values, now)
-        if self._energy:
-            for hour in hours:
-                if (value := hour["value"]) is not None:
-                    hour["value"] = value / 1000
-        return hours
+        return panel_window(values, now, energy=self._energy)
 
     @property
     def native_value(self) -> float | None:
-        if not (series := self._series()):
+        if not (series := self._series(self._values(), dt_util.utcnow())):
             return None
         # Energy for the next full clock hour follows the current hour in the series.
         index = 1 if self._energy and not self._daily else 0
@@ -97,11 +97,17 @@ class PanelForecastSensor(MeteoSwissCoordinatorEntity[PanelForecastCoordinator],
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         key = "daily_forecast" if self._daily else "hourly_forecast"
+        values, now = self._values(), dt_util.utcnow()
         attributes = {
             f"{key}_unit": self.native_unit_of_measurement,
-            key: self._series(),
+            key: self._series(values, now),
             **self.coordinator.target.state_attributes(),
         }
+        if self._energy and self._slot is None and not self._daily:
+            attributes["plant_hourly_forecast_unit"] = UnitOfEnergy.KILO_WATT_HOUR
+            attributes["plant_hourly_forecast"] = (
+                plant_hourly_forecast(values, now) if values else []
+            )
         if self._geometry is not None:
             attributes["tilt"] = self._geometry.tilt
             attributes["azimuth"] = self._geometry.azimuth

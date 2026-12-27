@@ -167,6 +167,22 @@ hour. The daily series covers up to five days. A combined hour needs a value
 from every plane with a positive capacity. Missing hours leave gaps and
 incomplete days have no total. A night-time forecast of zero is valid.
 
+In the development version, **Total PV yield (next hour)** also exposes
+`plant_hourly_forecast` for a dashboard without a production meter. It
+uses the same cached, combined forecast as the Energy dashboard, including
+configured corrections and the shared inverter limit. No extra requests
+or Energy dashboard settings are needed. The existing `hourly_forecast`
+still spans 24 hours.
+
+The additional series starts at Swiss midnight today and ends at midnight
+after the fifth calendar day. Each row has ISO 8601 `start` and `end` times
+with UTC offsets and a `value` in kWh (`plant_hourly_forecast_unit`).
+Use the offset to distinguish the two autumn hours. There are 119, 120
+or 121 rows. Missing intervals, including any beyond the available
+forecast, have a null value. Check entity availability before using
+the series. Earlier hours remain estimates. Both hourly series are
+excluded from Recorder history.
+
 To show the forecast alongside measured production, open **Settings →
 Dashboards → Energy** and edit the existing solar production entry. Under
 **Solar production forecast**, select the checkbox for your MeteoSwiss
