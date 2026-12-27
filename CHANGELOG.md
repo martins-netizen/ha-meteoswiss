@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.6.0b3] — third beta
+
+- Use `plant_hourly_forecast` on **Total PV yield (next hour)** to
+  chart the combined hourly forecast for today and the next four Swiss
+  calendar days. You can use it before you have a production meter.
+- Keep the existing 24-hour forecast, daily totals and Energy settings.
+
+[Beta installation, forecast checks and recovery](docs/RELEASE_8.6.0b3.md)
+
 ## [8.6.0b2] — second beta
 
 - Align ten-minute weather station polls with the provider's recommended

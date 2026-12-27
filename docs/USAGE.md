@@ -15,6 +15,7 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 | Weather observations work but warnings do not | Check the four-digit Swiss warning postcode and warning-source status. |
 | The forecast is for another place | Check **Forecast location**. The weather, sunshine and PV forecasts follow that selection. Modelled air quality and pollen stay at the base coordinates. [Choose the right weather entity](FORECAST_DISPLAY.md). |
 | Solar panels are configured but only irradiance appears | Enter the installed capacity in kWp for at least one plane in **Configure**. [See a worked example](FORECAST_SENSORS.md#electrical-production). |
+| I can only see 24 hours of PV forecasts | In [8.6.0b3](RELEASE_8.6.0b3.md), choose **Total PV yield (next hour)** and read `plant_hourly_forecast` for five calendar days. The separate `hourly_forecast` still covers 24 hours. |
 | PV updates stopped after selecting a profile | In [8.6.0b2](RELEASE_8.6.0b2.md), check the [local file and format](PV_SHADING.md#file-constraints) or clear the profile name and save. |
 | PV output changed after enabling module temperature | Check that [remaining losses](FORECAST_SENSORS.md#electrical-production) exclude temperature and any shading already in the profile. |
 | The solar forecast shows zero or a gap | A zero is a valid estimate, for example at night. The combined forecast needs every active plane for that hour. Missing hours leave the daily total unknown. |
@@ -31,7 +32,7 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-MeteoSwiss 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
+MeteoSwiss 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
 [installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch

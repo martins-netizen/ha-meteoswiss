@@ -6,6 +6,10 @@ In [8.6.0b2](RELEASE_8.6.0b2.md), a [local horizon](PV_SHADING.md) changes
 panel irradiance and yield. [Module temperature](FORECAST_SENSORS.md#electrical-production)
 affects yield only. Both options use the existing forecast entities.
 
+From [8.6.0b3](RELEASE_8.6.0b3.md), **Total PV yield (next hour)** includes
+`plant_hourly_forecast` for today and the next four Swiss calendar days.
+The sensor state still estimates the next full hour in kWh.
+
 The measured sunshine sensor below reports minutes over a ten-minute interval.
 The forecast sensors report hours of sunshine per day.
 
