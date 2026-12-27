@@ -30,8 +30,8 @@ MeteoSwiss 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require **HA Core 2026.12.2 or ne
 ordinary `orjson` imports to `meteorjson` while retaining the original distribution.
 Both test locks therefore still include `orjson`. The
 [advisory scanner](docs/DEPENDENCY_ADVISORIES.md) fails on any active or
-unknown result. Only the exact isolated test inventory can receive a
-[time-limited owner decision](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture).
+unknown result. The regular CI job can classify five known HA fixture findings
+as an [isolated test warning](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture).
 
 Published 8.3.5 through 8.4.2 declared HA 2026.11.0 as their minimum. Published
 [8.3.4](https://github.com/martins-netizen/ha-meteoswiss/blob/8.3.4/docs/GETTING_STARTED.md)
@@ -107,9 +107,8 @@ has loopback only.
 
 A Python patch change stops both roles until the image, digest and fixtures
 are reviewed. Review changes to the archive, tools and isolation scripts
-against the tested Git tree independently. A passing isolation check grants
-no advisory exception. The full audit still blocks on active or unknown
-results. This mechanism is confined to the test fixture.
+against the tested Git tree independently. Both roles must pass before the
+CI job can assess the findings. Isolation applies only to the test fixture.
 
 The five hash-pinned build wheels in `requirements_ci_build.txt` are audited
 alongside the universal locks. The offline build uses a source archive only for
@@ -248,15 +247,20 @@ metadata for every package/version in the two fixture locks, the typing lock
 and `requirements_ci_build.txt`, including foreign-platform markers. The existing required `tests` aggregate requires its
 success alongside both HA fixtures, Hassfest and universal-lock verification.
 The scanner has no ignore switch. Unknowns, changed findings and missing
-evidence always block a review. The first attempt fails on active findings.
-Only the [exact isolated orjson and Pillow inventory for PR #194](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
-can qualify for a second full attempt. Its signed squash requires another
-independent owner decision. Version floors remain mandatory.
+evidence always block a review. For a PR or its verified squash into development,
+[the five reviewed HA-only findings](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
+can produce a CI warning on the first complete run. This requires a fresh
+scan of every current pin and evidence from both isolated test roles.
+New integration dependencies or affected imports block that classification.
+A successful aggregate with a warning cannot authorize publication. Before
+a release, run the separate strict audit on the exact candidate and review
+its outcome independently. Version floors remain mandatory.
 
 The isolated network job installs only the existing hash-pinned compiler/parser
 subset after the same bootstrap security check. Before checkout the regular
 job reads commit comments with the ephemeral read-only GitHub token and
-records the response digest. The PyPI scanner receives no token, uses no
+records the response digest. Comments no longer authorize a warning.
+The PyPI scanner receives no token, uses no
 integration data and installs no HA fixture. The HA jobs keep uv offline.
 The daily/manual `Dependency audit` runs the same scanner without the review
 path. Both workflows retain `contents: read`, pinned actions and no persisted

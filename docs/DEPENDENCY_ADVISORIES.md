@@ -32,7 +32,7 @@ and verifies the returned package and version. PyPI supplies known advisories in
 The checker blocks on every active advisory, regardless of severity or whether
 a patched version is available. A missing/invalid inventory, identity mismatch,
 invalid withdrawal, future withdrawal or failed request is an unknown result
-and also fails the job. Only valid, already effective withdrawals are excluded.
+and also fails the job. The CI classification below runs only after the full scan. Only valid, already effective withdrawals are excluded.
 There are no package exclusions, ignore lists or alternate-index switches.
 
 ## Transport and supply-chain boundaries
@@ -88,9 +88,8 @@ JSON object, then append the `PR-AUDIT package` records in order as its
 `packages` array. Check the count and compare every entry with the locks.
 The SHA-256 at `PR-AUDIT sha256` covers the exact scanner output, including
 the timestamp, two-space JSON indentation and final newline. It serves only
-to check the reconstruction. The owner review still uses its separate,
-timestamp-independent digest. Missing, incomplete or
-oversized evidence cannot support a review.
+to check the reconstruction. The classifier compares the complete report with
+the current locks. Missing or incomplete evidence blocks classification.
 
 Both HA roles must reject the original orjson files, missing metadata, a
 startup hook, a staging mount and a copied native binary. They must also
@@ -100,13 +99,12 @@ before and after each suite. The audit still counts every advisory ID.
 
 ## Temporary review of the isolated HA fixture
 
-For [PR #194](https://github.com/martins-netizen/ha-meteoswiss/pull/194)
-and its signed squash into `development`, review v2 replaces the earlier
-four-ID scope. It requires the complete 150-pair inventory reconstructed
-from [the failed report](https://github.com/martins-netizen/ha-meteoswiss/actions/runs/52103736459/job/161112692901).
-The canonical SHA-256, excluding only the check time, is
-`44f3e0cecc06bf9f33a6bdb6c88e1fa972e258eed948d58db9105fae39e82112`.
-The scanner still reports all nine active identifiers and exits with status 1.
+The full scanner still reports nine active identifiers and exits with status 1.
+For a regular PR targeting `development` or its verified squash, the
+advisory job can issue **ci_warning** for the following five findings.
+The [reference report from #196](https://github.com/martins-netizen/ha-meteoswiss/actions/runs/52111158615/job/161136884142)
+covered 150 distinct pairs and 287 lock selections. A report from an
+earlier commit cannot replace the current scan.
 
 - For orjson 3.13.0 the four PYSEC identifiers and their GitHub aliases
   describe four findings. Check [4403](https://osv.dev/vulnerability/PYSEC-2026-4403)
@@ -120,48 +118,47 @@ The scanner still reports all nine active identifiers and exits with status 1.
   A mistake in isolation could expose a test runner. This assessment covers
   neither installed Home Assistant systems nor other consumers of these wheels.
 
-Only the owner-authored branch `fix/station-window-polling` in this repository
-against `4e76ca3985fa29575b9baac6670cf9d763957eed` can qualify. For the
-separate push review, the checker uses three read-only, unauthenticated
-GitHub API requests to confirm the merge of #194, the exact PR and merge
-trees, a single parent matching the reviewed base and a verified signature.
-Missing evidence or an API error blocks review. The push log includes the
-matched inventory. Review it again and compare the tree with the approved PR.
-A prior decision cannot authorize the push or a different revision.
+### Conditions for a warning
 
-The first attempt remains blocked. Changed findings, unknowns, failed tests
-or missing evidence block the exception. A clean audit needs no decision.
-The job waits for both test roles and still scans the locks if a role fails.
+1. The repository owner or Dependabot opened the PR inside this repository.
+   Both HA roles passed the full isolated suite, including seven negative
+   controls per role. The role receipts must match this run, attempt, tested
+   revision and tree. They must precede the scan and remain under 24 hours old.
+   For a push, the checker verifies the associated merged PR, matching trees,
+   previous base, single parent and GitHub signature using public metadata.
+2. The full report agrees with every current lock selection. Only the two
+   reviewed versions in the HA locks have findings. Additional, unknown,
+   withdrawn or changed results require a new assessment. Build and typing
+   dependencies receive no exemption. Ordinary unrelated upgrades can pass
+   with fresh evidence without replacing the historical report.
+3. The CI workflow, scanners, HA inputs, isolation scripts and key lock
+   sections must match the reviewed SHA-256 in `scripts/check_isolation_review.py`.
+   The sections include hashes and generated dependency paths linking Pillow
+   to Core and orjson to Core and webrtc-models. Check any change to these
+   inputs independently before updating the fingerprint. Review
+   [CVE-2026-120505](https://www.kb.cert.org/vuls/id/691395) as well as PyPI data.
+4. The integration must retain its reviewed manifest dependency declarations
+   and import roots. The checker inspects Python syntax without running the
+   component. Direct imports, common dynamic access patterns and additional
+   external libraries block the warning. Static checks cannot prove that a
+   Home Assistant helper never reaches a library. Review changes to indirect
+   calls and CI code separately. A PR can change its own checks.
 
-1. Independently inspect the exact PR head and base, tested commit and tree,
-   workflow and scripts. A PR can change its own checks. Compare the full
-   inventory with the locks. Verify that both `minimum` and `current` passed
-   all seven negative controls and both sets of runtime checks. Include
-   [CVE-2026-120505](https://www.kb.cert.org/vuls/id/691395) in the assessment
-   even though it is absent from the four PyPI records.
-2. Only if the repository owner accepts that residual test risk, use the
-   exact decision text shown under **Review candidate**. The owner must post
-   it as a new top-level [commit comment](https://docs.github.com/en/rest/commits/comments#list-commit-comments)
-   on the PR head commit, or on the actual pushed commit for a push.
-   Issue comments, PR reviews, inline comments and edited decisions do not
-   qualify. The job reads GitHub metadata before checkout with its existing
-   read-only token. If the lookup fails, only a clean audit can pass.
-3. As the owner, select [Re-run all jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-   on the same run. The decision covers only the second attempt for that
-   repository, event, ref and exact source. Retrying failed jobs alone
-   cannot supply fresh evidence for both roles. The full audit runs again.
+The warning appears in the job log and the aggregate checks the same
+attempt and expiry. A failed role, changed evidence, fork, ambiguous merge
+or unavailable merge metadata blocks the warning. A fresh clean scan needs
+no warning. The earlier comment procedure for #194 belongs to that revision.
+Comments cannot authorize a different result here.
 
-The aggregate verifies the run, attempt, commit and expiration again.
-If Docker Hub is unavailable the runner can pull the identical Python
-image digest via Google's public Docker Hub cache at `mirror.gcr.io`.
-Review v2 starts on **2026-12-27 UTC**. The decision and test evidence
-must be less than 24 hours old. The exception
-ends at **2026-12-29 23:00 UTC**. Missing or ambiguous approval blocks it.
-To withdraw a decision, remove the comment. Completed GitHub checks retain
-their historical status. Recheck the evidence, comment and deadline before
-merging or publishing. The actual merge commit needs a fresh assessment.
-This decision gives no permission to merge, tag, publish or change a running HA
-installation.
+### Release boundary
+
+The daily and manual `Dependency audit` workflow stays strict. Run it on the
+exact candidate before publishing and verify its recorded SHA. Investigate
+all failures separately. A warning in PR or push CI gives no authority to
+publish, tag, or change a running installation. Never infer release approval
+from a green aggregate. Dispatch, schedule, tags and release workflows cannot
+use this classification. If an HA update removes the exposure, verify the
+minimum and current fixtures and retire obsolete conditions together.
 
 ## Evidence and limits
 

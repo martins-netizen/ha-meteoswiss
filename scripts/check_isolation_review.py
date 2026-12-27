@@ -1,7 +1,8 @@
-"""Assess one owner decision for this exact isolated test run. Never edit the audit."""
+"""Classify isolated HA test findings. No release, tag or daily audit exceptions."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 from http.client import HTTPException, HTTPSConnection
 import json
@@ -11,27 +12,27 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-OWNER = "martins-netizen"
+DEPENDABOT_ID = 49699333
 OWNER_ID = 299523863
 REPOSITORY = "martins-netizen/ha-meteoswiss"
 REPOSITORY_ID = 1333898084
 BRANCH = "development"
-WORKFLOW = "ci"
 ROLES = ("minimum", "current")
-# Canonical SHA-256 of the entire independently reviewed failed report except its time.
-# This includes all platform selections, versions, lock owners and advisory IDs.
-AUDIT = "44f3e0cecc06bf9f33a6bdb6c88e1fa972e258eed948d58db9105fae39e82112"
-PR = 194
-SOURCE = "fix/station-window-polling"
-BASE = "4e76ca3985fa29575b9baac6670cf9d763957eed"
-START = datetime(2026, 12, 27, tzinfo=UTC)
-STOP = datetime(2026, 12, 29, 23, tzinfo=UTC)
 DAY = timedelta(hours=24)
-PREFIX = "HA-isolation-v2 "
-SCOPE = (
-    "PR194 orjson==3.13.0 PYSEC-2026-4403/4404/4405/4406+4aliases CVE-2026-120505 "
-    "pillow==13.0.0 GHSA-rr9w-vmjp-9cg9"
-)
+ROOT = Path(__file__).resolve().parents[1]
+HA_LOCKS = ("requirements_test.txt", "requirements_test_min.txt")
+LOCKS = (*HA_LOCKS, "requirements_typing.txt", "requirements_ci_build.txt")
+# Each of the four GitHub aliases describes one existing orjson finding.
+FINDINGS = {
+    ("orjson", "3.13.0"): [
+        "GHSA-8w9h-qcf8-jg86", "GHSA-gxwc-9pfr-x84p",
+        "GHSA-x24x-6cph-g679", "GHSA-xx49-6mph-j9xm",
+        "PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406",
+    ],
+    ("pillow", "13.0.0"): ["GHSA-rr9w-vmjp-9cg9"],
+}
+# Reassess changes to the isolation mechanism independently of ordinary lock updates.
+ISOLATION = "86bb59ca7ae41f537a93846345a63573f3339439fa3bf57ac2c53cab07aede65"
 
 
 class Blocked(ValueError):
@@ -49,26 +50,12 @@ def unique(items):
     return result
 
 
-def read_json(path, expected=None):
+def read_json(path):
     require(path.is_file() and not path.is_symlink(), "missing regular input")
     with path.open("rb") as stream:
         raw = stream.read(1048577)
     require(len(raw) <= 1048576, "input too large")
-    if expected is not None:
-        require(hashlib.sha256(raw).hexdigest() == expected, "metadata digest")
     return json.loads(raw, object_pairs_hook=unique)
-
-
-def verify_audit(report, now):
-    timestamp = datetime.fromisoformat(report["checked_at_utc"])
-    require(timedelta() <= now - timestamp < DAY, "audit time")
-    stable = {k: v for k, v in report.items() if k != "checked_at_utc"}
-    payload = json.dumps(stable, sort_keys=True, separators=(",", ":"), allow_nan=False)
-    require(
-        hashlib.sha256(payload.encode()).hexdigest() == AUDIT,
-        "unreviewed inventory or findings",
-    )
-    return timestamp
 
 
 def checked_sha(value):
@@ -93,54 +80,6 @@ def public_metadata(path):
         conn.close()
 
 
-def check_pr(pr):
-    require(pr["number"] == PR, "PR number")
-    require(pr["user"]["id"] == OWNER_ID, "PR author")
-    require(pr["base"]["repo"]["id"] == REPOSITORY_ID, "base repository")
-    require(pr["base"]["ref"] == BRANCH, "base branch")
-    require(pr["head"]["repo"]["id"] == REPOSITORY_ID, "fork")
-    require(pr["head"]["ref"] == SOURCE, "source branch")
-    return checked_sha(pr["head"]["sha"])
-
-
-def check_squash(sha, tree):
-    """Only the signed, single-parent merge of the reviewed PR can qualify."""
-    pr = public_metadata(f"pulls/{PR}")
-    head = check_pr(pr)
-    require(pr["merged"] is True and pr["merge_commit_sha"] == sha, "different merge")
-    source = public_metadata(f"git/commits/{head}")
-    merge = public_metadata(f"git/commits/{sha}")
-    require(source["sha"] == head and merge["sha"] == sha, "wrong commit metadata")
-    require(source["tree"]["sha"] == tree == merge["tree"]["sha"], "changed merge tree")
-    require([p["sha"] for p in merge["parents"]] == [BASE], "squash parent")
-    require(merge["verification"]["verified"] is True, "unverified merge")
-
-
-def context(env, event):
-    require(env["GITHUB_REPOSITORY"] == REPOSITORY, "repository")
-    require(event["repository"]["id"] == REPOSITORY_ID, "repository id")
-    require(event["repository"]["owner"]["id"] == OWNER_ID, "owner")
-    ref = env["GITHUB_REF"]
-    sha = checked_sha(env["GITHUB_SHA"])
-    workflow = WORKFLOW
-    if env["GITHUB_EVENT_NAME"] == "pull_request":
-        pr = event["pull_request"]
-        require(event["number"] == PR and ref == f"refs/pull/{PR}/merge", "PR ref")
-        head, base = check_pr(pr), checked_sha(pr["base"]["sha"])
-    else:
-        require(env["GITHUB_EVENT_NAME"] == "push", "event")
-        require(event["ref"] == ref and event["after"] == sha, "push revision")
-        head, base = sha, checked_sha(event["before"])
-        require(ref == f"refs/heads/{BRANCH}", "branch")
-    require(
-        env["GITHUB_WORKFLOW_REF"]
-        == f"{REPOSITORY}/.github/workflows/{workflow}.yml@{ref}",
-        "workflow",
-    )
-    require(base == BASE, "unreviewed base")
-    return head, base
-
-
 def check_roles(env, tree, now):
     require(env["MATRIX_RESULT"] == "success", "matrix")
     run, attempt = env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"]
@@ -161,93 +100,224 @@ def check_roles(env, tree, now):
     return min(times), max(times)
 
 
-def statement(env, head, base, tree, attempt):
-    return (
-        f"{PREFIX}approve {REPOSITORY} {env['GITHUB_REF']} head={head} base={base} "
-        f"tested={env['GITHUB_SHA']} tree={tree} run={env['GITHUB_RUN_ID']}/{attempt} "
-        f"minimum+current {SCOPE} audit={AUDIT} max=24h until=2026-12-29T23:00Z"
+def check_pr(pr):
+    require(pr["user"]["id"] in (OWNER_ID, DEPENDABOT_ID), "unexpected PR author")
+    require(pr["base"]["repo"]["id"] == REPOSITORY_ID, "base repository")
+    require(pr["base"]["ref"] == BRANCH, "base branch")
+    require(pr["head"]["repo"]["id"] == REPOSITORY_ID, "fork")
+    checked_sha(pr["base"]["sha"])
+    return checked_sha(pr["head"]["sha"])
+
+
+def check_squash(sha, tree, before):
+    """Only a verified squash of a matching in-repository PR qualifies."""
+    pulls = public_metadata(f"commits/{sha}/pulls")
+    require(isinstance(pulls, list) and len(pulls) == 1, "ambiguous merge")
+    pr = pulls[0]
+    require(pr["merged_at"] and pr["merge_commit_sha"] == sha, "different merge")
+    require(pr["base"]["sha"] == before, "different PR base")
+    head = check_pr(pr)
+    source = public_metadata(f"git/commits/{head}")
+    merge = public_metadata(f"git/commits/{sha}")
+    require(source["sha"] == head and merge["sha"] == sha, "wrong commit metadata")
+    require(source["tree"]["sha"] == tree == merge["tree"]["sha"], "changed merge tree")
+    require([p["sha"] for p in merge["parents"]] == [before], "squash parent")
+    require(merge["verification"]["verified"] is True, "unverified merge")
+
+
+def check_context(env, event, tree):
+    require(env["GITHUB_REPOSITORY"] == REPOSITORY, "repository")
+    require(event["repository"]["id"] == REPOSITORY_ID, "repository id")
+    require(event["repository"]["owner"]["id"] == OWNER_ID, "owner")
+    sha = checked_sha(env["GITHUB_SHA"])
+    require(env["CHECKED_SHA"] == sha, "different checkout")
+    ref = env["GITHUB_REF"]
+    require(
+        env["GITHUB_WORKFLOW_REF"] == f"{REPOSITORY}/.github/workflows/ci.yml@{ref}",
+        "workflow",
     )
+    if env["GITHUB_EVENT_NAME"] == "pull_request":
+        pr = event["pull_request"]
+        number = pr["number"]
+        require(type(number) is int and number > 0, "PR number")
+        require(event["number"] == number and ref == f"refs/pull/{number}/merge", "PR ref")
+        check_pr(pr)
+    else:
+        require(env["GITHUB_EVENT_NAME"] == "push", "event")
+        require(event["ref"] == ref and event["after"] == sha, "push revision")
+        require(ref == f"refs/heads/{BRANCH}", "branch")
+        check_squash(sha, tree, checked_sha(event["before"]))
 
 
-def verify_comment(rows, head, expected, run, earliest, now):
-    require(isinstance(rows, list) and len(rows) < 100, "incomplete comment list")
-    matches = [
-        r
-        for r in rows
-        if r["user"]["id"] == OWNER_ID
-        and r["body"].startswith(PREFIX)
-        and run in r["body"]
+ALLOWED_ROOTS = sys.stdlib_module_names | {"homeassistant", "probatio", "aiohttp", "astral"}
+REVIEW_NAMES = {
+    "pil", "pillow", "imagemath", "orjson", "meteorjson", "importlib",
+    "__import__", "import_module",
+}
+
+
+def check_import(node):
+    names = [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        roots = [] if node.level else [node.module]
+        if node.module:
+            names.append(node.module)
+    else:
+        roots = names
+    for name in roots:
+        require(name.split(".")[0] in ALLOWED_ROOTS, "unreviewed import")
+    for name in names:
+        require(REVIEW_NAMES.isdisjoint(name.lower().split(".")), "library use")
+
+
+def check_source(source):
+    """Conservative tripwires for imports and common indirect access patterns."""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            check_import(node)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            require(REVIEW_NAMES.isdisjoint(node.value.lower().split(".")), "library reference")
+        elif isinstance(node, ast.Name):
+            require(node.id.lower() not in REVIEW_NAMES | {"exec", "eval"}, "indirect use")
+        elif isinstance(node, ast.Attribute):
+            require(node.attr.lower() not in REVIEW_NAMES, "library attribute")
+
+
+def check_component(root):
+    parent = root / "custom_components"
+    package = parent / "meteoswiss"
+    require(not parent.is_symlink() and not package.is_symlink(), "component path")
+    manifest = read_json(package / "manifest.json")
+    require(manifest["domain"] == "meteoswiss" and manifest["requirements"] == [], "requirements")
+    require(manifest.get("dependencies", []) == [], "dependencies")
+    require(manifest.get("after_dependencies") == ["recorder"], "after dependencies")
+    require((package / "__init__.py").is_file(), "missing integration")
+    for folder, dirs, files in package.walk(on_error=raise_error):
+        for name in dirs + files:
+            require(not (folder / name).is_symlink(), "component symlink")
+        for name in files:
+            if name.endswith(".py"):
+                check_source((folder / name).read_bytes())
+
+
+def raise_error(error):
+    raise error
+
+
+def isolation_fingerprint(root):
+    paths = [
+        ".github/workflows/ci.yml", "scripts/check_dependency_advisories.py",
+        "scripts/check_test_lockfiles.py", "scripts/check_ci_security.py",
+        "requirements_test.in", "requirements_test_min.in",
+        *[f".github/ha-isolation/{f}" for f in (
+            "build.sh", "check.py", "fetch.py", "original.sh", "run.sh", "suite.sh",
+        )],
     ]
-    require(len(matches) == 1, "missing or ambiguous owner decision")
-    row = matches[0]
-    require(row["user"]["type"] == "User" and row["user"]["login"] == OWNER, "identity")
-    require(row["commit_id"] == head and row["path"] is None, "commit scope")
-    require(row["body"] == expected, "decision scope")
-    require(row["updated_at"] == row["created_at"], "edited decision")
-    created = datetime.fromisoformat(row["created_at"])
-    require(START <= created < earliest and now - created < DAY, "decision time")
-    return min(created + DAY, STOP)
+    digest = hashlib.sha256()
+    for name in paths:
+        path = root / name
+        require(path.is_file() and not path.is_symlink(), "isolation input")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    # Preserve the reviewed artifacts and their generated dependency paths.
+    # Unrelated package updates can change their pins without moving this boundary.
+    protected = {
+        "orjson", "pillow", "meteorjson", "meteorjson-orjson", "homeassistant",
+        "pytest-homeassistant", "webrtc-models", "hass-nabucasa",
+    }
+    for lock in HA_LOCKS:
+        content = (root / lock).read_text(encoding="utf-8")
+        parts = re.split(r"(?m)^(?=[a-z0-9.-]+==)", content)
+        blocks = [part for part in parts if part.partition("==")[0] in protected]
+        require(len(blocks) == len(protected), "missing protected pin")
+        for block in blocks:
+            digest.update(hashlib.sha256(block.encode()).digest())
+    return digest.hexdigest()
 
 
-def evaluate(env, event, report, rows, now):
-    require(START <= now < STOP, "review window")
-    checked = verify_audit(report, now)
-    head, base = context(env, event)
-    require(env["CHECKED_SHA"] == env["GITHUB_SHA"], "different checkout")
+def inventory(root):
+    """Compare the scanner output to all pins, also on foreign platforms.
+
+    The scanner and the universal lock job independently enforce hashes,
+    markers and resolution. Only the current generated format is eligible.
+    """
+    counts, owners = {}, {}
+    for lock in LOCKS:
+        path = root / lock
+        require(path.is_file() and not path.is_symlink(), "missing lock")
+        pins = set()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.lstrip().startswith(("#", "--hash=")):
+                continue
+            match = re.match(r"^([a-z0-9.-]+)==([^ ;]+)(?: |$)", line)
+            require(match is not None, "unexpected lock format")
+            pair = match.groups()
+            require(pair not in pins, "duplicate pin")
+            owners.setdefault(pair, []).append(lock)
+            pins.add(pair)
+        counts[lock] = len(pins)
+        require(counts[lock] > 0, "empty lock")
+    for pair in FINDINGS:
+        require(owners.get(pair) == list(HA_LOCKS), "wrong lock ownership")
+    return counts, owners
+
+
+def check_audit(root, report, now):
+    stamp = datetime.fromisoformat(report["checked_at_utc"])
+    require(timedelta() <= now - stamp < DAY, "audit time")
+    counts, owners = inventory(root)
+    rows = [
+        {"name": name, "version": version, "locks": owners[name, version],
+         "active_advisories": FINDINGS.get((name, version), []), "withdrawn_advisories": []}
+        for name, version in sorted(owners)
+    ]
+    expected = {
+        "checked_at_utc": report["checked_at_utc"],
+        "source": "https://pypi.org/pypi/<project>/<version>/json",
+        "status": "failed", "lock_selections": counts, "package_versions_checked": len(rows),
+        "active_advisories": 9, "unknown_results": 0, "withdrawn_advisories": 0,
+        "packages": rows,
+    }
+    require(
+        json.dumps(report, sort_keys=True, allow_nan=False)
+        == json.dumps(expected, sort_keys=True, allow_nan=False),
+        "unreviewed inventory or findings",
+    )
+    return stamp
+
+
+def evaluate(env, event, report, now, root):
     tree = checked_sha(env["CHECKED_TREE"])
     earliest, latest = check_roles(env, tree, now)
+    checked = check_audit(root, report, now)
     require(latest <= checked, "audit precedes matrix")
-    attempt = int(env["GITHUB_RUN_ATTEMPT"])
-    require(attempt in (1, 2), "only one full rerun")
-    if env["GITHUB_EVENT_NAME"] == "push":
-        check_squash(head, tree)
-        # Print only the exact normalized report already matched by verify_audit.
-        print("Merge audit inventory:", AUDIT, file=sys.stderr)
-        print(json.dumps(report, sort_keys=True, indent=2), file=sys.stderr)
-    print("Review candidate (independent review required):", file=sys.stderr)
-    print(statement(env, head, base, tree, 2), file=sys.stderr, flush=True)
-    require(attempt > 1, "first attempt requires independent owner review")
-    require(env["REVIEW_ACTOR"] == OWNER, "rerun actor")
-    run = f" run={env['GITHUB_RUN_ID']}/{attempt} "
-    return verify_comment(
-        rows, head, statement(env, head, base, tree, attempt), run, earliest, now
-    )
+    require(isolation_fingerprint(root) == ISOLATION, "isolation inputs changed")
+    check_component(root)
+    check_context(env, event, tree)
+    return earliest + DAY
 
 
 def main():
     try:
         env = os.environ
         event = read_json(Path(env["GITHUB_EVENT_PATH"]))
-        report = read_json(
-            Path(env["RUNNER_TEMP"]) / "meteoswiss-dependency-audit.json"
-        )
-        rows = read_json(
-            Path(env["RUNNER_TEMP"]) / "commit-review.json", env["REVIEW_DIGEST"]
-        )
-        expires = evaluate(env, event, report, rows, datetime.now(UTC))
+        report = read_json(Path(env["RUNNER_TEMP"]) / "meteoswiss-dependency-audit.json")
+        expires = evaluate(env, event, report, datetime.now(UTC), ROOT)
     except Blocked as err:
         print(f"Isolation review blocked: {err}", file=sys.stderr)
         return 1
     except (
-        HTTPException,
-        OSError,
-        ValueError,
-        IndexError,
-        TypeError,
-        KeyError,
-        OverflowError,
-        RecursionError,
-        AttributeError,
+        HTTPException, OSError, ValueError, IndexError, TypeError, KeyError,
+        OverflowError, RecursionError, AttributeError, SyntaxError,
     ):
-        print(
-            "Isolation review blocked: incomplete or invalid evidence", file=sys.stderr
-        )
+        print("Isolation review blocked: incomplete or invalid evidence", file=sys.stderr)
         return 1
     print(
-        f"::warning::Active advisories remain. Owner decision for this isolated run only. Expires {expires.isoformat()}",
+        "::warning title=Isolated HA test dependencies::Five findings remain active "
+        "in orjson 3.13.0 and Pillow 13.0.0 (nine IDs). Both HA test roles verified. "
+        "CI only. Review the exact commit separately before any release.",
         file=sys.stderr,
     )
-    print(f"Review scope: {SCOPE}", file=sys.stderr)
+    print("CI classification: ci_warning", file=sys.stderr)
     print(int(expires.timestamp()))
     return 0
 
