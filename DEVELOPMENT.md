@@ -249,8 +249,9 @@ and `requirements_ci_build.txt`, including foreign-platform markers. The existin
 success alongside both HA fixtures, Hassfest and universal-lock verification.
 The scanner has no ignore switch. Unknowns, changed findings and missing
 evidence always block a review. The first attempt fails on active findings.
-Only an independent owner decision for the exact reviewed orjson findings
-can authorize the next full attempt. Version floors remain mandatory.
+Only the [exact isolated orjson and Pillow inventory for PR #194](docs/DEPENDENCY_ADVISORIES.md#temporary-review-of-the-isolated-ha-fixture)
+can qualify for a second full attempt. Its signed squash requires another
+independent owner decision. Version floors remain mandatory.
 
 The isolated network job installs only the existing hash-pinned compiler/parser
 subset after the same bootstrap security check. Before checkout the regular

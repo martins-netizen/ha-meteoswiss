@@ -14,10 +14,11 @@ import yaml
 from scripts import check_dependency_advisories as scan
 from scripts import check_isolation_review as review
 
-NOW = datetime(2026, 12, 17, 10, tzinfo=UTC)
+NOW = datetime(2026, 12, 27, 12, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parents[1]
-HEAD, BASE, MERGE, TREE = (c * 40 for c in "abcd")
-REF = "refs/pull/7/merge"
+HEAD, MERGE, TREE = (c * 40 for c in "acd")
+BASE = "4e76ca3985fa29575b9baac6670cf9d763957eed"
+REF = "refs/pull/194/merge"
 
 
 @pytest.fixture(scope="module")
@@ -33,11 +34,14 @@ def inventory():
         return snapshot["lock_selections"], packages
 
     def metadata(name, version, now):
-        findings = (
-            [f"PYSEC-2026-{i}" for i in range(4403, 4407)]
-            if (name, version) == ("orjson", "3.13.0")
-            else []
-        )
+        findings = {
+            ("orjson", "3.13.0"): [
+                "GHSA-8w9h-qcf8-jg86", "GHSA-gxwc-9pfr-x84p",
+                "GHSA-x24x-6cph-g679", "GHSA-xx49-6mph-j9xm",
+                *[f"PYSEC-2026-{i}" for i in range(4403, 4407)],
+            ],
+            ("pillow", "13.0.0"): ["GHSA-rr9w-vmjp-9cg9"],
+        }.get((name, version), [])
         return {"active_advisories": findings, "withdrawn_advisories": []}
 
     with pytest.MonkeyPatch.context() as mp:
@@ -56,11 +60,12 @@ def candidate(inventory, ref=REF):
     name = "release" if ref.startswith("refs/tags/") else review.WORKFLOW
     event = {
         "repository": repository,
-        "number": 7,
+        "number": 194,
         "pull_request": {
+            "number": 194,
             "user": dict(owner),
-            "head": {"sha": HEAD, "repo": dict(repository)},
-            "base": {"ref": review.BRANCH, "sha": BASE},
+            "head": {"sha": HEAD, "ref": "fix/station-window-polling", "repo": dict(repository)},
+            "base": {"ref": review.BRANCH, "sha": BASE, "repo": dict(repository)},
         },
         "ref": ref,
         "after": MERGE,
@@ -95,7 +100,23 @@ def candidate(inventory, ref=REF):
     return env, event, deepcopy(inventory), [comment]
 
 
-def test_decision_is_scoped_and_expires(inventory):
+@pytest.fixture
+def evidence(monkeypatch, inventory):
+    """GitHub API responses for the reviewed PR and signed squash."""
+    pr = candidate(inventory)[1]["pull_request"]
+    data = {
+        "pulls/194": pr | {"merged": True, "merge_commit_sha": MERGE},
+        f"git/commits/{HEAD}": {"sha": HEAD, "tree": {"sha": TREE}},
+        f"git/commits/{MERGE}": {
+            "sha": MERGE, "tree": {"sha": TREE}, "parents": [{"sha": BASE}],
+            "verification": {"verified": True},
+        },
+    }
+    monkeypatch.setattr(review, "public_metadata", data.__getitem__)
+    return data
+
+
+def test_decision_is_scoped_and_expires(inventory, evidence):
     for ref in (REF, f"refs/heads/{review.BRANCH}"):
         args = candidate(inventory, ref)
         assert review.evaluate(*args, NOW) == NOW + timedelta(hours=23)
@@ -205,10 +226,10 @@ def test_decision_does_not_follow_a_package_upgrade(inventory):
         review.evaluate(env, event, report, rows, NOW)
 
 
-def test_new_pillow_finding_blocks_the_previous_decision(inventory):
+def test_any_change_to_pillow_blocks_the_decision(inventory):
     env, event, report, rows = candidate(inventory)
     pillow = next(p for p in report["packages"] if p["name"] == "pillow")
-    pillow["active_advisories"].append("GHSA-rr9w-vmjp-9cg9")
+    pillow["active_advisories"].append("UNREVIEWED")
     report["active_advisories"] += 1
     with pytest.raises(review.Blocked, match="unreviewed inventory or findings"):
         review.evaluate(env, event, report, rows, NOW)
@@ -334,3 +355,87 @@ def test_later_jobs_reject_an_expired_or_replayed_decision():
             assert (result.returncode == 0) is (
                 decision == f"777:2:{MERGE}:{now + 300}"
             )
+
+
+def test_earlier_decision_and_earlier_inventory_cannot_authorize_this_review(inventory):
+    env, event, report, rows = candidate(inventory)
+    assert report["active_advisories"] == 9 and report["unknown_results"] == 0
+    legacy = rows[0] | {"body": rows[0]["body"].replace("HA-isolation-v2", "HA-isolation-v1")}
+    with pytest.raises(review.Blocked):
+        review.evaluate(env, event, report, [legacy], NOW)
+    for row in report["packages"]:
+        row["active_advisories"] = [x for x in row["active_advisories"] if x.startswith("PYSEC-")]
+    report["active_advisories"] = 4
+    with pytest.raises(review.Blocked, match="unreviewed inventory"):
+        review.evaluate(env, event, report, rows, NOW)
+
+
+def test_single_reviewed_pr_and_base(inventory):
+    env, event, report, rows = candidate(inventory)
+    for field, item in [
+        ("number", 195), ("head", {"ref": "other"}),
+        ("base", {"sha": HEAD}), ("base", {"repo": {"id": 1}}),
+    ]:
+        changed = deepcopy(event)
+        pr = changed["pull_request"]
+        pr[field] = pr[field] | item if isinstance(item, dict) else item
+        with pytest.raises(review.Blocked):
+            review.evaluate(env, changed, report, rows, NOW)
+    with pytest.raises(review.Blocked):
+        review.evaluate(env, event | {"number": 195}, report, rows, NOW)
+    with pytest.raises(review.Blocked, match="review window"):
+        review.evaluate(env, event, report, rows, review.START - timedelta(seconds=1))
+
+
+def test_push_needs_its_own_decision_for_the_exact_verified_squash(inventory, evidence):
+    env, event, report, rows = candidate(inventory, "refs/heads/development")
+    with pytest.raises(review.Blocked):
+        review.evaluate(env, event, report, candidate(inventory)[3], NOW)
+    with pytest.raises(review.Blocked):
+        review.evaluate(env, event | {"before": HEAD}, report, rows, NOW)
+    for key, patch in [
+        ("pulls/194", {"merged": False}), ("pulls/194", {"merge_commit_sha": HEAD}),
+        (f"git/commits/{HEAD}", {"tree": {"sha": HEAD}}),
+        (f"git/commits/{MERGE}", {"tree": {"sha": HEAD}}),
+        (f"git/commits/{HEAD}", {"sha": BASE}),
+        (f"git/commits/{MERGE}", {"parents": [{"sha": HEAD}]}),
+        (f"git/commits/{MERGE}", {"parents": [{"sha": BASE}, {"sha": HEAD}]}),
+        (f"git/commits/{MERGE}", {"verification": {"verified": False}}),
+    ]:
+        before = evidence[key]
+        evidence[key] = before | patch
+        with pytest.raises(review.Blocked):
+            review.evaluate(env, event, report, rows, NOW)
+        evidence[key] = before
+
+
+def test_even_an_explicit_third_attempt_is_blocked(inventory):
+    env, event, report, rows = candidate(inventory)
+    env["GITHUB_RUN_ATTEMPT"] = "3"
+    for name in ("MINIMUM_RECEIPT", "CURRENT_RECEIPT"):
+        env[name] = env[name].replace(":2:", ":3:")
+    rows[0]["body"] = review.statement(env, HEAD, BASE, TREE, 3)
+    with pytest.raises(review.Blocked, match="one full rerun"):
+        review.evaluate(env, event, report, rows, NOW)
+
+
+@pytest.mark.parametrize("status,body", [(200, b"{}"), (302, b"{}"), (403, b"{}"),
+                                            (200, b"x" * 1048577), (200, b'{"x":1,"x":2}')])
+def test_public_evidence_rejects_redirects_and_invalid_responses(monkeypatch, status, body):
+    from unittest.mock import Mock
+
+    client = Mock()
+    conn = client.return_value
+    response = conn.getresponse.return_value
+    response.status = status
+    response.read.return_value = body
+    monkeypatch.setattr(review, "HTTPSConnection", client)
+    if status == 200 and body == b"{}":
+        assert review.public_metadata("pulls/194") == {}
+    else:
+        with pytest.raises(review.Blocked):
+            review.public_metadata("pulls/194")
+    client.assert_called_once_with("api.github.com", timeout=10)
+    assert conn.request.call_args.args == ("GET", "/repos/martins-netizen/ha-meteoswiss/pulls/194")
+    assert "Authorization" not in conn.request.call_args.kwargs["headers"]
+    conn.close.assert_called_once()
