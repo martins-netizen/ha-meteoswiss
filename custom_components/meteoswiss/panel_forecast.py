@@ -12,6 +12,7 @@ from .forecast import CALENDAR_PAST_HOURS, FORECAST_HOURS
 from .weather_data import FORECAST_TIME_ZONE, forecast_datetime, weather_number
 
 _HOUR = timedelta(hours=1)
+_FORECAST_DAYS = 5
 CONF_PANEL_FORECAST_ENABLED = "panel_forecast_enabled"
 CONF_PANEL_INVERTER_POWER = "panel_inverter_power"
 CONF_PANEL_LOSS_PERCENT = "panel_loss_percent"
@@ -73,22 +74,42 @@ def parse_panel_forecast(
     return result
 
 
-def panel_window(
-    values: Mapping[datetime, float], now: datetime
+def _hourly_rows(
+    values: Mapping[datetime, float], start: datetime, hours: int, *, energy: bool
 ) -> list[dict[str, Any]]:
-    """Return 24 actual hour intervals, including both repeated fall hours."""
-    start = now.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    """Walk UTC intervals, label in Swiss time and convert electrical Wh to kWh."""
     outlook = []
-    for index in range(24):
+    for index in range(hours):
         end = start + (index + 1) * _HOUR
+        value = values.get(end)
         outlook.append(
             {
                 "start": (end - _HOUR).astimezone(FORECAST_TIME_ZONE).isoformat(),
                 "end": end.astimezone(FORECAST_TIME_ZONE).isoformat(),
-                "value": values.get(end),
+                "value": value / 1000 if energy and value is not None else value,
             }
         )
     return outlook
+
+
+def panel_window(
+    values: Mapping[datetime, float], now: datetime, *, energy: bool = False
+) -> list[dict[str, Any]]:
+    """Return 24 actual hour intervals, including both repeated fall hours."""
+    start = now.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    return _hourly_rows(values, start, 24, energy=energy)
+
+
+def plant_hourly_forecast(
+    values: Mapping[datetime, float], now: datetime
+) -> list[dict[str, Any]]:
+    """Expose the same five Swiss dates as the plant's daily energy totals."""
+    today = now.astimezone(FORECAST_TIME_ZONE).date()
+    start = datetime.combine(today, time.min, FORECAST_TIME_ZONE).astimezone(UTC)
+    stop = datetime.combine(
+        today + timedelta(days=_FORECAST_DAYS), time.min, FORECAST_TIME_ZONE
+    ).astimezone(UTC)
+    return _hourly_rows(values, start, (stop - start) // _HOUR, energy=True)
 
 
 def panel_day_totals(
@@ -97,7 +118,7 @@ def panel_day_totals(
     """Integrate hourly power over complete Swiss days into kWh per m²."""
     today = now.astimezone(FORECAST_TIME_ZONE).date()
     outlook = []
-    for offset in range(5):
+    for offset in range(_FORECAST_DAYS):
         day = today + timedelta(days=offset)
         start = datetime.combine(day, time.min, FORECAST_TIME_ZONE).astimezone(UTC)
         end = datetime.combine(
