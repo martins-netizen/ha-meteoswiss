@@ -136,3 +136,27 @@ async def test_unpublished_measurement_is_not_retimestamped(hass, station):
     Clock.current += timedelta(minutes=10)
     assert (await coordinator._async_update_data())["last_update"] == stamp
     assert download.await_count == 2
+
+
+async def test_slow_download_preserves_newer_station_cache(hass, station):
+    """A previous window must not evict a second entry's newer observation."""
+    cache, download = station
+    first = MeteoSwissDataUpdateCoordinator(hass, "ABC", 600)
+    second = MeteoSwissDataUpdateCoordinator(hass, "ABC", 600)
+    Clock.current -= timedelta(seconds=11)
+    previous = {"last_update": (Clock.current - timedelta(minutes=10)).isoformat()}
+    current = {"last_update": Clock.current.isoformat()}
+
+    async def fetch(_url):
+        Clock.current += timedelta(seconds=11)
+        download.side_effect = None
+        download.return_value = current
+        assert await second._async_update_data() == current
+        Clock.current += timedelta(seconds=1)
+        return previous
+
+    download.side_effect = fetch
+    assert await first._async_update_data() == previous
+    assert cache.get("station:abc") == current
+    assert await first._async_update_data() == current
+    assert download.await_count == 2

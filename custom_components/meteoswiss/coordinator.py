@@ -609,9 +609,11 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             # A slow download must not extend the cache into the next window.
             completed = self._last_update.timestamp()
-            ttl = max(0.0, min(expires, _next_station_window(completed)) - completed)
-            cache.set(cache_key, parsed_data, ttl=ttl)
-            _LOGGER.debug("Cached station observations for %.1f seconds", ttl)
+            ttl = min(expires, _next_station_window(completed)) - completed
+            # Another entry may already have cached the new window.
+            if ttl > 0:
+                cache.set(cache_key, parsed_data, ttl=ttl)
+                _LOGGER.debug("Cached station observations for %.1f seconds", ttl)
 
             return parsed_data
 
