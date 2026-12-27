@@ -167,7 +167,7 @@ hour. The daily series covers up to five days. A combined hour needs a value
 from every plane with a positive capacity. Missing hours leave gaps and
 incomplete days have no total. A night-time forecast of zero is valid.
 
-In the development version, **Total PV yield (next hour)** also exposes
+From [8.6.0b3](RELEASE_8.6.0b3.md), **Total PV yield (next hour)** also exposes
 `plant_hourly_forecast` for a dashboard without a production meter. It
 uses the same cached, combined forecast as the Energy dashboard, including
 configured corrections and the shared inverter limit. No extra requests
