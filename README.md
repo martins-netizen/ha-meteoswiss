@@ -13,21 +13,16 @@ project provides the foundation; its MIT licence and attribution are retained.
 This is an independent community project, not an official MeteoSwiss product.
 
 **Start with the [latest published stable release](https://github.com/martins-netizen/ha-meteoswiss/releases/latest).**
-The [8.5.0 guide](docs/RELEASE_8.5.0.md) explains expected sunshine,
-optional PV forecasts and comparison with measured production in Energy.
-See the [forecast dashboard](#forecast-dashboard) for a preview and card requirements.
+The [8.6.0 guide](docs/RELEASE_8.6.0.md) explains how to enable **Apparent
+temperature in the shade** and check when your station last measured
+the weather.
 
-**Testing [8.6.0b3](docs/RELEASE_8.6.0b3.md)?** You can now chart hourly PV
-production estimates for today and the next four days without a production
-meter. Read `plant_hourly_forecast` on **Total PV yield (next hour)**.
-
-Since [8.6.0b2](docs/RELEASE_8.6.0b2.md), you can use a [local shading
-profile](docs/PV_SHADING.md) or [hourly module temperature](docs/FORECAST_SENSORS.md#electrical-production)
-for PV production. Both settings are off by default.
-
-Since [8.6.0b1](docs/RELEASE_8.6.0b1.md), you can enable **Apparent temperature
-in the shade** on your current weather device to compare it with the air
-temperature. This optional sensor is off by default.
+**Planning when to use solar power?** Plot hourly production forecasts
+for today and the next four days without a production meter. You can also
+adjust estimates for [local shade](docs/PV_SHADING.md) and [module
+temperature](docs/FORECAST_SENSORS.md#electrical-production). Both
+corrections are off by default. See the [forecast dashboard](#forecast-dashboard)
+for a preview and card requirements.
 
 The [8.4.2 maintenance notes](docs/RELEASE_8.4.2.md) cover circular wind
 statistics and retained Recorder histories. The [8.4.1 notes](docs/RELEASE_8.4.1.md)
@@ -89,7 +84,7 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 
 | Package | Required HA Core |
 |---|---|
-| 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
+| 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
 | 8.4.2 series, 8.4.1, 8.4.0 series, 8.3.6, 8.3.6b1, 8.3.5 and 8.3.5b1–b7 | 2026.11.0 or newer |
 | Earlier stable 8.3.4 | 2026.8.3 or newer |
 
@@ -241,8 +236,8 @@ measured production.
 
 The [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
 lists available packages. To update an existing installation, follow the
-[8.5.0 update guide](docs/RELEASE_8.5.0.md#update-an-existing-installation).
-Keep your existing MeteoSwiss entry when updating from 8.4.2 or 8.5.0b1.
+[8.6.0 update guide](docs/RELEASE_8.6.0.md#update-an-existing-installation).
+Keep your existing MeteoSwiss entry when updating from 8.5.0 or any 8.6.0 beta.
 
 Stable 8.3.6 supports a direct update from 8.3.5 or 8.3.6b1. The
 [release evidence](docs/RELEASE_EVIDENCE_8.3.6.md) records the station and
@@ -260,7 +255,7 @@ package, repeated migration or new observation window is required.
 
 - SwissMetNet observations and hourly precipitation statistics.
 - [Apparent temperature in the shade](docs/SENSORS.md#apparent-temperature-in-the-shade)
-  (since 8.6.0b1, disabled by default). The integration estimates how
+  (new in 8.6.0, disabled by default). The integration estimates how
   it feels outdoors using current air temperature, humidity and wind speed.
 - MeteoSwiss ICON Seamless forecasts via Open-Meteo.
 - [Eight forecast sensors](docs/FORECAST_SENSORS.md)
@@ -303,7 +298,7 @@ For installation or update:
 
 1. Create and verify a full Home Assistant backup, download a copy and
    keep the encryption key safe. To return to an earlier version,
-   [restore the backup](docs/RELEASE_8.5.0.md#restore-the-previous-version).
+   [restore the backup](docs/RELEASE_8.6.0.md#restore-the-previous-version).
    Existing users first read the [migration and warning-consumer checks](docs/MIGRATION.md).
 2. On **HA 2026.11+**, open **Settings → Marketplace**, acknowledge the community-code
    notice if prompted, and search for **MeteoSwiss**. Verify

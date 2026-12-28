@@ -9,21 +9,21 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 
 | What you see | What to check first |
 |---|---|
-| I cannot find the apparent temperature | Check that you installed [8.6.0b1](RELEASE_8.6.0b1.md) or later. Show disabled entities on your current weather device and enable **Apparent temperature in the shade**. |
+| I cannot find the apparent temperature | Check that you installed [8.6.0](RELEASE_8.6.0.md) or later. Show disabled entities on your current weather device and enable **Apparent temperature in the shade**. |
 | One value is `unknown` | Does that station/provider supply it? Check measurement time; do not replace a missing value with zero. |
 | A family is `unavailable` | Check the relevant source/Internet connection and a later refresh; weather, warnings and pollen fail independently. |
 | Weather observations work but warnings do not | Check the four-digit Swiss warning postcode and warning-source status. |
 | The forecast is for another place | Check **Forecast location**. The weather, sunshine and PV forecasts follow that selection. Modelled air quality and pollen stay at the base coordinates. [Choose the right weather entity](FORECAST_DISPLAY.md). |
 | Solar panels are configured but only irradiance appears | Enter the installed capacity in kWp for at least one plane in **Configure**. [See a worked example](FORECAST_SENSORS.md#electrical-production). |
-| I can only see 24 hours of PV forecasts | In [8.6.0b3](RELEASE_8.6.0b3.md), choose **Total PV yield (next hour)** and read `plant_hourly_forecast` for five calendar days. The separate `hourly_forecast` still covers 24 hours. |
-| PV updates stopped after selecting a profile | In [8.6.0b2](RELEASE_8.6.0b2.md), check the [local file and format](PV_SHADING.md#file-constraints) or clear the profile name and save. |
+| I can only see 24 hours of PV forecasts | In [8.6.0](RELEASE_8.6.0.md), choose **Total PV yield (next hour)** and read `plant_hourly_forecast` for five calendar days. The separate `hourly_forecast` still covers 24 hours. |
+| PV updates stopped after selecting a profile | In [8.6.0](RELEASE_8.6.0.md), check the [local file and format](PV_SHADING.md#file-constraints) or clear the profile name and save. |
 | PV output changed after enabling module temperature | Check that [remaining losses](FORECAST_SENSORS.md#electrical-production) exclude temperature and any shading already in the profile. |
 | The solar forecast shows zero or a gap | A zero is a valid estimate, for example at night. The combined forecast needs every active plane for that hour. Missing hours leave the daily total unknown. |
 | Measured pollen is from another station | Choose the pollen station independently in Configure; it is not selected from the weather station. |
 | A warning card uses an old label or misses Wind/Drought | Review the actual dashboard/automation dictionaries and filters using the migration guide. |
 | The integration is missing after installation | On HA 2026.11+, continue Marketplace setup or add a new entry through Devices & services. Restart after updates or an older HACS download, then reload the browser. Existing users must not create a second entry. |
 | Marketplace/HACS search does not show this fork | Refresh the catalogue/page and verify the repository name. Use the [documented fallback](GETTING_STARTED.md#if-the-repository-is-not-listed) if needed. |
-| No newer version is offered | Check the installed repository and the release's HA requirement. For 8.5.0, update HA to 2026.12.2 or newer, then check Settings → Updates. |
+| No newer version is offered | Check the installed repository and the release's HA requirement. For 8.6.0, update HA to 2026.12.2 or newer, then check Settings → Updates. |
 | A repair notice names an invalid saved forecast location | From 8.3.1b1, use its settings link to correct or explicitly reset that entry's forecast choice. See [the repair guide](REPAIRS.md). Temporary provider outages do not trigger this notice. |
 
 Do not delete/re-add the integration to troubleshoot. Report installed version,
@@ -32,7 +32,7 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-MeteoSwiss 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
+MeteoSwiss 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
 [installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch
