@@ -1,12 +1,12 @@
 # Sensor reference
 
-For **8.5.0**, see the [sunshine and solar forecast guide](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes)
+For **8.6.0**, see the [sunshine and solar forecast guide](FORECAST_SENSORS.md#sunshine-and-photovoltaic-module-planes)
 for the next full hour, the whole day and the Energy dashboard.
-In [8.6.0b2](RELEASE_8.6.0b2.md), a [local horizon](PV_SHADING.md) changes
+In [8.6.0](RELEASE_8.6.0.md), a [local horizon](PV_SHADING.md) changes
 panel irradiance and yield. [Module temperature](FORECAST_SENSORS.md#electrical-production)
 affects yield only. Both options use the existing forecast entities.
 
-From [8.6.0b3](RELEASE_8.6.0b3.md), **Total PV yield (next hour)** includes
+From [8.6.0](RELEASE_8.6.0.md), **Total PV yield (next hour)** includes
 `plant_hourly_forecast` for today and the next four Swiss calendar days.
 The sensor state still estimates the next full hour in kWh.
 
@@ -172,7 +172,7 @@ automation references before updating; see [migration](MIGRATION.md).
 
 ## Apparent temperature in the shade
 
-**New in [8.6.0b1](RELEASE_8.6.0b1.md).** This optional sensor is disabled by default.
+**New in [8.6.0](RELEASE_8.6.0.md).** This optional sensor is disabled by default.
 On your MeteoSwiss **current weather** device, show disabled entities, open
 **Apparent temperature in the shade** and enable it in the entity settings.
 Add it alongside **Temperature** on your dashboard. You can use the standard

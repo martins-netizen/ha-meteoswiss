@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.6.0] — 2026-12-28
+
+- Enable **Apparent temperature in the shade** to see how it feels outside.
+- Check for new station readings at the recommended times when using the
+  default ten-minute interval. Late readings can still leave gaps.
+- Chart hourly solar production estimates for today and the next four
+  Swiss calendar days without a production meter. The existing 24-hour
+  forecast and Energy settings stay in place.
+- Optionally account for local shade and module temperature. Shaded panels
+  can still receive diffuse light and reflections from the ground.
+- Explore forecast dashboard examples in English and German.
+
+[What's new, how to update and how to restore](docs/RELEASE_8.6.0.md)
+
 ## [8.6.0b3] — third beta
 
 - Use `plant_hourly_forecast` on **Total PV yield (next hour)** to
