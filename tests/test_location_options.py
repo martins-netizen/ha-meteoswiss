@@ -158,7 +158,9 @@ async def test_all_three_locations_are_on_the_same_form_and_apply_together(
         "panel_a_azimuth",
         "panel_b_tilt",
         "panel_b_azimuth",
+        "station_reserve_shadow",
     }
+    assert fields["station_reserve_shadow"] is False
     form = await search_selected(
         hass,
         form,

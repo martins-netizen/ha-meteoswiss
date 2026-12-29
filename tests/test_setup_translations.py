@@ -36,10 +36,12 @@ async def test_ha_serves_only_real_options_with_help(
     hass, enable_custom_integrations, language
 ):
     translated = await async_get_translations(hass, language, "options", {DOMAIN})
-    for field in ("pollen_station",):
-        assert translated.get(
-            f"component.{DOMAIN}.options.step.init.data_description.{field}"
-        )
+    config = await async_get_translations(hass, language, "config", {DOMAIN})
+    for field in ("pollen_station", "station_reserve_shadow", "station_reserve_fallback"):
+        for group in ("data", "data_description"):
+            label = translated[f"component.{DOMAIN}.options.step.init.{group}.{field}"]
+            assert label
+            assert config[f"component.{DOMAIN}.config.step.reconfigure.{group}.{field}"] == label
     assert f"component.{DOMAIN}.options.step.init.data.data_source" not in translated
     assert not any("update_interval" in key for key in translated)
 

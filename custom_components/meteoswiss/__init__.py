@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from homeassistant.const import Platform
@@ -65,6 +66,16 @@ from .repair_issues import (
     async_sync_forecast_location_issue,
 )
 from .runtime_data import MeteoSwissConfigEntry, MeteoSwissRuntimeData
+from .http import OGD_HOST, async_get_bytes
+from .station_reserve import (
+    AGGREGATE_URL,
+    CONF_STATION_RESERVE_FALLBACK,
+    CONF_STATION_RESERVE_SHADOW,
+    MAX_AGGREGATE_BYTES,
+    AggregateReading,
+    SharedAggregate,
+    parse_aggregate,
+)
 from .weather_data import weather_number
 
 _LOGGER = logging.getLogger(__name__)
@@ -192,11 +203,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
     else:
         # Use MeteoSwiss API for current weather
         station_id = entry.data[CONF_STATION_ID]
+        reserve: SharedAggregate | None = None
+        reserve_task: Callable[[Coroutine[Any, Any, None]], asyncio.Task[None]] | None = None
+        regular_station = data_source == DATA_SOURCE_METEOSWISS and update_interval == 600
+        reserve_fallback = (
+            regular_station and entry.options.get(CONF_STATION_RESERVE_FALLBACK) is True
+        )
+        shadow = regular_station and entry.options.get(CONF_STATION_RESERVE_SHADOW) is True
+        if reserve_fallback or shadow:
+            async def fetch_aggregate() -> dict[str, AggregateReading]:
+                body = await async_get_bytes(
+                    shared_session, AGGREGATE_URL, host=OGD_HOST,
+                    max_bytes=MAX_AGGREGATE_BYTES,
+                )
+                return await hass.async_add_executor_job(parse_aggregate, body)
+
+            reserve = hass.data[DOMAIN].setdefault(
+                "station_reserve_aggregate", SharedAggregate(fetch_aggregate)
+            )
+
+            def create_reserve_task(coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
+                return entry.async_create_background_task(
+                    hass, coro, "MeteoSwiss station reserve shadow"
+                )
+
+            if not reserve_fallback:
+                reserve_task = create_reserve_task
+
         coordinator = MeteoSwissDataUpdateCoordinator(
             hass,
             station_id=station_id,
             update_interval=update_interval,
             session=shared_session,
+            reserve=reserve,
+            reserve_task=reserve_task,
+            reserve_fallback=reserve_fallback,
         )
         _LOGGER.debug("Using MeteoSwiss station observations")
         station_condition_coordinator = MeteoSwissStationConditionCoordinator(

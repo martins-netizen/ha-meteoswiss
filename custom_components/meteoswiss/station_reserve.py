@@ -1,0 +1,208 @@
+"""Optional comparison or live use of the official all-station OGD publication.
+
+Only the explicitly enabled live mode may publish a replacement row.
+The App is intentionally not a runtime source: its station endpoint has no
+documented stability/usage contract for this integration.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import json
+from datetime import UTC, datetime
+from io import StringIO
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+import aiohttp
+
+from .weather_data import weather_number
+
+CONF_STATION_RESERVE_SHADOW = "station_reserve_shadow"
+CONF_STATION_RESERVE_FALLBACK = "station_reserve_fallback"
+AGGREGATE_URL = "https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv"
+MAX_AGGREGATE_BYTES = 256 * 1024
+PERIOD = 600
+POLL_PHASE = 550
+MAX_AGE = 1800
+
+# Identical parameter IDs and units to the per-station ten-minute files.
+# No archived hourly sums, forecast data, or derived values are imported.
+_RANGES = {
+    "tre200s0": (-70, 65),
+    "ure200s0": (0, 100),
+    "fu3010z0": (0, None),
+    "dkl010z0": (0, 360),
+    "pp0qffs0": (0, None),
+    "rre150z0": (0, None),
+    "fu3010z1": (0, None),
+    "sre000z0": (0, 10),
+    "gre000z0": (0, None),
+    "htoauts0": (0, None),
+    "tde200s0": (-90, 65),
+    "wcc006s0": (0, 2),
+}
+_ANCHORS = {"tre200s0", "ure200s0", "fu3010z0", "dkl010z0",
+            "pp0qffs0", "fu3010z1", "gre000z0", "tde200s0"}
+
+
+@dataclass(frozen=True, slots=True)
+class AggregateReading:
+    """One station row and its own UTC measurement timestamp."""
+
+    timestamp: int
+    values: tuple[tuple[str, float], ...]
+
+    def as_station_row(self) -> dict[str, str]:
+        """Adapt the same row to the established station parser."""
+        return {
+            **{key: str(value) for key, value in self.values},
+            "reference_timestamp": datetime.fromtimestamp(
+                self.timestamp, UTC
+            ).isoformat(),
+        }
+
+
+def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
+    """Fail closed on malformed schemas and conflicting duplicate station rows."""
+    if len(body) > MAX_AGGREGATE_BYTES:
+        raise ValueError("Aggregate budget exceeded")
+    reader = csv.DictReader(StringIO(body.decode("utf-8-sig")), delimiter=";")
+    fields = reader.fieldnames or []
+    if (
+        not {"Station/Location", "Date"} <= set(fields)
+        or not set(fields) & _ANCHORS
+        or len(set(fields)) != len(fields)
+    ):
+        raise ValueError("Invalid aggregate schema")
+    readings: dict[str, AggregateReading] = {}
+    conflicts: set[str] = set()
+    for row in reader:
+        code, stamp = row.get("Station/Location"), row.get("Date")
+        if not code or not re.fullmatch(r"[A-Z0-9]{3}", code):
+            continue
+        if None in row or any(value is None for value in row.values()):
+            conflicts.add(code)
+            continue
+        if not stamp or not re.fullmatch(r"[0-9]{12}", stamp):
+            conflicts.add(code)
+            continue
+        try:
+            timestamp = int(datetime.strptime(stamp, "%Y%m%d%H%M")
+                            .replace(tzinfo=UTC).timestamp())
+        except (ValueError, OverflowError, OSError):
+            conflicts.add(code)
+            continue
+        if timestamp <= 0 or timestamp % PERIOD:
+            conflicts.add(code)
+            continue
+        values = tuple(
+            (key, value)
+            for key, (minimum, maximum) in _RANGES.items()
+            if (value := weather_number(row.get(key), minimum, maximum)) is not None
+            and (key not in {"dkl010z0", "wcc006s0"} or value.is_integer())
+        )
+        if not values:
+            conflicts.add(code)
+            continue
+        reading = AggregateReading(timestamp, values)
+        if code in readings and readings[code] != reading:
+            conflicts.add(code)
+        readings[code] = reading
+    return {key: value for key, value in readings.items() if key not in conflicts}
+
+
+
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate App field")
+        result[key] = value
+    return result
+
+
+def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
+    """Offline prototype only; no live App endpoint is used by this integration."""
+    if len(body) > 2 * 1024 * 1024:
+        raise ValueError("App budget exceeded")
+    document = json.loads(body, object_pairs_hook=_unique_json_object)
+    data = document.get("data") if isinstance(document, dict) else None
+    if not isinstance(data, dict):
+        raise ValueError("Invalid App station schema")
+    readings = {}
+    for code, row in data.items():
+        if not re.fullmatch(r"[A-Z0-9]{3}", code) or not isinstance(row, dict):
+            continue
+        ms, raw = row.get("smnTime"), row.get("temperature")
+        if type(ms) is not int or ms <= 0 or ms % (PERIOD * 1000):
+            continue
+        temperature = weather_number(raw, -70, 65) if type(raw) in (int, float) else None
+        if temperature is not None:
+            readings[code] = AggregateReading(ms // 1000, (("tre200s0", temperature),))
+    return readings
+
+
+def latest_due_target(now: float) -> int:
+    """Observation expected since the earliest allowed start of the current poll."""
+    return int((now - POLL_PHASE + 5) // PERIOD) * PERIOD
+
+
+def aligned_target(start: float) -> int | None:
+    """Target the expected observation for a regular x9:10 polling window."""
+    target = latest_due_target(start)
+    return target if -5 <= start - target - POLL_PHASE <= 15 else None
+
+
+def select_reserve(
+    reading: AggregateReading | None,
+    *,
+    primary: datetime | None,
+    previous: int | None,
+    target: int,
+    now: float,
+) -> AggregateReading | None:
+    """Only a strictly newer, non-regressing, genuine and recent station row."""
+    if reading is None:
+        return None
+    stamp = reading.timestamp
+    if not 0 <= now - stamp <= MAX_AGE or stamp > target:
+        return None
+    if primary is not None and stamp <= primary.timestamp():
+        return None
+    if previous is not None and stamp < previous:
+        return None
+    return reading
+
+
+class SharedAggregate:
+    """One bounded attempt per regular slot, even with concurrent stations."""
+
+    def __init__(
+        self, fetch: Callable[[], Awaitable[dict[str, AggregateReading]]]
+    ) -> None:
+        self._fetch = fetch
+        self._lock = asyncio.Lock()
+        self._slot = -1
+        self._readings: dict[str, AggregateReading] = {}
+        self.failed = False
+
+    async def read(self, target: int, station: str) -> AggregateReading | None:
+        """Keep failed windows closed; cancellation must never trigger retry."""
+        async with self._lock:
+            if target < self._slot:
+                return None
+            if target > self._slot:
+                self._slot = target
+                self._readings = {}
+                self.failed = True
+                try:
+                    async with asyncio.timeout(5):
+                        self._readings = await self._fetch()
+                except (TimeoutError, ValueError, OSError, csv.Error, aiohttp.ClientError):
+                    return None
+                else:
+                    self.failed = False
+            return self._readings.get(station.upper())

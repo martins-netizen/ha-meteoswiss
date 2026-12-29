@@ -8,11 +8,13 @@ import io
 import logging
 import math
 from datetime import UTC, datetime, timedelta
+from collections.abc import Callable, Coroutine
 from typing import Any
 from urllib.parse import urlencode
 
 import aiohttp
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -83,6 +85,13 @@ from .station_condition import (
     StationConditionError,
     current_station_condition,
 )
+from .station_reserve import (
+    MAX_AGE as RESERVE_MAX_AGE,
+    SharedAggregate,
+    aligned_target,
+    latest_due_target,
+    select_reserve,
+)
 from .stations_map import get_stations_map
 from .weather_data import StaleObservationError, forecast_datetime, validate_observation_time
 from .weather_data import parse_reference_timestamp as _parse_reference_timestamp
@@ -121,6 +130,15 @@ def _next_station_window(now: float) -> float:
     return now + (_STATION_PERIOD - (now - _STATION_PHASE) % _STATION_PERIOD)
 
 
+def _stale_station_failure(err: StaleObservationError) -> UpdateFailed:
+    """Report only the elapsed minutes for both scheduled and detected expiry."""
+    return UpdateFailed(
+        translation_domain=DOMAIN,
+        translation_key="station_observations_stale",
+        translation_placeholders={"age_minutes": str(err.age_minutes)},
+    )
+
+
 class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching data from MeteoSwiss API."""
 
@@ -130,8 +148,20 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         station_id: str,
         update_interval: int,
         session: aiohttp.ClientSession | None = None,
+        *,
+        reserve: SharedAggregate | None = None,
+        reserve_fallback: bool = False,
+        reserve_task: Callable[[Coroutine[Any, Any, None]], Any] | None = None,
     ) -> None:
         """Initialize."""
+        self._reserve = reserve
+        self._live_reserve = reserve if reserve_fallback and update_interval == _STATION_PERIOD else None
+        self._reserve_task = None if self._live_reserve is not None else reserve_task
+        self._first_read = True
+        self._scheduled_task: asyncio.Task[Any] | None = None
+        self._cancel_expiry: Callable[[], None] | None = None
+        self._reserve_previous: int | None = None
+        self.reserve_shadow: dict[str, Any] = {"status": "waiting"} if reserve and not self._live_reserve else {}
         self.station_id = station_id.lower()  # STAC API uses lowercase
         self._session = session
 
@@ -292,7 +322,9 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="station_no_observations",
             )
         recent_rows = newest_first[observation_index : observation_index + 5]
-        result = self._parse_csv_row_with_fallback(recent_rows)
+        # In live mode a timestamp must describe the whole published row.
+        result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
+                  else self._parse_csv_row_with_fallback(recent_rows))
         measured_keys = (
             SENSOR_TEMPERATURE,
             SENSOR_HUMIDITY,
@@ -523,10 +555,166 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         return {**result, "last_update": reference.isoformat() if reference else None}
 
+    async def _handle_refresh_interval(self, _now: datetime | None = None) -> None:
+        """Observe only HA's scheduled refresh path, never a manual/service refresh."""
+        start = datetime.now(UTC).timestamp()
+        self._scheduled_task = asyncio.current_task()
+        try:
+            await super()._handle_refresh_interval(_now)
+        finally:
+            self._scheduled_task = None
+        if (
+            not self._align_station_polls
+            or self._reserve is None
+            or self._reserve_task is None
+            or self.hass.is_stopping
+        ):
+            return
+        target = aligned_target(start)
+        if target is None:
+            return
+        primary = forecast_datetime((self.data or {}).get("last_update"))
+        if primary is not None and primary.timestamp() >= target:
+            self._reserve_previous = max(
+                int(primary.timestamp()), self._reserve_previous or 0
+            )
+            self._record_reserve_result(target, primary, "primary_current")
+            return
+        # Entry owns this work: do not delay HA publication or extend its polling
+        # interval. The scheduler remains entirely under DataUpdateCoordinator.
+        self._reserve_task(self._async_compare_reserve(target, primary))
+
+    def _record_reserve_result(
+        self, target: int, primary: datetime | None, status: str, **metadata: Any
+    ) -> None:
+        """Record the evaluated slot, not an assertion of current sensor freshness."""
+        self.reserve_shadow = {
+            "status": status,
+            "target_time": datetime.fromtimestamp(target, UTC).isoformat(),
+            "comparison_time": datetime.now(UTC).isoformat(),
+            "primary_measurement_time": primary.isoformat() if primary is not None else None,
+            **metadata,
+        }
+
+    async def _async_compare_reserve(
+        self, target: int, primary: datetime | None
+    ) -> None:
+        """Record a separate, bounded shadow result; never assign self.data."""
+        now = datetime.now(UTC).timestamp()
+        if self._reserve is None or not 0 <= now - target - 540 < 600:
+            return
+        reading = await self._reserve.read(target, self.station_id)
+        now = datetime.now(UTC).timestamp()
+        if not 0 <= now - target - 540 < 600:
+            return
+        candidate = select_reserve(
+            reading, primary=primary, previous=self._reserve_previous,
+            target=target, now=now,
+        )
+        if candidate is None:
+            self._record_reserve_result(
+                target, primary, "reserve_unavailable" if self._reserve.failed
+                else "no_newer_valid_candidate",
+            )
+            return
+        # The exact same normalization is used for compatible measured fields,
+        # but a separate one-row result cannot claim historical accumulation.
+        data = self._parse_csv_row(candidate.as_station_row())
+        self._reserve_previous = candidate.timestamp
+        self._record_reserve_result(
+            target, primary, "newer_candidate",
+            measurement_time=data["last_update"],
+            measured_fields=len(candidate.values),
+        )
+
+    async def _async_live_observation(
+        self, expires: float, reserve: SharedAggregate,
+    ) -> dict[str, Any]:
+        """Publish one validated station row, choosing the source before notifying HA."""
+        can_fetch = self._first_read or self._scheduled_task is asyncio.current_task()
+        self._first_read = False
+        primary: dict[str, Any] = {}
+        failure = UpdateFailed(translation_domain=DOMAIN, translation_key="observations_unavailable")
+        try:
+            primary = await self._async_station_observation(expires)
+        except UpdateFailed as error:
+            failure = error
+
+        now = datetime.now(UTC).timestamp()
+        target = latest_due_target(now)
+        stamp = forecast_datetime(primary.get("last_update"))
+        if stamp is not None and (stamp.timestamp() % _STATION_PERIOD or stamp.timestamp() > now):
+            stamp = None
+        previous: dict[str, Any] = self.data or {}
+        last = forecast_datetime(previous.get("last_update"))
+        floor = last.timestamp() if last is not None else 0
+        # A manual refresh can use the existing row, but must never start a probe.
+        if can_fetch and (stamp is None or stamp.timestamp() < target):
+            reading = await reserve.read(target, self.station_id)
+            now = datetime.now(UTC).timestamp()
+            candidate = select_reserve(
+                reading, primary=stamp, previous=int(floor), target=target, now=now,
+            )
+            if (
+                candidate is not None and latest_due_target(now) == target
+                and PARAM_TEMPERATURE in dict(candidate.values)
+                and now - candidate.timestamp < RESERVE_MAX_AGE
+            ):
+                if candidate.timestamp == floor:
+                    # A repeated slot may not relabel or overwrite the last measurement.
+                    return previous
+                row = self._parse_csv_row(candidate.as_station_row())
+                # An absent dew point is not a measured value in this publication.
+                if PARAM_DEW_POINT not in dict(candidate.values):
+                    row[SENSOR_DEW_POINT] = None
+                row.update(observation_source="ogd_aggregate", source_status="current", pending_rows=0)
+                return self._live_row(row, candidate.timestamp, RESERVE_MAX_AGE)
+
+        # At identical timestamps prefer the individual station file again.
+        if (
+            stamp is not None and stamp.timestamp() >= floor
+            and 0 <= now - stamp.timestamp() < 3600
+        ):
+            return self._live_row(
+                {**primary, "observation_source": "ogd_station"}, stamp.timestamp(), 3600
+            )
+        if previous.get("observation_source") == "ogd_aggregate" and 0 <= now - floor < RESERVE_MAX_AGE:
+            # Retain a still-valid observation without renewing its lifetime.
+            return previous
+        raise failure
+
+    def _live_row(self, row: dict[str, Any], stamp: float, max_age: int) -> dict[str, Any]:
+        """Expire opt-in measurements at their original UTC deadline, even between polls."""
+        if self._shutdown_requested or self.hass.is_stopping:
+            raise asyncio.CancelledError
+        if self._cancel_expiry is not None:
+            self._cancel_expiry()
+
+        @callback
+        def expire(_now: datetime) -> None:
+            self._cancel_expiry = None
+            if self.data is row:
+                age = _now - datetime.fromtimestamp(stamp, UTC)
+                self.async_set_update_error(_stale_station_failure(StaleObservationError(age)))
+
+        self._cancel_expiry = async_track_point_in_utc_time(
+            self.hass, expire, datetime.fromtimestamp(stamp + max_age, UTC)
+        )
+        return row
+
+    async def async_shutdown(self) -> None:
+        """Unsubscribe the live observation deadline on unload."""
+        if self._cancel_expiry is not None:
+            self._cancel_expiry()
+            self._cancel_expiry = None
+        await super().async_shutdown()
+
     async def _async_update_data(self) -> dict[str, Any]:
         """Keep HA in charge of scheduling, listener lifetime and disabled polling."""
         expires = _next_station_window(datetime.now(UTC).timestamp())
         try:
+            if self._live_reserve is not None:
+                return await self._async_live_observation(expires, self._live_reserve)
             return await self._async_station_observation(expires)
         finally:
             if self._align_station_polls:
@@ -556,6 +744,9 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Get cache
             cache = get_current_weather_cache()
             cache_key = f"station:{self.station_id}"
+            if self._live_reserve:
+                # Keep exact-row primary observations apart from the legacy sparse cache.
+                cache_key += ":exact"
 
             # Try cache first
             # Only this coordinator writes decoded observations under station: keys.
@@ -628,11 +819,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(err, UpdateFailed):
                 raise err from None
             if isinstance(err, StaleObservationError):
-                raise UpdateFailed(
-                    translation_domain=DOMAIN,
-                    translation_key="station_observations_stale",
-                    translation_placeholders={"age_minutes": str(err.age_minutes)},
-                ) from None
+                raise _stale_station_failure(err) from None
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="observations_unavailable",

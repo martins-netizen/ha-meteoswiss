@@ -454,6 +454,12 @@ class MeteoSwissWeather(
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Explain an explicit forecast point without relabelling observations."""
         attributes = self._forecast_target.state_attributes()
+        observation = self.coordinator_data
+        if observation.get("observation_source") in ("ogd_station", "ogd_aggregate"):
+            attributes.update(
+                observation_source=observation["observation_source"],
+                measurement_time=observation.get("last_update"),
+            )
         source = self._station_condition_coordinator
         if source is not None and self._direct_condition() is None:
             condition = self._station_model_condition()

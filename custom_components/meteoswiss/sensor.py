@@ -601,6 +601,9 @@ class MeteoSwissSensor(MeteoSwissCoordinatorEntity[_CurrentCoordinator], SensorE
             "source_status": data.get("source_status"),
             "pending_rows": data.get("pending_rows", 0),
         }
+        source = data.get("observation_source")
+        if source in ("ogd_station", "ogd_aggregate") and self.coordinator.last_update_success:
+            attributes["observation_source"] = source
         if self.entity_description.key == SENSOR_APPARENT_TEMPERATURE:
             attributes.update(calculated=True, method="steadman_shade")
         if (

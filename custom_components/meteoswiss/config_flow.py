@@ -44,6 +44,7 @@ from .const import (
     CONF_POSTAL_CODE,
     CONF_STATION_ID,
     CONF_STATION_NAME,
+    CONF_UPDATE_INTERVAL,
     DATA_SOURCE_METEOSWISS,
     DATA_SOURCE_OPENMETEO,
     DEFAULT_API_TIMEOUT,
@@ -81,6 +82,7 @@ from .panel_temperature import (
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
+from .station_reserve import CONF_STATION_RESERVE_FALLBACK, CONF_STATION_RESERVE_SHADOW
 from .weather_data import weather_number
 
 WARNING_POSTCODE = re.compile(r"[1-9][0-9]{3}")
@@ -114,6 +116,17 @@ STATION_MAP_URLS = {
         "servizi-e-pubblicazioni/applicazioni/reti-di-misura.html"
     ),
 }
+
+
+def _reserve_options(entry: ConfigEntry) -> tuple[str, ...]:
+    """Offer live fallback only on the standard station schedule."""
+    interval = entry.options.get(
+        CONF_UPDATE_INTERVAL,
+        entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_SEC),
+    )
+    if interval == 600:
+        return CONF_STATION_RESERVE_SHADOW, CONF_STATION_RESERVE_FALLBACK
+    return (CONF_STATION_RESERVE_SHADOW,)
 
 
 def _has_matching_meteoswiss_entry(
@@ -825,6 +838,13 @@ class _SettingsFlowMixin(_LocationFlowMixin):
             return await self._settings_form(station_based, {"base": error})
         self._pending_data = data
         self._pending_options[CONF_POLLEN_STATION] = user_input[CONF_POLLEN_STATION]
+        if station_based:
+            for key in _reserve_options(entry):
+                if user_input.get(key, entry.options.get(key)) is True:
+                    self._pending_options[key] = True
+                else:
+                    self._pending_options.pop(key, None)
+
         return await self._settings_forecast_action(
             user_input["forecast_action"], station_based, user_input.get("query")
         )
@@ -883,6 +903,11 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         schema[
             vol.Required(CONF_POSTAL_CODE, default=values.get(CONF_POSTAL_CODE, ""))
         ] = str
+        if station_based:
+            for key in _reserve_options(entry):
+                schema[vol.Optional(
+                    key, default=self._settings_input.get(key, entry.options.get(key)) is True,
+                )] = BooleanSelector()
         schema.update(self._panel_settings_fields())
         labels = await self._forecast_labels()
         current = (

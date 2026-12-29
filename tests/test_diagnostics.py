@@ -152,7 +152,7 @@ async def test_diagnostics_report_meteoswiss_location_sources(hass) -> None:
 async def test_diagnostics_report_openmeteo_location_sources(hass) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={CONF_LATITUDE: 46.2, CONF_LONGITUDE: 6.1},
+        data={CONF_LATITUDE: 46.200137, CONF_LONGITUDE: 6.100273},
     )
     entry.runtime_data = MeteoSwissRuntimeData(
         coordinator=None, data_source=DATA_SOURCE_OPENMETEO, session=None
@@ -168,9 +168,12 @@ async def test_diagnostics_report_openmeteo_location_sources(hass) -> None:
         "measured_pollen": "meteoswiss_pollen_station",
     }
 
+    # Distinct test values avoid accidental matches in release numbers.
+    assert diagnostics["config_entry"]["data"][CONF_LATITUDE] == REDACTED
+    assert diagnostics["config_entry"]["data"][CONF_LONGITUDE] == REDACTED
     rendered = repr(diagnostics)
-    assert "46.2" not in rendered
-    assert "6.1" not in rendered
+    assert "46.200137" not in rendered
+    assert "6.100273" not in rendered
 
 
 @pytest.mark.parametrize(
