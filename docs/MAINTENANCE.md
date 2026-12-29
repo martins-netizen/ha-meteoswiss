@@ -35,7 +35,7 @@ follows solely from this promotion; documentation changes no HA installation.
 3. Follow the [local compatibility checks](../DEVELOPMENT.md#local-compatibility-checks)
    in separate environments for `requirements_test_min.txt` and
    `requirements_test.txt`. Each must pair HA with the matching official test
-   package. Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.3`.
+   package. Verify both `HA 2026.12.2 (minimum)` and `HA 2026.12.4`.
    Apply the Python/pip bootstrap,
    hash-checked generated lockfiles, `pip check`, certifi constraint,
    installed-version check and offline uv policy before

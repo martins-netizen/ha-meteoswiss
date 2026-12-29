@@ -91,7 +91,7 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 **Update Home Assistant Core to 2026.12.2 or newer** for the
 [JSON security fix](https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/),
 even if you keep your existing MeteoSwiss release. The minimum and current
-[CI environments](DEVELOPMENT.md#supported-home-assistant-versions) test 2026.12.2 and 2026.12.3 respectively.
+[CI environments](DEVELOPMENT.md#supported-home-assistant-versions) test 2026.12.2 and 2026.12.4 respectively.
 
 On supported HA, open **Settings → Marketplace**, search **MeteoSwiss** and
 check **martins-netizen/ha-meteoswiss**. Existing HACS installations migrate

@@ -1,6 +1,7 @@
 # CI-only floor; keep the supported HA dependency pins unchanged.
 certifi>=2026.10.19
 
-# pytest-homeassistant 2026.12.2 and 2026.12.3 patch habluetooth.util.recover_adapter.
+# Both test packages still patch habluetooth.util.recover_adapter.
+# 2026.12.4 pins habluetooth 7.2.1 directly. The 2026.12.2 fixture needs this cap.
 # Revisit when both fixtures use the new API (home-assistant/core#199287).
 habluetooth<10

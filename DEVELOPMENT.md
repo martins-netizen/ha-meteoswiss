@@ -75,7 +75,7 @@ the uv policy before tests run. Prerelease package versions fail this check.
 These floors follow the [Python security announcement](https://discuss.python.org/t/information-for-python-users-regarding-emudhra-emsign-ca-certificate-security-incident/109576).
 
 The minimum fixture uses **HA 2026.12.2** and the current fixture uses
-**HA 2026.12.3**. The two environments have separate hash locks.
+**HA 2026.12.4**. The two environments have separate hash locks.
 Each uses the corresponding official **pytest-homeassistant** release and the uv version pinned by that Core release. The installed check
 requires **uv 0.13.4 or newer** in both jobs. The compatibility job sets
 [`UV_OFFLINE=true`](https://docs.astral.sh/uv/reference/environment/#uv_offline)
@@ -124,13 +124,13 @@ python scripts/check_ci_security.py bootstrap
   trap 'rm -rf -- "$RUNNER_TEMP"' EXIT
   export GITHUB_STEP_SUMMARY="$RUNNER_TEMP/coverage.md"
   HA_VERSION=2026.12.2 LOCKFILE=requirements_test_min.txt bash .github/ha-isolation/run.sh minimum
-  HA_VERSION=2026.12.3 LOCKFILE=requirements_test.txt bash .github/ha-isolation/run.sh current
+  HA_VERSION=2026.12.4 LOCKFILE=requirements_test.txt bash .github/ha-isolation/run.sh current
   cat "$GITHUB_STEP_SUMMARY"
 )
 ```
 
 The official test package version must match HA. The plugin registers itself.
-[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.12.3/packages/pytest-homeassistant)
+[`home-assistant/core` test package](https://github.com/home-assistant/core/tree/2026.12.4/packages/pytest-homeassistant)
 `tests/ha_helpers.py` supplies configuration-entry, clock and Recorder helpers.
 `pytest.ini` disables the separate respx plugin so
 HA can install its httpx alias first, and sets function-scoped asyncio fixtures.
@@ -187,14 +187,21 @@ identity is excluded from deletion by blocking confirmation of the plan.
 Keep the current CI fixture on the latest stable Home Assistant Core release
 when preparing a MeteoSwiss release. Pair Core with its matching official test
 package and regenerate the universal hash lock from the fixture input. The
-[2026.12.3 release](https://github.com/home-assistant/core/releases/tag/2026.12.3)
-and [test-package source](https://github.com/home-assistant/core/tree/2026.12.3/packages/pytest-homeassistant)
+[2026.12.4 release](https://github.com/home-assistant/core/releases/tag/2026.12.4)
+and [test-package source](https://github.com/home-assistant/core/tree/2026.12.4/packages/pytest-homeassistant)
 define the current pair. Keep the minimum fixture at 2026.12.2 when updating
 the current fixture independently.
 
+[Core #199302](https://github.com/home-assistant/core/pull/199302) moved the
+Bluetooth pins into the test package's base dependencies. The 2026.12.4
+fixture requires `habluetooth==7.2.1` and `bluetooth-auto-recovery==1.6.4`.
+The minimum fixture keeps 9.0.0 and 1.7.2 respectively. Keep the shared
+`habluetooth<10` constraint while the minimum fixture still patches
+`habluetooth.util.recover_adapter` without pinning habluetooth directly.
+
 The existing two-environment security, graph, translation, regression, coverage,
 universal-lock and advisory checks remain required. The aggregate `tests`
-check requires both `HA 2026.12.2 (minimum)` and `HA 2026.12.3`. New operator
+check requires both `HA 2026.12.2 (minimum)` and `HA 2026.12.4`. New operator
 helpers must verify both exact names on the reviewed head.
 Frozen publishers and release-specific evidence retain their original commit,
 workflow names and checks; do not rewrite them to publish a different source.

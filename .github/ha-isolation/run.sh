@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ $# == 1 && ${UV_OFFLINE:-} == true ]] || exit 2
 case "$1:${HA_VERSION:-}:${LOCKFILE:-}" in
-    minimum:2026.12.2:requirements_test_min.txt|current:2026.12.3:requirements_test.txt) ;;
+    minimum:2026.12.2:requirements_test_min.txt|current:2026.12.4:requirements_test.txt) ;;
     *) exit 2 ;;
 esac
 root=$(mktemp -d "${RUNNER_TEMP:?}/ha-isolation.XXXXXXXX")
