@@ -17,10 +17,10 @@ The [8.6.0 guide](docs/RELEASE_8.6.0.md) explains how to enable **Apparent
 temperature in the shade** and check when your station last measured
 the weather.
 
-**[8.6.1b1 beta guide](docs/RELEASE_8.6.1b1.md)** — If your station file
-stops updating, you can opt in to a second official MeteoSwiss publication
-for the same station. Existing charts and automations can receive these
-readings. Both experimental options are off by default.
+**[8.6.1b2 beta guide](docs/RELEASE_8.6.1b2.md)** — If both official
+station files fall behind, you can choose to use a newer temperature
+from the MeteoSwiss app. Your existing charts and automations receive
+the reading. Updating from 8.6.1b1 leaves app temperature off.
 
 **Planning when to use solar power?** Plot hourly production forecasts
 for today and the next four days without a production meter. You can also
@@ -89,7 +89,7 @@ before deletion. Accepted b3 cleanup and b5/b6/b7 reports stay complete.
 
 | Package | Required HA Core |
 |---|---|
-| 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
+| 8.6.1b2, 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0, 8.5.0b1 and the development branch | 2026.12.2 or newer |
 | 8.4.2 series, 8.4.1, 8.4.0 series, 8.3.6, 8.3.6b1, 8.3.5 and 8.3.5b1–b7 | 2026.11.0 or newer |
 | Earlier stable 8.3.4 | 2026.8.3 or newer |
 

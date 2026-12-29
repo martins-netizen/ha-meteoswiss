@@ -1,5 +1,16 @@
 # Changelog
 
+## [8.6.1b2] — second beta
+
+- If both official station files fall behind, you can use a newer
+  temperature from the MeteoSwiss app for the same station. Check the
+  source and measurement time on your existing temperature sensor.
+- One menu replaces the two backup switches. Your existing choice carries
+  over. App temperature stays off until you choose it.
+- Wind, humidity and rain keep their own official sources and times.
+
+[How to enable app temperature, check readings and turn it off](docs/RELEASE_8.6.1b2.md)
+
 ## [8.6.1b1] — first beta
 
 - If your station file falls behind, you can use newer readings for the

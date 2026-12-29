@@ -1,26 +1,27 @@
 # When your station temperature stops updating
 
-Development preview for 8.6.1b2. The [8.6.1b1 guide](RELEASE_8.6.1b1.md)
-describes the previous controls. Existing options never turn on the App
-source automatically. Installing this change does not fill earlier gaps.
+[Install 8.6.1b2 or restore the previous version](RELEASE_8.6.1b2.md).
+The [8.6.1b1 guide](RELEASE_8.6.1b1.md) describes the previous switches.
+Updating keeps your existing choice and leaves app temperature off.
+Earlier gaps in history stay visible.
 
 ## Choose a source
 
 For a MeteoSwiss station on the ten-minute schedule, open **Configure**
-and select the station reserve mode. Keep the last option off unless you
-want App observations to feed your existing temperature sensor and its
-automations.
+and look for **Backup for station observations (experimental)**.
+The two options that use backup readings also feed your existing charts
+and automations.
 
 | Mode | What Home Assistant uses |
 | --- | --- |
 | Off (default) | The individual station file. |
-| Compare OGD only | The station file. Diagnostics compare the official all-station file when the station is late. |
-| Use the OGD reserve | The station file first, then a newer usable observation from the official all-station file. Both switches on in b1 select this mode. |
-| OGD reserve and App temperature | The same OGD checks, then an optional temperature from the App if both publications are behind or missing. |
+| Compare the OGD backup only | The station file. Diagnostics compare the official all-station file when the station is late. |
+| Use the OGD backup | The station file first, then a newer usable observation from the official all-station file. This is what you get if both switches were on in 8.6.1b1. |
+| Use the OGD backup and app temperature if needed | The same OGD checks, then a newer temperature from the app if both publications are behind or missing. |
 
-Return to the third choice to stop App temperature requests. Choose Off to
-stop both reserves. These settings have no effect on forecast, PV or warning
-requests.
+Choose **Use the OGD backup** to stop app temperature requests or **Off**
+to stop both backups. These settings have no effect on forecast, PV or
+warning requests.
 
 ## What you will see
 
