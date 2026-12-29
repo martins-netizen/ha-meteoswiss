@@ -107,8 +107,7 @@
           "panel_temperature_height": "Module height above ground (m)",
           "panel_temperature_ventilated": "Free airflow behind modules",
           "panel_temperature_loss_percent": "Remaining system losses (%)",
-          "station_reserve_shadow": "Compare official OGD reserve (experimental)",
-          "station_reserve_fallback": "Use the official OGD reserve for live readings (experimental)"
+          "station_reserve_mode": "Backup for station observations (experimental)"
         },
         "data_description": {
           "station_id": "Find a station on the [official SwissMetNet map]({station_map_url}). Existing entities keep their history and receive new measurements from this station. Its weather symbol comes from MeteoSwiss ICON via Open-Meteo. The Home Assistant location supplies the base coordinates.",
@@ -133,8 +132,7 @@
           "panel_temperature_height": "Enter the average height of the modules above ground, greater than 0 and at most 500 m. This helps estimate wind at the panels.",
           "panel_temperature_ventilated": "Leave on for open racks. Turn off if the roof or mounting restricts airflow behind the panels.",
           "panel_temperature_loss_percent": "Required with temperature correction. This value replaces system losses. Include inverter and cable losses, but exclude temperature and any shading already modelled (0–100%).",
-          "station_reserve_shadow": "At regular ten-minute checks, compare delayed station data with the official all-station file. With comparison alone, existing measurements and automations stay unchanged.",
-          "station_reserve_fallback": "When station data are delayed or missing, use newer readings from the official all-station file. The readings feed your existing station sensors and everything that uses them, including charts and automations. This option takes priority over comparison mode."
+          "station_reserve_mode": "The station file is checked first. The OGD file for all stations can supply newer readings if needed. Comparison alone leaves readings unchanged. The last option also checks the MeteoSwiss app when both OGD sources lag. Only the temperature can come from the app. Charts and automations use the selected readings."
         }
       },
       "settings_confirm": {
@@ -199,8 +197,7 @@
           "panel_temperature_height": "Module height above ground (m)",
           "panel_temperature_ventilated": "Free airflow behind modules",
           "panel_temperature_loss_percent": "Remaining system losses (%)",
-          "station_reserve_shadow": "Compare official OGD reserve (experimental)",
-          "station_reserve_fallback": "Use the official OGD reserve for live readings (experimental)"
+          "station_reserve_mode": "Backup for station observations (experimental)"
         },
         "data_description": {
           "station_id": "Find a station on the [official SwissMetNet map]({station_map_url}). Existing entities keep their history and receive new measurements from this station. Its weather symbol comes from MeteoSwiss ICON via Open-Meteo. The Home Assistant location supplies the base coordinates.",
@@ -225,8 +222,7 @@
           "panel_temperature_height": "Enter the average height of the modules above ground, greater than 0 and at most 500 m. This helps estimate wind at the panels.",
           "panel_temperature_ventilated": "Leave on for open racks. Turn off if the roof or mounting restricts airflow behind the panels.",
           "panel_temperature_loss_percent": "Required with temperature correction. This value replaces system losses. Include inverter and cable losses, but exclude temperature and any shading already modelled (0–100%).",
-          "station_reserve_shadow": "At regular ten-minute checks, compare delayed station data with the official all-station file. With comparison alone, existing measurements and automations stay unchanged.",
-          "station_reserve_fallback": "When station data are delayed or missing, use newer readings from the official all-station file. The readings feed your existing station sensors and everything that uses them, including charts and automations. This option takes priority over comparison mode."
+          "station_reserve_mode": "The station file is checked first. The OGD file for all stations can supply newer readings if needed. Comparison alone leaves readings unchanged. The last option also checks the MeteoSwiss app when both OGD sources lag. Only the temperature can come from the app. Charts and automations use the selected readings."
         }
       },
       "forecast_search": {
@@ -554,6 +550,14 @@
         "keep": "Keep the current location",
         "search": "Search by postcode, place or point of interest",
         "base": "Use the base coordinates again"
+      }
+    },
+    "station_reserve_mode": {
+      "options": {
+        "off": "Off",
+        "compare": "Compare the OGD backup only",
+        "ogd": "Use the OGD backup",
+        "ogd_app": "Use the OGD backup and app temperature if needed"
       }
     }
   },

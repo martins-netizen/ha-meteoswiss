@@ -69,12 +69,17 @@ from .runtime_data import MeteoSwissConfigEntry, MeteoSwissRuntimeData
 from .http import OGD_HOST, async_get_bytes
 from .station_reserve import (
     AGGREGATE_URL,
+    APP_HOST,
+    APP_URL,
+    CONF_STATION_RESERVE_APP_TEMPERATURE,
+    MAX_APP_BYTES,
     CONF_STATION_RESERVE_FALLBACK,
     CONF_STATION_RESERVE_SHADOW,
     MAX_AGGREGATE_BYTES,
     AggregateReading,
     SharedAggregate,
     parse_aggregate,
+    parse_app_temperatures,
 )
 from .weather_data import weather_number
 
@@ -230,6 +235,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
             if not reserve_fallback:
                 reserve_task = create_reserve_task
 
+        app_reserve: SharedAggregate | None = None
+        if reserve_fallback and entry.options.get(CONF_STATION_RESERVE_APP_TEMPERATURE) is True:
+            async def fetch_app() -> dict[str, AggregateReading]:
+                body = await async_get_bytes(
+                    shared_session, APP_URL, host=APP_HOST, max_bytes=MAX_APP_BYTES,
+                )
+                return await hass.async_add_executor_job(parse_app_temperatures, body)
+
+            app_reserve = hass.data[DOMAIN].setdefault(
+                "station_reserve_app", SharedAggregate(fetch_app)
+            )
+
         coordinator = MeteoSwissDataUpdateCoordinator(
             hass,
             station_id=station_id,
@@ -238,6 +255,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
             reserve=reserve,
             reserve_task=reserve_task,
             reserve_fallback=reserve_fallback,
+            app_reserve=app_reserve,
         )
         _LOGGER.debug("Using MeteoSwiss station observations")
         station_condition_coordinator = MeteoSwissStationConditionCoordinator(

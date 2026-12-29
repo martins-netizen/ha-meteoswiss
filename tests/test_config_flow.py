@@ -432,7 +432,7 @@ async def test_options_flow_preserves_entry_identity(
         result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "form"
     assert CONF_UPDATE_INTERVAL not in result["data_schema"]({})
-    assert "station_reserve_fallback" not in result["data_schema"]({})
+    assert "station_reserve_mode" not in result["data_schema"]({})
     assert result["data_schema"]({})[CONF_POLLEN_STATION] == (
         pollen_station or DEFAULT_POLLEN_STATION
     )
@@ -448,45 +448,36 @@ async def test_options_flow_preserves_entry_identity(
     assert entry.unique_id == "meteoswiss:klo:8302"
 
 
-@pytest.mark.parametrize("initial,requested", [(False, True), (True, False)])
-async def test_station_reserve_shadow_option(hass, enable_custom_integrations, initial, requested):
-    """The experimental opt-in belongs to the existing config entry."""
-    from custom_components.meteoswiss.station_reserve import CONF_STATION_RESERVE_SHADOW
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={CONF_STATION_ID: "klo", CONF_POSTAL_CODE: "8302"},
-        options={CONF_STATION_RESERVE_SHADOW: True} if initial else {},
-    )
-    entry.add_to_hass(hass)
-    with patch.object(MeteoSwissOptionsFlow, "_load_stations", return_value=STATIONS):
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["data_schema"]({})[CONF_STATION_RESERVE_SHADOW] is initial
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_STATION_RESERVE_SHADOW: requested},
-    )
-    result = await finish_forecast(hass, result)
-    assert result["type"] == "create_entry"
-    assert entry.options.get(CONF_STATION_RESERVE_SHADOW, False) is requested
-    assert "station_reserve_fallback" not in entry.options
+_MODE = "station_reserve_mode"
+_COMPARE = "station_reserve_shadow"
+_LIVE = "station_reserve_fallback"
+_APP = "station_reserve_app_temperature"
 
 
 @pytest.mark.parametrize("reconfigure", [False, True])
-@pytest.mark.parametrize("initial", [False, True])
-@pytest.mark.parametrize("compare", [False, True])
-async def test_live_fallback_requires_a_separate_opt_in(
-    hass, enable_custom_integrations, reconfigure, initial, compare
+@pytest.mark.parametrize(
+    "initial, default, requested, saved",
+    [
+        ({}, "off", "compare", {_COMPARE}),
+        ({_COMPARE: True}, "compare", "off", set()),
+        ({_LIVE: True}, "ogd", "ogd_app", {_LIVE, _APP}),
+        ({_LIVE: True, _COMPARE: True}, "ogd", None, {_LIVE}),
+        ({_LIVE: True, _APP: True}, "ogd_app", None, {_LIVE, _APP}),
+        ({_LIVE: True, _APP: True}, "ogd_app", "ogd", {_LIVE}),
+        ({_LIVE: True, _APP: True}, "ogd_app", "compare", {_COMPARE}),
+        ({_LIVE: True, _APP: True}, "ogd_app", "off", set()),
+        ({_LIVE: True, _APP: "true"}, "ogd", None, {_LIVE}),
+        ({_APP: True}, "off", "ogd", {_LIVE}),
+    ],
+)
+async def test_station_reserve_mode_and_app_consent(
+    hass, enable_custom_integrations, reconfigure, initial, default, requested, saved
 ):
-    """Toggling the live option preserves the independent comparison preference."""
-    key = "station_reserve_fallback"
-    shadow = "station_reserve_shadow"
+    """An explicit App choice is required, even with both b1 switches on."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={**MS_INPUT, CONF_UPDATE_INTERVAL: 900},
-        options={
-            CONF_UPDATE_INTERVAL: 600,
-            **({key: True} if initial else {}),
-            **({shadow: True} if compare else {}),
-        },
+        options={CONF_UPDATE_INTERVAL: 600, **initial},
         unique_id="meteoswiss:klo:8302",
     )
     entry.add_to_hass(hass)
@@ -502,17 +493,47 @@ async def test_live_fallback_requires_a_separate_opt_in(
         else:
             manager = hass.config_entries.options
             result = await manager.async_init(entry.entry_id)
-        defaults = result["data_schema"]({})
-        assert defaults[key] is initial and defaults[shadow] is compare
-        result = await manager.async_configure(result["flow_id"], {key: not initial})
+        schema = result["data_schema"]
+        defaults = schema({})
+        assert defaults[_MODE] == default
+        assert not {_COMPARE, _LIVE, _APP}.intersection(defaults)
+        with pytest.raises(vol.Invalid):
+            schema({_MODE: "app_only"})
+        with pytest.raises(vol.Invalid):
+            schema({_APP: True})
+        values = {_MODE: requested} if requested is not None else {}
+        result = await manager.async_configure(result["flow_id"], values)
     assert result["type"] == ("abort" if reconfigure else "create_entry")
     if reconfigure:
         assert result["reason"] == "reconfigure_successful"
-    assert entry.options.get(key, False) is not initial
-    assert entry.options.get(shadow, False) is compare
+    assert _MODE not in entry.options
+    assert {k: entry.options[k] for k in (_COMPARE, _LIVE, _APP) if k in entry.options} == {
+        k: True for k in saved
+    }
     assert entry.options[CONF_UPDATE_INTERVAL] == 600
     assert entry.unique_id == "meteoswiss:klo:8302"
     assert entry.data == {**MS_INPUT, CONF_UPDATE_INTERVAL: 900}
+
+
+async def test_app_choice_is_staged_until_settings_are_valid(
+    hass, enable_custom_integrations
+):
+    entry = MockConfigEntry(domain=DOMAIN, data=MS_INPUT)
+    entry.add_to_hass(hass)
+    with patch.object(MeteoSwissOptionsFlow, "_load_stations", return_value=[]):
+        manager = hass.config_entries.options
+        form = await manager.async_init(entry.entry_id)
+        retry = await manager.async_configure(
+            form["flow_id"], {_MODE: "ogd_app", CONF_POSTAL_CODE: "0"}
+        )
+        assert retry["errors"][CONF_POSTAL_CODE] == "invalid_postal_code"
+        assert retry["data_schema"]({})[_MODE] == "ogd_app"
+        assert _APP not in entry.options
+        result = await manager.async_configure(
+            retry["flow_id"], {_MODE: "off", CONF_POSTAL_CODE: "8302"}
+        )
+        assert result["type"] == "create_entry"
+        assert _APP not in entry.options and _LIVE not in entry.options
 
 
 async def test_no_station_reserve_for_modelled_weather(hass, enable_custom_integrations):
@@ -523,8 +544,9 @@ async def test_no_station_reserve_for_modelled_weather(hass, enable_custom_integ
     entry.add_to_hass(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     defaults = result["data_schema"]({})
-    assert "station_reserve_fallback" not in defaults
-    assert "station_reserve_shadow" not in defaults
+    assert not {_MODE, _COMPARE, _LIVE, _APP}.intersection(defaults)
+    with pytest.raises(vol.Invalid):
+        result["data_schema"]({_MODE: "ogd_app"})
 
 
 @pytest.mark.parametrize(

@@ -19,6 +19,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from . import app_temperature as app_temp
 from .alerts import MeteoSwissAlertsAPI, WeatherAlert
 from .cache import get_current_weather_cache, get_forecast_cache
 from .const import (
@@ -151,11 +152,15 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         *,
         reserve: SharedAggregate | None = None,
         reserve_fallback: bool = False,
+        app_reserve: SharedAggregate | None = None,
         reserve_task: Callable[[Coroutine[Any, Any, None]], Any] | None = None,
     ) -> None:
         """Initialize."""
         self._reserve = reserve
         self._live_reserve = reserve if reserve_fallback and update_interval == _STATION_PERIOD else None
+        self._temperature_floor = 0
+        self._ogd_floor = 0
+        self._app_reserve = app_reserve if self._live_reserve else None
         self._reserve_task = None if self._live_reserve is not None else reserve_task
         self._first_read = True
         self._scheduled_task: asyncio.Task[Any] | None = None
@@ -630,9 +635,20 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_live_observation(
         self, expires: float, reserve: SharedAggregate,
     ) -> dict[str, Any]:
-        """Publish one validated station row, choosing the source before notifying HA."""
+        """Finish all eligible source choices before publishing to HA."""
         can_fetch = self._first_read or self._scheduled_task is asyncio.current_task()
         self._first_read = False
+        if self._app_reserve is not None:
+            return await self._async_with_app(expires, reserve, self._app_reserve, can_fetch)
+        row = await self._async_pick_ogd(expires, reserve, can_fetch)
+        if row is self.data:
+            return row
+        return self._live_row(row, app_temp.stamp(row), app_temp.lifetime(row))
+
+    async def _async_pick_ogd(
+        self, expires: float, reserve: SharedAggregate, can_fetch: bool,
+    ) -> dict[str, Any]:
+        """Choose the newest usable OGD station row, independent of the App."""
         primary: dict[str, Any] = {}
         failure = UpdateFailed(translation_domain=DOMAIN, translation_key="observations_unavailable")
         try:
@@ -646,8 +662,9 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if stamp is not None and (stamp.timestamp() % _STATION_PERIOD or stamp.timestamp() > now):
             stamp = None
         previous: dict[str, Any] = self.data or {}
-        last = forecast_datetime(previous.get("last_update"))
-        floor = last.timestamp() if last is not None else 0
+        if previous.get("observation_source") == app_temp.APP_SOURCE:
+            previous = {}
+        floor = max(app_temp.stamp(previous), self._ogd_floor)
         # A manual refresh can use the existing row, but must never start a probe.
         if can_fetch and (stamp is None or stamp.timestamp() < target):
             reading = await reserve.read(target, self.station_id)
@@ -660,7 +677,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 and PARAM_TEMPERATURE in dict(candidate.values)
                 and now - candidate.timestamp < RESERVE_MAX_AGE
             ):
-                if candidate.timestamp == floor:
+                if previous and candidate.timestamp == floor:
                     # A repeated slot may not relabel or overwrite the last measurement.
                     return previous
                 row = self._parse_csv_row(candidate.as_station_row())
@@ -668,20 +685,67 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if PARAM_DEW_POINT not in dict(candidate.values):
                     row[SENSOR_DEW_POINT] = None
                 row.update(observation_source="ogd_aggregate", source_status="current", pending_rows=0)
-                return self._live_row(row, candidate.timestamp, RESERVE_MAX_AGE)
+                return row
 
         # At identical timestamps prefer the individual station file again.
         if (
             stamp is not None and stamp.timestamp() >= floor
             and 0 <= now - stamp.timestamp() < 3600
         ):
-            return self._live_row(
-                {**primary, "observation_source": "ogd_station"}, stamp.timestamp(), 3600
-            )
+            return {**primary, "observation_source": "ogd_station"}
         if previous.get("observation_source") == "ogd_aggregate" and 0 <= now - floor < RESERVE_MAX_AGE:
             # Retain a still-valid observation without renewing its lifetime.
             return previous
         raise failure
+
+    async def _async_with_app(
+        self, expires: float, reserve: SharedAggregate, app: SharedAggregate, can_fetch: bool,
+    ) -> dict[str, Any]:
+        """Keep separate observation times and deadlines for OGD and App data."""
+        failure = UpdateFailed(translation_domain=DOMAIN, translation_key="observations_unavailable")
+        target = latest_due_target(datetime.now(UTC).timestamp())
+        try:
+            selected = await self._async_pick_ogd(expires, reserve, can_fetch)
+        except UpdateFailed as err:
+            failure = err
+            selected = {}
+        previous = self.data or {}
+        # A previous App-only snapshot has no wind or rain to carry forward.
+        if not selected and previous.get("observation_source") in ("ogd_station", "ogd_aggregate"):
+            selected = previous
+        ogd = dict(selected)
+        ogd.pop("temperature_override", None)
+        ogd.pop("temperature_expired", None)
+        observed = app_temp.stamp(ogd)
+        saved = previous if previous.get("observation_source") == app_temp.APP_SOURCE else (
+            previous.get("temperature_override") or {}
+        )
+        # A fresh wind-only row should not evict an unexpired App observation.
+        measured = observed if ogd.get(SENSOR_TEMPERATURE) is not None else 0
+        floor = max(self._temperature_floor, measured)
+        now = datetime.now(UTC).timestamp()
+        if can_fetch and max(floor, observed) < target and latest_due_target(now) == target:
+            reading = await app.read(target, self.station_id)
+            now = datetime.now(UTC).timestamp()
+            if latest_due_target(now) == target:
+                saved = app_temp.app_row(reading, target, now, floor) or saved
+
+        result = app_temp.combine(ogd, saved, self._temperature_floor, now)
+        if not result:
+            raise failure
+        self._ogd_floor = max(self._ogd_floor, observed)
+        self._temperature_floor = max(floor, app_temp.stamp(result.get("temperature_override") or {}))
+        if result.get("observation_source") == app_temp.APP_SOURCE:
+            self._temperature_floor = app_temp.stamp(result)
+        return self._schedule_snapshot(result)
+
+    def _schedule_snapshot(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Schedule the first absolute deadline without moving the polling window."""
+        stamp = app_temp.stamp(row)
+        override = row.get("temperature_override")
+        if override and app_temp.stamp(override) + RESERVE_MAX_AGE < stamp + app_temp.lifetime(row):
+            return self._live_row(row, app_temp.stamp(override), RESERVE_MAX_AGE)
+        return self._live_row(row, stamp, app_temp.lifetime(row))
 
     def _live_row(self, row: dict[str, Any], stamp: float, max_age: int) -> dict[str, Any]:
         """Expire opt-in measurements at their original UTC deadline, even between polls."""
@@ -694,6 +758,17 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         def expire(_now: datetime) -> None:
             self._cancel_expiry = None
             if self.data is row:
+                if override := row.get("temperature_override"):
+                    ogd = dict(row)
+                    del ogd["temperature_override"]
+                    remaining = app_temp.combine(
+                        ogd, override, self._temperature_floor, max(_now.timestamp(), stamp + max_age),
+                    )
+                    if remaining:
+                        # async_set_updated_data would reset the regular station timer.
+                        self.data = self._schedule_snapshot(remaining)
+                        self.async_update_listeners()
+                        return
                 age = _now - datetime.fromtimestamp(stamp, UTC)
                 self.async_set_update_error(_stale_station_failure(StaleObservationError(age)))
 

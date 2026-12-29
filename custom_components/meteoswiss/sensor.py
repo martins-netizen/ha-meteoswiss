@@ -35,6 +35,7 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from .app_temperature import APP_SOURCE
 from .apparent_temperature import calculate_apparent_temperature
 from .cache import get_all_cache_stats
 from .diagnostic_lifecycle import async_register_shared_diagnostics
@@ -573,9 +574,32 @@ class MeteoSwissSensor(MeteoSwissCoordinatorEntity[_CurrentCoordinator], SensorE
             self._attr_attribution = f"Calculated locally (Steadman, shade). {self._attr_attribution}"
         self._set_current_value()
 
+    def _current_reading(self) -> dict[str, Any] | None:
+        """Keep the selected value and its measurement metadata together."""
+        data = self.coordinator.data or {}
+        key = self.entity_description.key
+        if data.get("temperature_expired") and key in (
+            SENSOR_TEMPERATURE, SENSOR_APPARENT_TEMPERATURE,
+        ):
+            return None
+        if key == SENSOR_TEMPERATURE:
+            reading: dict[str, Any] = data.get("temperature_override", data)
+            return reading
+        if data.get("observation_source") == APP_SOURCE:
+            return None
+        if key == SENSOR_APPARENT_TEMPERATURE and "temperature_override" in data:
+            # A newer temperature has no matching wind and humidity yet.
+            return None
+        return data
+
+    @property
+    def available(self) -> bool:
+        """An App temperature cannot supply an unrelated measurement."""
+        return super().available and self._current_reading() is not None
+
     def _set_current_value(self) -> None:
         """Read one snapshot on setup and each update, including partial rows."""
-        data = self.coordinator.data or {}
+        data = self._current_reading() or {}
         if self.entity_description.key == SENSOR_APPARENT_TEMPERATURE:
             self._attr_native_value = calculate_apparent_temperature(
                 data.get(SENSOR_TEMPERATURE),
@@ -595,14 +619,19 @@ class MeteoSwissSensor(MeteoSwissCoordinatorEntity[_CurrentCoordinator], SensorE
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose the selected observation time and source status for diagnosis."""
-        data = self.coordinator.data or {}
+        data = self._current_reading()
+        if data is None:
+            return {}
+        source = data.get("observation_source")
         attributes = {
             "measurement_time": data.get("last_update"),
-            "source_status": data.get("source_status"),
+            "source_status": "current" if source == APP_SOURCE else data.get("source_status"),
             "pending_rows": data.get("pending_rows", 0),
         }
-        source = data.get("observation_source")
-        if source in ("ogd_station", "ogd_aggregate") and self.coordinator.last_update_success:
+        if (
+            source in ("ogd_station", "ogd_aggregate", APP_SOURCE)
+            and self.coordinator.last_update_success
+        ):
             attributes["observation_source"] = source
         if self.entity_description.key == SENSOR_APPARENT_TEMPERATURE:
             attributes.update(calculated=True, method="steadman_shade")

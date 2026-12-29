@@ -9,6 +9,7 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 
 | What you see | What to check first |
 |---|---|
+| I am testing the development version | [Choose a reserve source and check the temperature timestamp](STATION_TEMPERATURE_RESERVE.md). |
 | My station file has stopped updating | With [8.6.1b1](RELEASE_8.6.1b1.md) and a ten-minute interval, you can compare or use a second official MeteoSwiss file. Check the measurement time before using a value. |
 | I cannot find the apparent temperature | Check that you installed [8.6.0](RELEASE_8.6.0.md) or later. Show disabled entities on your current weather device and enable **Apparent temperature in the shade**. |
 | One value is `unknown` | Does that station/provider supply it? Check measurement time; do not replace a missing value with zero. |

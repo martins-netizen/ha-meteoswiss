@@ -1,8 +1,8 @@
 """Optional comparison or live use of the official all-station OGD publication.
 
 Only the explicitly enabled live mode may publish a replacement row.
-The App is intentionally not a runtime source: its station endpoint has no
-documented stability/usage contract for this integration.
+The optional App file can supply newer temperatures only after both official
+OGD sources were considered. Its station schema can change without notice.
 """
 
 from __future__ import annotations
@@ -22,6 +22,10 @@ from .weather_data import weather_number
 
 CONF_STATION_RESERVE_SHADOW = "station_reserve_shadow"
 CONF_STATION_RESERVE_FALLBACK = "station_reserve_fallback"
+CONF_STATION_RESERVE_APP_TEMPERATURE = "station_reserve_app_temperature"
+APP_HOST = "s3-eu-central-1.amazonaws.com"
+APP_URL = f"https://{APP_HOST}/app-prod-static-fra.meteoswiss-app.ch/v1/currentWeather.json"
+MAX_APP_BYTES = 2 * 1024 * 1024
 AGGREGATE_URL = "https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv"
 MAX_AGGREGATE_BYTES = 256 * 1024
 PERIOD = 600
@@ -125,10 +129,13 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
-    """Offline prototype only; no live App endpoint is used by this integration."""
-    if len(body) > 2 * 1024 * 1024:
+    """Parse explicitly timestamped temperatures for exact station IDs only."""
+    if len(body) > MAX_APP_BYTES:
         raise ValueError("App budget exceeded")
-    document = json.loads(body, object_pairs_hook=_unique_json_object)
+    try:
+        document = json.loads(body, object_pairs_hook=_unique_json_object)
+    except RecursionError as err:
+        raise ValueError("App JSON nesting too deep") from err
     data = document.get("data") if isinstance(document, dict) else None
     if not isinstance(data, dict):
         raise ValueError("Invalid App station schema")
@@ -137,9 +144,9 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
         if not re.fullmatch(r"[A-Z0-9]{3}", code) or not isinstance(row, dict):
             continue
         ms, raw = row.get("smnTime"), row.get("temperature")
-        if type(ms) is not int or ms <= 0 or ms % (PERIOD * 1000):
+        if type(ms) is not int or not 0 < ms < 253402300800000 or ms % (PERIOD * 1000):
             continue
-        temperature = weather_number(raw, -70, 65) if type(raw) in (int, float) else None
+        temperature = float(raw) if type(raw) in (int, float) and -70 <= raw <= 65 else None
         if temperature is not None:
             readings[code] = AggregateReading(ms // 1000, (("tre200s0", temperature),))
     return readings
