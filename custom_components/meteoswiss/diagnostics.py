@@ -28,6 +28,7 @@ from .const import (
 )
 from .forecast_location_config import resolve_forecast_target
 from .runtime_data import MeteoSwissConfigEntry
+from .station_reserve import latest_due_target
 from .stations_map import get_stations_map
 from .version import __version__
 from .weather_data import forecast_datetime, weather_number
@@ -139,10 +140,24 @@ def _coordinator_diagnostics(
         "waiting", "primary_current", "no_newer_valid_candidate", "newer_candidate",
         "reserve_unavailable",
     }:
-        diagnostics["station_reserve_shadow"] = {"status": shadow["status"]}
-        timestamp = _safe_timestamp(shadow.get("measurement_time"))
-        if timestamp is not None:
-            diagnostics["station_reserve_shadow"]["measurement_time"] = timestamp
+        summary: dict[str, Any] = {"status": shadow["status"]}
+        diagnostics["station_reserve_shadow"] = summary
+        for key in ("target_time", "comparison_time", "primary_measurement_time", "measurement_time"):
+            timestamp = _safe_timestamp(shadow.get(key))
+            if timestamp is not None:
+                summary[key] = timestamp
+        target = forecast_datetime(summary.get("target_time"))
+        comparison = forecast_datetime(summary.get("comparison_time"))
+        now = datetime.now(UTC)
+        # A previous outcome must not look like a new comparison after a skipped
+        # poll. This is about the completed slot, not the age of its candidate.
+        summary["comparison_current"] = (
+            target is not None
+            and comparison is not None
+            and target.timestamp() == latest_due_target(now.timestamp())
+            and target.timestamp() == latest_due_target(comparison.timestamp())
+            and comparison <= now
+        )
         fields = shadow.get("measured_fields")
         if type(fields) is int and 0 < fields <= 12:
             diagnostics["station_reserve_shadow"]["measured_fields"] = fields

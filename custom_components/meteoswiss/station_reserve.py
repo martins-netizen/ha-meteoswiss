@@ -144,9 +144,14 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
     return readings
 
 
+def latest_due_target(now: float) -> int:
+    """Observation expected since the earliest allowed start of the current poll."""
+    return int((now - POLL_PHASE + 5) // PERIOD) * PERIOD
+
+
 def aligned_target(start: float) -> int | None:
     """Target the expected observation for a regular x9:10 polling window."""
-    target = int((start - POLL_PHASE + 5) // PERIOD) * PERIOD
+    target = latest_due_target(start)
     return target if -5 <= start - target - POLL_PHASE <= 15 else None
 
 

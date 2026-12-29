@@ -551,11 +551,23 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._reserve_previous = max(
                 int(primary.timestamp()), self._reserve_previous or 0
             )
-            self.reserve_shadow = {"status": "primary_current"}
+            self._record_reserve_result(target, primary, "primary_current")
             return
         # Entry owns this work: do not delay HA publication or extend its polling
         # interval. The scheduler remains entirely under DataUpdateCoordinator.
         self._reserve_task(self._async_compare_reserve(target, primary))
+
+    def _record_reserve_result(
+        self, target: int, primary: datetime | None, status: str, **metadata: Any
+    ) -> None:
+        """Record the evaluated slot, not an assertion of current sensor freshness."""
+        self.reserve_shadow = {
+            "status": status,
+            "target_time": datetime.fromtimestamp(target, UTC).isoformat(),
+            "comparison_time": datetime.now(UTC).isoformat(),
+            "primary_measurement_time": primary.isoformat() if primary is not None else None,
+            **metadata,
+        }
 
     async def _async_compare_reserve(
         self, target: int, primary: datetime | None
@@ -573,20 +585,20 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             target=target, now=now,
         )
         if candidate is None:
-            self.reserve_shadow = {
-                "status": "reserve_unavailable" if self._reserve.failed
+            self._record_reserve_result(
+                target, primary, "reserve_unavailable" if self._reserve.failed
                 else "no_newer_valid_candidate",
-            }
+            )
             return
         # The exact same normalization is used for compatible measured fields,
         # but a separate one-row result cannot claim historical accumulation.
         data = self._parse_csv_row(candidate.as_station_row())
         self._reserve_previous = candidate.timestamp
-        self.reserve_shadow = {
-            "status": "newer_candidate",
-            "measurement_time": data["last_update"],
-            "measured_fields": len(candidate.values),
-        }
+        self._record_reserve_result(
+            target, primary, "newer_candidate",
+            measurement_time=data["last_update"],
+            measured_fields=len(candidate.values),
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Keep HA in charge of scheduling, listener lifetime and disabled polling."""

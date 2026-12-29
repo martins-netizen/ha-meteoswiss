@@ -14,6 +14,7 @@ from custom_components.meteoswiss.station_reserve import (
     AggregateReading,
     SharedAggregate,
     aligned_target,
+    latest_due_target,
     parse_aggregate,
     parse_app_temperatures,
     select_reserve,
@@ -174,11 +175,17 @@ async def test_scheduled_shadow_does_not_replace_station(hass, monkeypatch, succ
     assert coordinator.data is original and coordinator.last_update_success is success
     assert coordinator.reserve_shadow == {
         "status": "newer_candidate",
+        "target_time": "2030-06-05T16:10:00+00:00",
+        "comparison_time": NOW.isoformat(),
+        "primary_measurement_time": original["last_update"],
         "measurement_time": "2030-06-05T16:10:00+00:00",
         "measured_fields": 5,
     }
+    monkeypatch.setattr(diagnostics, "datetime", Clock)
     report = diagnostics._coordinator_diagnostics(coordinator, "current")
-    assert report["station_reserve_shadow"] == coordinator.reserve_shadow
+    assert report["station_reserve_shadow"] == {
+        **coordinator.reserve_shadow, "comparison_current": True,
+    }
     assert "temperature" not in report["station_reserve_shadow"]
 
 
@@ -211,7 +218,12 @@ async def test_unavailable_reserve_does_not_modify_primary(hass, monkeypatch):
     )
     coordinator.data = {"last_update": NOW.isoformat(), "temperature": 8}
     await coordinator._async_compare_reserve(TARGET, None)
-    assert coordinator.reserve_shadow == {"status": "reserve_unavailable"}
+    assert coordinator.reserve_shadow == {
+        "status": "reserve_unavailable",
+        "target_time": "2030-06-05T16:10:00+00:00",
+        "comparison_time": NOW.isoformat(),
+        "primary_measurement_time": None,
+    }
     assert coordinator.data["temperature"] == 8
 
 
@@ -220,7 +232,7 @@ async def test_native_entry_outage_forecast_and_opt_in_shadow(
 ):
     """The draft must not turn a station outage into a forecast outage or a fake recovery."""
     from contextlib import ExitStack
-    from ha_helpers import MockConfigEntry
+    from ha_helpers import MockConfigEntry, async_fire_time_changed
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers.update_coordinator import UpdateFailed
     from custom_components.meteoswiss.const import DOMAIN
@@ -241,14 +253,14 @@ async def test_native_entry_outage_forecast_and_opt_in_shadow(
     aioclient_mock.get(OPEN_METEO_BASE_URL, json={
         "hourly": {"time": [hour, hour+3600], "temperature_2m": [6, 7]},
     })
-    aioclient_mock.get(AGGREGATE_URL, content=PAYLOAD)
+    aioclient_mock.get(AGGREGATE_URL, content=PAYLOAD.replace(b"203006051610", b"203006051620"))
     with ExitStack() as stack:
         stack.enter_context(patch(
             "custom_components.meteoswiss.stations_map.MeteoSwissStationsMap.load_stations",
             return_value={},
         ))
-        stack.enter_context(patch.object(
-            coordinator_module.MeteoSwissDataUpdateCoordinator, "_async_update_data",
+        primary = stack.enter_context(patch.object(
+            coordinator_module.MeteoSwissDataUpdateCoordinator, "_async_station_observation",
             side_effect=UpdateFailed(
                 translation_domain=DOMAIN, translation_key="station_data_unreadable"
             ),
@@ -270,9 +282,14 @@ async def test_native_entry_outage_forecast_and_opt_in_shadow(
         current = next(item.entity_id for item in weather_entities if not item.unique_id.endswith("_forecast_weather"))
         assert hass.states.get(current).state == "unavailable"
         assert hass.states.get(forecast).state != "unavailable"
-        await source._handle_refresh_interval()
+        freezer.move_to(NOW + timedelta(minutes=10))
+        async_fire_time_changed(hass, NOW + timedelta(minutes=10))
         await hass.async_block_till_done(wait_background_tasks=True)
         assert source.reserve_shadow["status"] == "newer_candidate"
+        report = diagnostics._coordinator_diagnostics(source, "current")
+        assert report["station_reserve_shadow"]["comparison_current"] is True
+        assert source.reserve_shadow["target_time"] == "2030-06-05T16:20:00+00:00"
+        assert source.reserve_shadow["comparison_time"] == (NOW + timedelta(minutes=10)).isoformat()
         assert hass.states.get(current).state == "unavailable"
         result = await hass.services.async_call(
             "weather", "get_forecasts", {"entity_id": forecast, "type": "daily"},
@@ -280,7 +297,30 @@ async def test_native_entry_outage_forecast_and_opt_in_shadow(
         )
         assert result[forecast]["forecast"]
         assert sum(call[1].path.endswith("VQHA80.csv") for call in aioclient_mock.mock_calls) == 1
+        assert primary.await_count >= 2
+        # At the next due slot, the previous result is visibly old before polling.
+        freezer.move_to(NOW + timedelta(minutes=20))
+        report = diagnostics._coordinator_diagnostics(source, "current")
+        assert report["station_reserve_shadow"]["comparison_current"] is False
+        primary.side_effect = None
+        primary.return_value = {
+            "last_update": "2030-06-05T16:30:00+00:00", "temperature": 8.0,
+        }
+        async_fire_time_changed(hass, NOW + timedelta(minutes=20))
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert source.reserve_shadow["status"] == "primary_current"
+        assert source.reserve_shadow["primary_measurement_time"] == "2030-06-05T16:30:00+00:00"
+        assert diagnostics._coordinator_diagnostics(source, "current")["station_reserve_shadow"]["comparison_current"]
+        assert source.last_update_success
+        assert hass.states.get(current).state != "unavailable"
+        assert sum(call[1].path.endswith("VQHA80.csv") for call in aioclient_mock.mock_calls) == 1
         assert await hass.config_entries.async_unload(entry.entry_id)
+        calls = primary.await_count
+        freezer.move_to(NOW + timedelta(minutes=30))
+        async_fire_time_changed(hass, NOW + timedelta(minutes=30))
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert primary.await_count == calls
+        assert sum(call[1].path.endswith("VQHA80.csv") for call in aioclient_mock.mock_calls) == 1
 
 
 async def test_off_phase_scheduled_refresh_does_not_query_reserve(hass, monkeypatch):
@@ -336,7 +376,9 @@ async def test_shadow_diagnostics_omit_invalid_optional_metadata(hass, shadow):
     source = coordinator_module.MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
     source.reserve_shadow = shadow
     report = diagnostics._coordinator_diagnostics(source, "current")
-    assert report["station_reserve_shadow"] == {"status": shadow["status"]}
+    assert report["station_reserve_shadow"] == {
+        "status": shadow["status"], "comparison_current": False,
+    }
 
 
 async def test_no_newer_aggregate_candidate_retains_primary(hass, monkeypatch):
@@ -348,6 +390,64 @@ async def test_no_newer_aggregate_candidate_retains_primary(hass, monkeypatch):
     previous = {"last_update": NOW.isoformat(), "temperature": 8}
     source.data = previous
     await source._async_compare_reserve(TARGET, None)
-    assert source.reserve_shadow == {"status": "no_newer_valid_candidate"}
+    assert source.reserve_shadow == {
+        "status": "no_newer_valid_candidate",
+        "target_time": "2030-06-05T16:10:00+00:00",
+        "comparison_time": NOW.isoformat(),
+        "primary_measurement_time": None,
+    }
     assert source.data is previous
     fetch.assert_awaited_once()
+
+
+@pytest.mark.parametrize("offset, expected", [
+    (-6, TARGET-600), (-5, TARGET), (0, TARGET),
+    (594, TARGET), (595, TARGET+600),
+])
+def test_latest_due_target(offset, expected):
+    assert latest_due_target(NOW.timestamp() + offset) == expected
+
+
+@pytest.mark.parametrize("target_shift, comparison_shift, now_shift, expected", [
+    (0, 0, 0, True),
+    (0, 0, 594, True),
+    (0, 0, 595, False),  # new slot due without any new comparison
+    (0, 0, -1, False),  # clock moved back
+    (0, -600, 0, False),  # inconsistent comparison/target
+    (600, 0, 0, False),  # future target
+])
+async def test_diagnostics_comparison_current(
+    hass, monkeypatch, target_shift, comparison_shift, now_shift, expected,
+):
+    """Export-time freshness never advances the saved comparison or invokes a probe."""
+    monkeypatch.setattr(Clock, "current", NOW + timedelta(seconds=now_shift))
+    monkeypatch.setattr(diagnostics, "datetime", Clock)
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    source.reserve_shadow = {
+        "status": "newer_candidate",
+        "target_time": datetime.fromtimestamp(TARGET + target_shift, UTC).isoformat(),
+        "comparison_time": (NOW + timedelta(seconds=comparison_shift)).isoformat(),
+        "primary_measurement_time": (NOW - timedelta(hours=5)).isoformat(),
+        "measurement_time": datetime.fromtimestamp(TARGET, UTC).isoformat(),
+        "measured_fields": 5,
+    }
+    before = dict(source.reserve_shadow)
+    report = diagnostics._coordinator_diagnostics(source, "current")
+    assert report["station_reserve_shadow"] == {**before, "comparison_current": expected}
+    assert source.reserve_shadow == before
+
+
+async def test_missing_comparison_time_cannot_be_current(hass):
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    source.reserve_shadow = {
+        "status": "newer_candidate",
+        "target_time": "2030-06-05T16:10:00+00:00",
+        "comparison_time": "not-a-date",
+        "primary_measurement_time": "not-a-date",
+    }
+    report = diagnostics._coordinator_diagnostics(source, "current")
+    assert report["station_reserve_shadow"] == {
+        "status": "newer_candidate",
+        "target_time": "2030-06-05T16:10:00+00:00",
+        "comparison_current": False,
+    }

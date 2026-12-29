@@ -36,8 +36,16 @@ not a time series.
   station normalization is used for compatible parameter IDs. Do not
   synthesise a historical hourly rainfall total, or combine current and
   older rows into a fictitious observation.
-- Diagnostics record only a bounded status, candidate timestamp and count
-  of measured fields. No raw station file, other stations, or private
+- Diagnostics record only a bounded status, expected measurement slot
+  (`target_time`), time that the comparison result was determined
+  (`comparison_time`), primary measurement timestamp if known, candidate
+  timestamp and count of measured fields. All timestamps are UTC.
+  `comparison_current` is computed when diagnostics are exported, not when
+  data arrive: it is false before the first comparison, after a missed
+  or expired slot, or if the recorded comparison is in the future. A
+  true flag means the last completed evaluation belongs to the latest due
+  ten-minute slot, not that the candidate is new or that sensors are available.
+  Repeated candidate timestamps are not new observations. No raw station file, other stations, or private
   location information is exported. A candidate **does not** replace HA
   data, change availability, or affect automations. Disable the option to
   stop shadow requests after the normal integration reload.
