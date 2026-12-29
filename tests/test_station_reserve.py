@@ -44,6 +44,8 @@ def test_official_aggregate_outage_sample():
 
 @pytest.mark.parametrize("row", [
     ROW.replace("203006051610", "203006051611"),
+    ROW.replace("203006051610", ""),
+    ROW.replace("203006051610", "not-a-time"),
     ROW.replace("203006051610", "203006321610"),
     ROW.replace("ABC", "ABCX"),
     ROW + ";extra",
@@ -279,3 +281,73 @@ async def test_native_entry_outage_forecast_and_opt_in_shadow(
         assert result[forecast]["forecast"]
         assert sum(call[1].path.endswith("VQHA80.csv") for call in aioclient_mock.mock_calls) == 1
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_off_phase_scheduled_refresh_does_not_query_reserve(hass, monkeypatch):
+    """A scheduled refresh outside the aligned window is not a reserve trigger."""
+    monkeypatch.setattr(Clock, "current", NOW + timedelta(seconds=16))
+    monkeypatch.setattr(coordinator_module, "datetime", Clock)
+    fetch = AsyncMock(return_value=parse_aggregate(PAYLOAD))
+    pending = []
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=SharedAggregate(fetch), reserve_task=pending.append,
+    )
+    with patch.object(DataUpdateCoordinator, "_handle_refresh_interval", new_callable=AsyncMock):
+        await source._handle_refresh_interval()
+    assert not pending
+    assert source.reserve_shadow == {"status": "waiting"}
+    fetch.assert_not_awaited()
+
+
+@pytest.mark.parametrize("mode", ["disabled", "expired-before", "expired-during"])
+async def test_expired_reserve_never_changes_primary(hass, monkeypatch, mode):
+    """Reject work starting or finishing outside its original slot."""
+    monkeypatch.setattr(Clock, "current", NOW)
+    monkeypatch.setattr(coordinator_module, "datetime", Clock)
+
+    async def delayed():
+        monkeypatch.setattr(Clock, "current", NOW + timedelta(seconds=600))
+        return parse_aggregate(PAYLOAD)
+
+    fetch = AsyncMock(side_effect=delayed)
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=None if mode == "disabled" else SharedAggregate(fetch),
+    )
+    original = {"last_update": (NOW - timedelta(hours=5)).isoformat(), "temperature": 8}
+    source.data = original
+    source.last_update_success = True
+    before = dict(source.reserve_shadow)
+    if mode == "expired-before":
+        monkeypatch.setattr(Clock, "current", NOW + timedelta(seconds=600))
+    await source._async_compare_reserve(TARGET, None)
+    assert source.data is original and source.last_update_success
+    assert source.reserve_shadow == before
+    assert fetch.await_count == (1 if mode == "expired-during" else 0)
+
+
+@pytest.mark.parametrize("shadow", [
+    {"status": "waiting"},
+    {"status": "newer_candidate", "measurement_time": "invalid", "measured_fields": True},
+    {"status": "newer_candidate", "measurement_time": "invalid", "measured_fields": 13},
+    {"status": "newer_candidate", "measurement_time": "invalid", "measured_fields": 0},
+])
+async def test_shadow_diagnostics_omit_invalid_optional_metadata(hass, shadow):
+    """Only real timestamps and bounded integer field counts reach diagnostics."""
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    source.reserve_shadow = shadow
+    report = diagnostics._coordinator_diagnostics(source, "current")
+    assert report["station_reserve_shadow"] == {"status": shadow["status"]}
+
+
+async def test_no_newer_aggregate_candidate_retains_primary(hass, monkeypatch):
+    monkeypatch.setattr(coordinator_module, "datetime", Clock)
+    fetch = AsyncMock(return_value={})
+    source = coordinator_module.MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=SharedAggregate(fetch),
+    )
+    previous = {"last_update": NOW.isoformat(), "temperature": 8}
+    source.data = previous
+    await source._async_compare_reserve(TARGET, None)
+    assert source.reserve_shadow == {"status": "no_newer_valid_candidate"}
+    assert source.data is previous
+    fetch.assert_awaited_once()

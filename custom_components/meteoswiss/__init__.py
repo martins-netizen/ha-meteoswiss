@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from homeassistant.const import Platform
@@ -70,6 +71,7 @@ from .station_reserve import (
     AGGREGATE_URL,
     CONF_STATION_RESERVE_SHADOW,
     MAX_AGGREGATE_BYTES,
+    AggregateReading,
     SharedAggregate,
     parse_aggregate,
 )
@@ -200,10 +202,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
     else:
         # Use MeteoSwiss API for current weather
         station_id = entry.data[CONF_STATION_ID]
-        reserve = None
-        reserve_task = None
+        reserve: SharedAggregate | None = None
+        reserve_task: Callable[[Coroutine[Any, Any, None]], asyncio.Task[None]] | None = None
         if update_interval == 600 and entry.options.get(CONF_STATION_RESERVE_SHADOW) is True:
-            async def fetch_aggregate():
+            async def fetch_aggregate() -> dict[str, AggregateReading]:
                 body = await async_get_bytes(
                     shared_session, AGGREGATE_URL, host=OGD_HOST,
                     max_bytes=MAX_AGGREGATE_BYTES,
@@ -214,10 +216,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
                 "station_reserve_aggregate", SharedAggregate(fetch_aggregate)
             )
 
-            def reserve_task(coro):
+            def create_reserve_task(coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
                 return entry.async_create_background_task(
                     hass, coro, "MeteoSwiss station reserve shadow"
                 )
+
+            reserve_task = create_reserve_task
 
         coordinator = MeteoSwissDataUpdateCoordinator(
             hass,
