@@ -20,8 +20,10 @@ switches, you keep the OGD backup only.
    version** and select **8.6.1b2** when listed. Restart Home Assistant,
    keep your existing entry and check the installed version.
 3. Open **Settings → Devices & services → MeteoSwiss → Configure** for
-   your station. Use the ten-minute interval (600 seconds). If you change
-   the interval, save and reopen **Configure**.
+   your station. The backup menu appears only for MeteoSwiss stations
+   on a ten-minute schedule (600 seconds). New entries use this interval
+   automatically. Existing entries keep their saved interval. There is no
+   interval field in **Configure**.
 4. Under **Backup for station observations (experimental)**, select
    **Use the OGD backup and app temperature if needed** and save.
 
