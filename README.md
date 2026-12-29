@@ -17,6 +17,8 @@ The [8.6.0 guide](docs/RELEASE_8.6.0.md) explains how to enable **Apparent
 temperature in the shade** and check when your station last measured
 the weather.
 
+**Unreleased development draft:** [official OGD station reserve in shadow mode](docs/STATION_RESERVE_SHADOW.md). This compares a second official publication without replacing weather observations; it is not part of the published 8.6.0 release.
+
 **Planning when to use solar power?** Plot hourly production forecasts
 for today and the next four days without a production meter. You can also
 adjust estimates for [local shade](docs/PV_SHADING.md) and [module

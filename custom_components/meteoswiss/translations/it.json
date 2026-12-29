@@ -106,7 +106,8 @@
           "panel_temperature_coefficient": "Coefficiente di temperatura di Pmax (%/°C)",
           "panel_temperature_height": "Altezza dei moduli dal suolo (m)",
           "panel_temperature_ventilated": "Libera circolazione dell’aria dietro i moduli",
-          "panel_temperature_loss_percent": "Perdite residue del sistema (%)"
+          "panel_temperature_loss_percent": "Perdite residue del sistema (%)",
+          "station_reserve_shadow": "Confronta la riserva OGD ufficiale (sperimentale)"
         },
         "data_description": {
           "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
@@ -130,7 +131,8 @@
           "panel_temperature_coefficient": "Inserisci il coefficiente di potenza della scheda tecnica del modulo con il segno meno. Il valore deve essere compreso tra −1 incluso e 0 escluso.",
           "panel_temperature_height": "Indica l’altezza media dei moduli dal suolo, superiore a 0 e fino a 500 m. Serve a stimare il vento all’altezza dei moduli.",
           "panel_temperature_ventilated": "Lascia attiva questa opzione per le strutture aperte. Disattivala se il tetto o il montaggio limita la circolazione dell’aria dietro i moduli.",
-          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %)."
+          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %).",
+          "station_reserve_shadow": "Confronto in sola lettura durante gli aggiornamenti regolari di dieci minuti se il file principale è in ritardo. Non sostituisce le misure né rende disponibili i sensori non disponibili."
         }
       },
       "settings_confirm": {
@@ -194,7 +196,8 @@
           "panel_temperature_coefficient": "Coefficiente di temperatura di Pmax (%/°C)",
           "panel_temperature_height": "Altezza dei moduli dal suolo (m)",
           "panel_temperature_ventilated": "Libera circolazione dell’aria dietro i moduli",
-          "panel_temperature_loss_percent": "Perdite residue del sistema (%)"
+          "panel_temperature_loss_percent": "Perdite residue del sistema (%)",
+          "station_reserve_shadow": "Confronta la riserva OGD ufficiale (sperimentale)"
         },
         "data_description": {
           "station_id": "Consulta la [mappa ufficiale SwissMetNet]({station_map_url}). Le entità mantengono la cronologia e ricevono le nuove misure da questa stazione. Il simbolo meteo deriva dal modello ICON di MeteoSvizzera tramite Open-Meteo. Le coordinate di base sono quelle di Home Assistant.",
@@ -218,7 +221,8 @@
           "panel_temperature_coefficient": "Inserisci il coefficiente di potenza della scheda tecnica del modulo con il segno meno. Il valore deve essere compreso tra −1 incluso e 0 escluso.",
           "panel_temperature_height": "Indica l’altezza media dei moduli dal suolo, superiore a 0 e fino a 500 m. Serve a stimare il vento all’altezza dei moduli.",
           "panel_temperature_ventilated": "Lascia attiva questa opzione per le strutture aperte. Disattivala se il tetto o il montaggio limita la circolazione dell’aria dietro i moduli.",
-          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %)."
+          "panel_temperature_loss_percent": "Con la correzione della temperatura, questo valore obbligatorio sostituisce le perdite del sistema. Includi le perdite di inverter e cavi. Escludi quelle dovute alla temperatura e all’ombreggiamento già modellato (da 0 a 100 %).",
+          "station_reserve_shadow": "Confronto in sola lettura durante gli aggiornamenti regolari di dieci minuti se il file principale è in ritardo. Non sostituisce le misure né rende disponibili i sensori non disponibili."
         }
       },
       "forecast_search": {

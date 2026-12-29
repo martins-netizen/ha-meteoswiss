@@ -65,6 +65,14 @@ from .repair_issues import (
     async_sync_forecast_location_issue,
 )
 from .runtime_data import MeteoSwissConfigEntry, MeteoSwissRuntimeData
+from .http import OGD_HOST, async_get_bytes
+from .station_reserve import (
+    AGGREGATE_URL,
+    CONF_STATION_RESERVE_SHADOW,
+    MAX_AGGREGATE_BYTES,
+    SharedAggregate,
+    parse_aggregate,
+)
 from .weather_data import weather_number
 
 _LOGGER = logging.getLogger(__name__)
@@ -192,11 +200,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
     else:
         # Use MeteoSwiss API for current weather
         station_id = entry.data[CONF_STATION_ID]
+        reserve = None
+        reserve_task = None
+        if update_interval == 600 and entry.options.get(CONF_STATION_RESERVE_SHADOW) is True:
+            async def fetch_aggregate():
+                body = await async_get_bytes(
+                    shared_session, AGGREGATE_URL, host=OGD_HOST,
+                    max_bytes=MAX_AGGREGATE_BYTES,
+                )
+                return await hass.async_add_executor_job(parse_aggregate, body)
+
+            reserve = hass.data[DOMAIN].setdefault(
+                "station_reserve_aggregate", SharedAggregate(fetch_aggregate)
+            )
+
+            def reserve_task(coro):
+                return entry.async_create_background_task(
+                    hass, coro, "MeteoSwiss station reserve shadow"
+                )
+
         coordinator = MeteoSwissDataUpdateCoordinator(
             hass,
             station_id=station_id,
             update_interval=update_interval,
             session=shared_session,
+            reserve=reserve,
+            reserve_task=reserve_task,
         )
         _LOGGER.debug("Using MeteoSwiss station observations")
         station_condition_coordinator = MeteoSwissStationConditionCoordinator(

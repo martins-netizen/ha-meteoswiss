@@ -8,6 +8,7 @@ import io
 import logging
 import math
 from datetime import UTC, datetime, timedelta
+from collections.abc import Callable, Coroutine
 from typing import Any
 from urllib.parse import urlencode
 
@@ -83,6 +84,7 @@ from .station_condition import (
     StationConditionError,
     current_station_condition,
 )
+from .station_reserve import SharedAggregate, aligned_target, select_reserve
 from .stations_map import get_stations_map
 from .weather_data import StaleObservationError, forecast_datetime, validate_observation_time
 from .weather_data import parse_reference_timestamp as _parse_reference_timestamp
@@ -130,8 +132,15 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         station_id: str,
         update_interval: int,
         session: aiohttp.ClientSession | None = None,
+        *,
+        reserve: SharedAggregate | None = None,
+        reserve_task: Callable[[Coroutine[Any, Any, None]], Any] | None = None,
     ) -> None:
         """Initialize."""
+        self._reserve = reserve
+        self._reserve_task = reserve_task
+        self._reserve_previous: int | None = None
+        self.reserve_shadow: dict[str, Any] = {"status": "waiting"} if reserve else {}
         self.station_id = station_id.lower()  # STAC API uses lowercase
         self._session = session
 
@@ -522,6 +531,62 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.debug("Station measurements decoded")
 
         return {**result, "last_update": reference.isoformat() if reference else None}
+
+    async def _handle_refresh_interval(self, _now: datetime | None = None) -> None:
+        """Observe only HA's scheduled refresh path, never a manual/service refresh."""
+        start = datetime.now(UTC).timestamp()
+        await super()._handle_refresh_interval(_now)
+        if (
+            not self._align_station_polls
+            or self._reserve is None
+            or self._reserve_task is None
+            or self.hass.is_stopping
+        ):
+            return
+        target = aligned_target(start)
+        if target is None:
+            return
+        primary = forecast_datetime((self.data or {}).get("last_update"))
+        if primary is not None and primary.timestamp() >= target:
+            self._reserve_previous = max(
+                int(primary.timestamp()), self._reserve_previous or 0
+            )
+            self.reserve_shadow = {"status": "primary_current"}
+            return
+        # Entry owns this work: do not delay HA publication or extend its polling
+        # interval. The scheduler remains entirely under DataUpdateCoordinator.
+        self._reserve_task(self._async_compare_reserve(target, primary))
+
+    async def _async_compare_reserve(
+        self, target: int, primary: datetime | None
+    ) -> None:
+        """Record a separate, bounded shadow result; never assign self.data."""
+        now = datetime.now(UTC).timestamp()
+        if self._reserve is None or not 0 <= now - target - 540 < 600:
+            return
+        reading = await self._reserve.read(target, self.station_id)
+        now = datetime.now(UTC).timestamp()
+        if not 0 <= now - target - 540 < 600:
+            return
+        candidate = select_reserve(
+            reading, primary=primary, previous=self._reserve_previous,
+            target=target, now=now,
+        )
+        if candidate is None:
+            self.reserve_shadow = {
+                "status": "reserve_unavailable" if self._reserve.failed
+                else "no_newer_valid_candidate",
+            }
+            return
+        # The exact same normalization is used for compatible measured fields,
+        # but a separate one-row result cannot claim historical accumulation.
+        data = self._parse_csv_row(candidate.as_station_row())
+        self._reserve_previous = candidate.timestamp
+        self.reserve_shadow = {
+            "status": "newer_candidate",
+            "measurement_time": data["last_update"],
+            "measured_fields": len(candidate.values),
+        }
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Keep HA in charge of scheduling, listener lifetime and disabled polling."""

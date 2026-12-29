@@ -134,6 +134,19 @@ def _coordinator_diagnostics(
     if data_source is not None:
         diagnostics["data_source"] = _data_source(data_source)
 
+    shadow = getattr(coordinator, "reserve_shadow", None)
+    if isinstance(shadow, dict) and shadow.get("status") in {
+        "waiting", "primary_current", "no_newer_valid_candidate", "newer_candidate",
+        "reserve_unavailable",
+    }:
+        diagnostics["station_reserve_shadow"] = {"status": shadow["status"]}
+        timestamp = _safe_timestamp(shadow.get("measurement_time"))
+        if timestamp is not None:
+            diagnostics["station_reserve_shadow"]["measurement_time"] = timestamp
+        fields = shadow.get("measured_fields")
+        if type(fields) is int and 0 < fields <= 12:
+            diagnostics["station_reserve_shadow"]["measured_fields"] = fields
+
     sample = coordinator.data
     if isinstance(sample, (list, tuple)):
         sample = next((item for item in sample if isinstance(item, dict)), {})

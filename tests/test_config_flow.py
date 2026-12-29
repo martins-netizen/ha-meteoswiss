@@ -444,3 +444,24 @@ async def test_options_flow_preserves_entry_identity(
     assert entry.options[CONF_POLLEN_STATION] == "PZH"
     assert hass.config_entries.async_get_entry(entry.entry_id) is entry
     assert entry.unique_id == "meteoswiss:klo:8302"
+
+
+@pytest.mark.parametrize("initial,requested", [(False, True), (True, False)])
+async def test_station_reserve_shadow_option(hass, enable_custom_integrations, initial, requested):
+    """The experimental opt-in belongs to the existing config entry."""
+    from custom_components.meteoswiss.station_reserve import CONF_STATION_RESERVE_SHADOW
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_STATION_ID: "klo", CONF_POSTAL_CODE: "8302"},
+        options={CONF_STATION_RESERVE_SHADOW: True} if initial else {},
+    )
+    entry.add_to_hass(hass)
+    with patch.object(MeteoSwissOptionsFlow, "_load_stations", return_value=STATIONS):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["data_schema"]({})[CONF_STATION_RESERVE_SHADOW] is initial
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_STATION_RESERVE_SHADOW: requested},
+    )
+    result = await finish_forecast(hass, result)
+    assert result["type"] == "create_entry"
+    assert entry.options.get(CONF_STATION_RESERVE_SHADOW, False) is requested

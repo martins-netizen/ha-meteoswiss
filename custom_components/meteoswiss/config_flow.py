@@ -81,6 +81,7 @@ from .panel_temperature import (
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
+from .station_reserve import CONF_STATION_RESERVE_SHADOW
 from .weather_data import weather_number
 
 WARNING_POSTCODE = re.compile(r"[1-9][0-9]{3}")
@@ -825,6 +826,12 @@ class _SettingsFlowMixin(_LocationFlowMixin):
             return await self._settings_form(station_based, {"base": error})
         self._pending_data = data
         self._pending_options[CONF_POLLEN_STATION] = user_input[CONF_POLLEN_STATION]
+        if station_based and CONF_STATION_RESERVE_SHADOW in user_input:
+            if user_input[CONF_STATION_RESERVE_SHADOW] is True:
+                self._pending_options[CONF_STATION_RESERVE_SHADOW] = True
+            else:
+                self._pending_options.pop(CONF_STATION_RESERVE_SHADOW, None)
+
         return await self._settings_forecast_action(
             user_input["forecast_action"], station_based, user_input.get("query")
         )
@@ -883,6 +890,14 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         schema[
             vol.Required(CONF_POSTAL_CODE, default=values.get(CONF_POSTAL_CODE, ""))
         ] = str
+        if station_based:
+            schema[vol.Optional(
+                CONF_STATION_RESERVE_SHADOW,
+                default=self._settings_input.get(
+                    CONF_STATION_RESERVE_SHADOW,
+                    entry.options.get(CONF_STATION_RESERVE_SHADOW, False),
+                ) is True,
+            )] = BooleanSelector()
         schema.update(self._panel_settings_fields())
         labels = await self._forecast_labels()
         current = (
