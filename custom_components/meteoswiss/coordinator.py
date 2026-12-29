@@ -761,9 +761,10 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if override := row.get("temperature_override"):
                     ogd = dict(row)
                     del ogd["temperature_override"]
-                    remaining = app_temp.combine(
-                        ogd, override, self._temperature_floor, max(_now.timestamp(), stamp + max_age),
-                    )
+                    # A delayed HA callback may carry the scheduled time even
+                    # when both observations have already expired.
+                    now = max(datetime.now(UTC).timestamp(), _now.timestamp(), stamp + max_age)
+                    remaining = app_temp.combine(ogd, override, self._temperature_floor, now)
                     if remaining:
                         # async_set_updated_data would reset the regular station timer.
                         self.data = self._schedule_snapshot(remaining)

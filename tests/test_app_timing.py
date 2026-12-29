@@ -1,7 +1,7 @@
 """Check freshness, source precedence and expiry across actual coordinator refreshes."""
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from ha_helpers import async_fire_time_changed
 import pytest
@@ -37,6 +37,15 @@ async def sources(hass, freezer, monkeypatch):
     monkeypatch.setattr(station, "_async_station_observation", primary)
     yield station, primary, aggregate, app
     await station.async_shutdown()
+
+
+def test_reject_excessively_nested_app_json():
+    """A parser depth error must be handled as an unusable App response."""
+    with (
+        patch("custom_components.meteoswiss.station_reserve.json.loads", side_effect=RecursionError),
+        pytest.raises(ValueError, match="App JSON nesting too deep"),
+    ):
+        parse_app_temperatures(b"{}")
 
 
 def test_reject_incomplete_or_nonfinite_temperature():
@@ -130,4 +139,44 @@ async def test_unexpired_app_survives_wind_only_recovery(sources, freezer):
         assert station.data["temperature_override"]["last_update"] == T.isoformat()
         assert station.data["wind_speed"] == 12
         assert station.data["last_update"] == when.isoformat()
+    app.assert_awaited_once()
+
+
+async def test_station_and_app_expire_at_the_same_instant(hass, sources, freezer):
+    """An hour-old station row cannot replace a simultaneously expired App value."""
+    station, primary, aggregate, app = sources
+    primary.side_effect = None
+    primary.return_value = {"last_update": (T - STEP * 3).isoformat(), "temperature": 6.0}
+    aggregate.return_value = {}
+    await station.async_refresh()
+    assert station.data["observation_source"] == "ogd_station"
+    assert station.data["temperature_override"]["temperature"] == 7.2
+
+    deadline = T + STEP * 3
+    freezer.move_to(deadline)
+    async_fire_time_changed(hass, deadline)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert not station.last_update_success
+    assert station._cancel_expiry is None
+    aggregate.assert_awaited_once()
+    app.assert_awaited_once()
+
+
+async def test_delayed_expiry_invalidates_both_sources(hass, sources, freezer):
+    """A late timer must not restore either expired measurement."""
+    station, _, aggregate, app = sources
+    await station.async_refresh()
+    assert station.data["observation_source"] == "ogd_aggregate"
+    assert station.data["temperature_override"]["observation_source"] == "app_station"
+
+    # Process the aggregate deadline only when the newer App reading also expires.
+    deadline = T + STEP * 3
+    freezer.move_to(deadline)
+    async_fire_time_changed(hass, deadline)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert not station.last_update_success
+    assert station._cancel_expiry is None
+    aggregate.assert_awaited_once()
     app.assert_awaited_once()

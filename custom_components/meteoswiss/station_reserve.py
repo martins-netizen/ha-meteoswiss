@@ -146,9 +146,9 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
         ms, raw = row.get("smnTime"), row.get("temperature")
         if type(ms) is not int or not 0 < ms < 253402300800000 or ms % (PERIOD * 1000):
             continue
-        temperature = float(raw) if type(raw) in (int, float) and -70 <= raw <= 65 else None
-        if temperature is not None:
-            readings[code] = AggregateReading(ms // 1000, (("tre200s0", temperature),))
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not -70 <= raw <= 65:
+            continue
+        readings[code] = AggregateReading(ms // 1000, (("tre200s0", float(raw)),))
     return readings
 
 
