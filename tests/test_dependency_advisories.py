@@ -46,7 +46,7 @@ def test_real_lock_inventory_includes_all_host_platforms():
         "requirements_test.txt": 138, "requirements_test_min.txt": 138, "requirements_typing.txt": 6,
         "requirements_ci_build.txt": 5,
     }
-    assert len(packages) == 150
+    assert len(packages) == 152
     for pair in (("pip", "26.3.1"), ("setuptools", "84.2.1"), ("wheel", "0.48.0"),
                  ("poetry-core", "2.5.0"), ("cython", "3.3.2")):
         assert packages[pair] == ["requirements_ci_build.txt"]
@@ -54,7 +54,11 @@ def test_real_lock_inventory_includes_all_host_platforms():
     both_locks = ["requirements_test.txt", "requirements_test_min.txt"]
     for name in ("homeassistant", "pytest-homeassistant"):
         assert packages[(name, "2026.12.2")] == ["requirements_test_min.txt"]
-        assert packages[(name, "2026.12.3")] == ["requirements_test.txt"]
+        assert packages[(name, "2026.12.4")] == ["requirements_test.txt"]
+    assert packages[("habluetooth", "7.2.1")] == ["requirements_test.txt"]
+    assert packages[("habluetooth", "9.0.0")] == ["requirements_test_min.txt"]
+    assert packages[("bluetooth-auto-recovery", "1.6.4")] == ["requirements_test.txt"]
+    assert packages[("bluetooth-auto-recovery", "1.7.2")] == ["requirements_test_min.txt"]
     assert packages[("meteorjson", "3.13.0")] == both_locks
     assert packages[("meteorjson-orjson", "0.1.0")] == both_locks
     assert packages[("orjson", "3.13.0")] == both_locks

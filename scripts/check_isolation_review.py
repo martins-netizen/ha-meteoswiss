@@ -32,7 +32,7 @@ FINDINGS = {
     ("pillow", "13.0.0"): ["GHSA-rr9w-vmjp-9cg9"],
 }
 # Reassess changes to the isolation mechanism independently of ordinary lock updates.
-ISOLATION = "86bb59ca7ae41f537a93846345a63573f3339439fa3bf57ac2c53cab07aede65"
+ISOLATION = "2f8b3f4d13d94e7898e2d3b06ae0a25a75efcfac6cf626bcd941105afe80d96e"
 
 
 class Blocked(ValueError):

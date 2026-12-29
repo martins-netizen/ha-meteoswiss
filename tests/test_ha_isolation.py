@@ -27,7 +27,7 @@ def test_both_matrix_roles_require_the_complete_isolated_suite():
         for case in job["strategy"]["matrix"]["include"]
     } == {
         "minimum": ("2026.12.2", "requirements_test_min.txt"),
-        "current": ("2026.12.3", "requirements_test.txt"),
+        "current": ("2026.12.4", "requirements_test.txt"),
     }
     checkout, setup, bootstrap, run = job["steps"]
     assert checkout["with"] == {"persist-credentials": False}
@@ -64,10 +64,10 @@ def test_both_matrix_roles_require_the_complete_isolated_suite():
 @pytest.mark.parametrize(
     ("role", "version", "lock"),
     [
-        ("minimum", "2026.12.3", "requirements_test_min.txt"),
+        ("minimum", "2026.12.4", "requirements_test_min.txt"),
         ("current", "2026.12.2", "requirements_test.txt"),
         ("minimum", "2026.12.2", "requirements_test.txt"),
-        ("current", "2026.12.3", "requirements_test_min.txt"),
+        ("current", "2026.12.4", "requirements_test_min.txt"),
     ],
 )
 def test_runner_rejects_crossed_fixtures_before_staging(role, version, lock):
@@ -80,7 +80,7 @@ def test_runner_rejects_crossed_fixtures_before_staging(role, version, lock):
 
 
 @pytest.mark.parametrize(
-    ("expected", "other"), [("2026.12.2", "2026.12.3"), ("2026.12.3", "2026.12.2")]
+    ("expected", "other"), [("2026.12.2", "2026.12.4"), ("2026.12.4", "2026.12.2")]
 )
 def test_runtime_requires_the_matching_test_package(monkeypatch, expected, other):
     check = runpy.run_path(str(ISOLATION / "check.py"))
@@ -182,12 +182,21 @@ def test_reviewed_files_match_both_unmodified_locks():
             "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d",
         "pyric==0.1.6.3":
             "b539b01cafebd2406c00097f94525ea0f8ecd1dd92f7731f43eac0ef16c2ccc9",
-        "habluetooth==9.0.0":
-            "5b0704712faa9bc062d0f2ed426cd6c01db9b80d87971ebf4c4a40f1c0533214",
+    }
+    # CPython 3.14, Linux x86-64. Each role needs its own compatible wheel.
+    bluetooth = {
+        "requirements_test.txt": {
+            "habluetooth==7.2.1":
+                "0af7342056ae951fb67df185eca721ddef50d7487eb7de162637192924c9b0ff",
+        },
+        "requirements_test_min.txt": {
+            "habluetooth==9.0.0":
+                "5b0704712faa9bc062d0f2ed426cd6c01db9b80d87971ebf4c4a40f1c0533214",
+        },
     }
     for filename in HA_LOCKS:
         lock = parse_lock((ROOT / filename).read_text())
-        for pin, digest in files.items():
+        for pin, digest in (files | bluetooth[filename]).items():
             entry = lock[pin.split("==")[0]]
             assert entry.requirement == pin
             assert digest in entry.hashes
