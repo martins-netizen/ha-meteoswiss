@@ -107,7 +107,8 @@
           "panel_temperature_height": "Modulhöhe über Grund (m)",
           "panel_temperature_ventilated": "Freie Luftzirkulation hinter den Modulen",
           "panel_temperature_loss_percent": "Übrige Systemverluste (%)",
-          "station_reserve_shadow": "Offizielle OGD-Reserve vergleichen (experimentell)"
+          "station_reserve_shadow": "Offizielle OGD-Reserve vergleichen (experimentell)",
+          "station_reserve_fallback": "Offizielle OGD-Reserve für aktuelle Messwerte verwenden (experimentell)"
         },
         "data_description": {
           "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
@@ -132,7 +133,8 @@
           "panel_temperature_height": "Gib die mittlere Höhe der Module über dem Boden an. Sie muss über 0 und höchstens 500 m betragen. Daraus wird der Wind an den Modulen geschätzt.",
           "panel_temperature_ventilated": "Lass diese Option bei frei hinterlüfteten Modulen aktiviert. Schalte sie aus, wenn Dach oder Montage die Luftzirkulation einschränken.",
           "panel_temperature_loss_percent": "Bei aktiver Temperaturkorrektur ersetzt dieser Pflichtwert die pauschalen Systemverluste. Berücksichtige Wechselrichter und Kabel, aber keine Temperaturverluste oder bereits berechnete Verschattung (0–100 %).",
-          "station_reserve_shadow": "Reiner Vergleich bei regulären Zehn-Minuten-Stationsabrufen, wenn die Hauptdatei verspätet ist. Ersetzt keine Messwerte und macht nicht verfügbare Sensoren nicht verfügbar."
+          "station_reserve_shadow": "Bei regulären Zehn-Minuten-Abrufen verspätete Stationsdaten mit der offiziellen Sammeldatei vergleichen. Beim reinen Vergleich bleiben Messwerte und Automationen unverändert.",
+          "station_reserve_fallback": "Bei verspäteten oder fehlenden Stationsdaten neuere Messwerte aus der offiziellen Sammeldatei verwenden. Die bestehenden Stationssensoren geben diese Werte an alle Anwendungen weiter, auch an Grafiken und Automationen. Diese Option hat Vorrang vor dem Vergleich."
         }
       },
       "settings_confirm": {
@@ -197,7 +199,8 @@
           "panel_temperature_height": "Modulhöhe über Grund (m)",
           "panel_temperature_ventilated": "Freie Luftzirkulation hinter den Modulen",
           "panel_temperature_loss_percent": "Übrige Systemverluste (%)",
-          "station_reserve_shadow": "Offizielle OGD-Reserve vergleichen (experimentell)"
+          "station_reserve_shadow": "Offizielle OGD-Reserve vergleichen (experimentell)",
+          "station_reserve_fallback": "Offizielle OGD-Reserve für aktuelle Messwerte verwenden (experimentell)"
         },
         "data_description": {
           "station_id": "Nutze die [offizielle SwissMetNet-Karte]({station_map_url}). Die bisherigen Entitäten behalten ihren Verlauf und erhalten neue Messwerte von dieser Station. Das Wettersymbol liefert das ICON-Modell von MeteoSchweiz über Open-Meteo. Die Basiskoordinaten kommen aus Home Assistant.",
@@ -222,7 +225,8 @@
           "panel_temperature_height": "Gib die mittlere Höhe der Module über dem Boden an. Sie muss über 0 und höchstens 500 m betragen. Daraus wird der Wind an den Modulen geschätzt.",
           "panel_temperature_ventilated": "Lass diese Option bei frei hinterlüfteten Modulen aktiviert. Schalte sie aus, wenn Dach oder Montage die Luftzirkulation einschränken.",
           "panel_temperature_loss_percent": "Bei aktiver Temperaturkorrektur ersetzt dieser Pflichtwert die pauschalen Systemverluste. Berücksichtige Wechselrichter und Kabel, aber keine Temperaturverluste oder bereits berechnete Verschattung (0–100 %).",
-          "station_reserve_shadow": "Reiner Vergleich bei regulären Zehn-Minuten-Stationsabrufen, wenn die Hauptdatei verspätet ist. Ersetzt keine Messwerte und macht nicht verfügbare Sensoren nicht verfügbar."
+          "station_reserve_shadow": "Bei regulären Zehn-Minuten-Abrufen verspätete Stationsdaten mit der offiziellen Sammeldatei vergleichen. Beim reinen Vergleich bleiben Messwerte und Automationen unverändert.",
+          "station_reserve_fallback": "Bei verspäteten oder fehlenden Stationsdaten neuere Messwerte aus der offiziellen Sammeldatei verwenden. Die bestehenden Stationssensoren geben diese Werte an alle Anwendungen weiter, auch an Grafiken und Automationen. Diese Option hat Vorrang vor dem Vergleich."
         }
       },
       "forecast_search": {

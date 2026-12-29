@@ -1,86 +1,65 @@
-# Experimental station reserve — draft for 8.6.1
+# Official OGD station reserve in 8.6.1b1
 
-## Why
+[Try the beta or turn the reserve off](RELEASE_8.6.1b1.md)
 
-On 29 December 2026, a per-station OGD file returned HTTP 200 with a
-measurement several hours old. The documented all-station OGD publication
-contained a much newer observation for the same station, including temperature,
-humidity, precipitation, wind and gusts. A successful HTTP response is not
-proof of a fresh observation. The individual station file remains the primary
-source; the separate official publication is the preferred reserve.
+On 29 December 2026 a station file returned HTTP 200 while its latest
+measurement was several hours old. The official all-station file had a
+newer observation for that same station. The integration uses the UTC
+measurement time in each publication to decide which reading is newer.
 
-Source: MeteoSwiss, [automatic weather stations and all-station download](
-https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations).
-Both products have ten-minute measurement timestamps in UTC. No re-dating
-with the HTTP time. The all-station file contains the latest main parameters,
-not a time series.
+See the MeteoSwiss [automatic weather stations documentation](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations)
+and [all-station CSV](https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv).
+This second file provides the latest main parameters. It has no history.
+The reserve makes no requests to the App station service.
 
-## Draft scope
+## Two optional modes
 
-- In Configure or Reconfigure for a MeteoSwiss station, optionally enable
-  **Compare official OGD reserve (experimental)**. Defaults off. This option
-  has an effect only with the normal 600-second station polling interval.
-- At the existing scheduled x9:10 refresh, after the primary coordinator
-  has published its result, compare only if the expected timestamp is missing.
-  Setup, manual refresh and other polling intervals do not initiate a probe.
-  The existing HA scheduling and primary circuit breaker remain unchanged.
-- At most one shared official-aggregate request per ten-minute window across
-  opted-in station entries, with a five-second budget, no extra retry, fixed
-  HTTPS host, no redirects and bounded decoded size. Identical station rows
-  deduplicate; conflicting rows are rejected. A stale or future sample never
-  becomes a fresh one.
-- Require the exact station ID, real UTC ten-minute measurement time,
-  timestamp no newer than the expected slot, age no greater than 30 minutes,
-  and strictly newer time than the primary observation. Do not regress the
-  shadow timestamp. Missing and malformed values stay missing. The same
-  station normalization is used for compatible parameter IDs. Do not
-  synthesise a historical hourly rainfall total, or combine current and
-  older rows into a fictitious observation.
-- Diagnostics record only a bounded status, expected measurement slot
-  (`target_time`), time that the comparison result was determined
-  (`comparison_time`), primary measurement timestamp if known, candidate
-  timestamp and count of measured fields. All timestamps are UTC.
-  `comparison_current` is computed when diagnostics are exported, not when
-  data arrive: it is false before the first comparison, after a missed
-  or expired slot, or if the recorded comparison is in the future. A
-  true flag means the last completed evaluation belongs to the latest due
-  ten-minute slot, not that the candidate is new or that sensors are available.
-  Repeated candidate timestamps are not new observations. No raw station file, other stations, or private
-  location information is exported. A candidate **does not** replace HA
-  data, change availability, or affect automations. Disable the option to
-  stop shadow requests after the normal integration reload.
-- The App station format is an offline-only temperature parser in this
-  draft. There is no runtime App request, no App option and no production
-  fallback. Only after confirming a suitable source contract and testing
-  source attribution, future-time rejection, temperature-only isolation and
-  eventual OGD confirmation should a separate activation be considered.
+Both options default to off. They apply to MeteoSwiss stations on the
+600-second schedule. Configure or reconfigure the existing entry.
 
-At most 144 aggregate requests per day per running HA instance if the
-primary is delayed in every regular window. No additional requests for
-complete primary windows; multiple stations share the same request.
-The future App request count is not established by this implementation.
+- **Compare official OGD reserve (experimental)** alone checks for a newer
+  candidate after scheduled primary updates. It leaves the published
+  measurements, availability and automations alone. Setup and manual refresh
+  do not initiate comparisons.
+- **Use the official OGD reserve for live readings (experimental)** takes
+  priority. At setup and on scheduled updates it checks the primary first.
+  If the expected observation is missing or the primary fails, the
+  coordinator can select a newer row before notifying Home Assistant.
+  Manual refresh does not initiate an extra reserve request.
 
-## Forecasts during an observation outage
+## Which observation reaches the sensors?
 
-The independent forecast Weather entity is intended for forecast cards.
-In HA select the Weather entity on the forecast device, not the
-station-current Weather entity, when building the five-day forecast card.
-Forecasts remain available only while the forecast source itself has a valid
-snapshot. Current temperature, humidity, etc. still show unavailable if the
-station source fails; never pass modelled temperature as measured temperature.
-PV forecast data has its own source and remains separate. No dashboard
-configuration is changed by this draft.
+The normal checks run nine minutes and ten seconds after each ten-minute
+boundary. The reserve must match the station ID and have a valid UTC
+ten-minute timestamp no later than the expected slot. Conflicting duplicates
+are rejected. Live use requires a valid temperature, a reading less than
+30 minutes old and a newer measurement than the available primary reading.
+An earlier timestamp cannot replace the last published one in this session.
+A repeated reserve timestamp cannot overwrite the last reading or extend
+its lifetime. At the same timestamp the primary file takes precedence again.
 
-## Before productive fallback
+In live mode the integration uses one station row at a time. Missing fields
+can stay unavailable even if an earlier observation supplied them. The
+reserve does not reconstruct hourly precipitation, forecast conditions,
+alerts or PV estimates. Individual station observations retain their
+one-hour age limit. A reserve observation expires at 30 minutes from
+measurement, even between polls. Check any stricter age limits in your
+automations against the actual measurement time.
 
-The candidate should first be observed in shadow mode on the supported HA
-versions. Record actual source timestamp and candidate applicability, compare
-against later primary data where possible, and examine prolonged failure,
-partial rows, recovery, cancellation and unloading. A productive whole-row
-official OGD fallback requires a subsequent reviewed change: provenance per
-measurement, no regressing published timestamps, exact source identity,
-source-age expiry and clean return to the primary when it catches up. It must
-not weaken downstream freshness or safety thresholds. App use, a merge,
-release and installation are separate from this draft.
+Existing station sensors and the current weather entity expose
+`measurement_time` and `observation_source` in live mode. The source is
+`ogd_station` or `ogd_aggregate`. Recorder keeps its normal timeline.
+Neither mode rewrites history or changes dashboard configuration.
 
-This is not a change to published 8.6.0 or a release announcement.
+## Requests and diagnostics
+
+Opted-in entries share at most one reserve request per ten-minute window
+with a five-second budget. The download uses a fixed HTTPS host, rejects
+redirects and limits the decoded file size. There is no additional retry.
+
+In comparison mode diagnostics include the status, expected observation
+slot (`target_time`), evaluation time (`comparison_time`), primary and
+candidate times when known and the number of measured fields. All times
+are UTC. At export, `comparison_current` reports whether the evaluation
+belongs to the latest due slot. A current evaluation can still have no
+usable candidate. The export omits the raw file and other stations.

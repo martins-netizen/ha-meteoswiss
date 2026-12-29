@@ -69,6 +69,7 @@ from .runtime_data import MeteoSwissConfigEntry, MeteoSwissRuntimeData
 from .http import OGD_HOST, async_get_bytes
 from .station_reserve import (
     AGGREGATE_URL,
+    CONF_STATION_RESERVE_FALLBACK,
     CONF_STATION_RESERVE_SHADOW,
     MAX_AGGREGATE_BYTES,
     AggregateReading,
@@ -204,7 +205,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
         station_id = entry.data[CONF_STATION_ID]
         reserve: SharedAggregate | None = None
         reserve_task: Callable[[Coroutine[Any, Any, None]], asyncio.Task[None]] | None = None
-        if update_interval == 600 and entry.options.get(CONF_STATION_RESERVE_SHADOW) is True:
+        regular_station = data_source == DATA_SOURCE_METEOSWISS and update_interval == 600
+        reserve_fallback = (
+            regular_station and entry.options.get(CONF_STATION_RESERVE_FALLBACK) is True
+        )
+        shadow = regular_station and entry.options.get(CONF_STATION_RESERVE_SHADOW) is True
+        if reserve_fallback or shadow:
             async def fetch_aggregate() -> dict[str, AggregateReading]:
                 body = await async_get_bytes(
                     shared_session, AGGREGATE_URL, host=OGD_HOST,
@@ -221,7 +227,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
                     hass, coro, "MeteoSwiss station reserve shadow"
                 )
 
-            reserve_task = create_reserve_task
+            if not reserve_fallback:
+                reserve_task = create_reserve_task
 
         coordinator = MeteoSwissDataUpdateCoordinator(
             hass,
@@ -230,6 +237,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeteoSwissConfigEntry) -
             session=shared_session,
             reserve=reserve,
             reserve_task=reserve_task,
+            reserve_fallback=reserve_fallback,
         )
         _LOGGER.debug("Using MeteoSwiss station observations")
         station_condition_coordinator = MeteoSwissStationConditionCoordinator(

@@ -1,6 +1,6 @@
-"""Opt-in read-only comparison with the documented all-station OGD publication.
+"""Optional comparison or live use of the official all-station OGD publication.
 
-Never change the authoritative coordinator's data or sensor availability.
+Only the explicitly enabled live mode may publish a replacement row.
 The App is intentionally not a runtime source: its station endpoint has no
 documented stability/usage contract for this integration.
 """
@@ -21,6 +21,7 @@ import aiohttp
 from .weather_data import weather_number
 
 CONF_STATION_RESERVE_SHADOW = "station_reserve_shadow"
+CONF_STATION_RESERVE_FALLBACK = "station_reserve_fallback"
 AGGREGATE_URL = "https://data.geo.admin.ch/ch.meteoschweiz.messwerte-aktuell/VQHA80.csv"
 MAX_AGGREGATE_BYTES = 256 * 1024
 PERIOD = 600

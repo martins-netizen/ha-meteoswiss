@@ -1,5 +1,17 @@
 # Changelog
 
+## [8.6.1b1] — first beta
+
+- If your station file falls behind, you can use newer readings for the
+  same station from a second official MeteoSwiss file. Existing sensors,
+  history charts and automations can receive the readings.
+- Check the source and actual measurement time in Home Assistant. The
+  normal station file takes over again when it catches up.
+- You can also compare the files in diagnostics without changing readings.
+  Both options are off by default and require the ten-minute interval.
+
+[How to try the reserve and turn it off](docs/RELEASE_8.6.1b1.md)
+
 ## [8.6.0] — 2026-12-28
 
 - Enable **Apparent temperature in the shade** to see how it feels outside.

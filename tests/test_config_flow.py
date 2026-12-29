@@ -7,9 +7,10 @@ from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from ha_helpers import MockConfigEntry
 
+from custom_components.meteoswiss import async_setup_entry as actual_setup_entry
 from custom_components.meteoswiss.config_flow import (
     MeteoSwissConfigFlow,
     MeteoSwissOptionsFlow,
@@ -431,6 +432,7 @@ async def test_options_flow_preserves_entry_identity(
         result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == "form"
     assert CONF_UPDATE_INTERVAL not in result["data_schema"]({})
+    assert "station_reserve_fallback" not in result["data_schema"]({})
     assert result["data_schema"]({})[CONF_POLLEN_STATION] == (
         pollen_station or DEFAULT_POLLEN_STATION
     )
@@ -465,3 +467,104 @@ async def test_station_reserve_shadow_option(hass, enable_custom_integrations, i
     result = await finish_forecast(hass, result)
     assert result["type"] == "create_entry"
     assert entry.options.get(CONF_STATION_RESERVE_SHADOW, False) is requested
+    assert "station_reserve_fallback" not in entry.options
+
+
+@pytest.mark.parametrize("reconfigure", [False, True])
+@pytest.mark.parametrize("initial", [False, True])
+@pytest.mark.parametrize("compare", [False, True])
+async def test_live_fallback_requires_a_separate_opt_in(
+    hass, enable_custom_integrations, reconfigure, initial, compare
+):
+    """Toggling the live option preserves the independent comparison preference."""
+    key = "station_reserve_fallback"
+    shadow = "station_reserve_shadow"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**MS_INPUT, CONF_UPDATE_INTERVAL: 900},
+        options={
+            CONF_UPDATE_INTERVAL: 600,
+            **({key: True} if initial else {}),
+            **({shadow: True} if compare else {}),
+        },
+        unique_id="meteoswiss:klo:8302",
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch.object(MeteoSwissConfigFlow, "_load_stations", return_value=[]),
+        patch.object(MeteoSwissOptionsFlow, "_load_stations", return_value=[]),
+    ):
+        if reconfigure:
+            manager = hass.config_entries.flow
+            result = await manager.async_init(
+                DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+            )
+        else:
+            manager = hass.config_entries.options
+            result = await manager.async_init(entry.entry_id)
+        defaults = result["data_schema"]({})
+        assert defaults[key] is initial and defaults[shadow] is compare
+        result = await manager.async_configure(result["flow_id"], {key: not initial})
+    assert result["type"] == ("abort" if reconfigure else "create_entry")
+    if reconfigure:
+        assert result["reason"] == "reconfigure_successful"
+    assert entry.options.get(key, False) is not initial
+    assert entry.options.get(shadow, False) is compare
+    assert entry.options[CONF_UPDATE_INTERVAL] == 600
+    assert entry.unique_id == "meteoswiss:klo:8302"
+    assert entry.data == {**MS_INPUT, CONF_UPDATE_INTERVAL: 900}
+
+
+async def test_no_station_reserve_for_modelled_weather(hass, enable_custom_integrations):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**OM_INPUT, CONF_DATA_SOURCE: DATA_SOURCE_OPENMETEO},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    defaults = result["data_schema"]({})
+    assert "station_reserve_fallback" not in defaults
+    assert "station_reserve_shadow" not in defaults
+
+
+@pytest.mark.parametrize(
+    "interval, compare, use_live, mode",
+    [
+        (600, False, False, "off"),
+        (600, True, False, "compare"),
+        (600, False, True, "live"),
+        (600, True, True, "live"),
+        (600, False, "true", "off"),
+        (900, True, True, "off"),
+    ],
+)
+async def test_station_reserve_options_select_one_mode(
+    hass, enable_custom_integrations, interval, compare, use_live, mode
+):
+    """A live opt-in takes priority and never starts a parallel shadow probe."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=MS_INPUT,
+        options={
+            CONF_UPDATE_INTERVAL: interval,
+            "station_reserve_shadow": compare,
+            "station_reserve_fallback": use_live,
+        },
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.meteoswiss.async_setup_entry", new=actual_setup_entry),
+        patch("custom_components.meteoswiss._async_refresh_current_weather"),
+        patch("custom_components.meteoswiss._async_refresh_optional_coordinators"),
+        patch("custom_components.meteoswiss.stations_map.MeteoSwissStationsMap.load_stations",
+              return_value={}),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        station = entry.runtime_data.coordinator
+        assert (station._reserve is not None) is (mode != "off")
+        assert (station._reserve_task is not None) is (mode == "compare")
+        assert (station._live_reserve is not None) is (mode == "live")
+        if mode != "off":
+            assert station._reserve is hass.data[DOMAIN]["station_reserve_aggregate"]
+        assert await hass.config_entries.async_unload(entry.entry_id)
