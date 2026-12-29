@@ -23,6 +23,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.util import dt as dt_util
 
+from .app_temperature import APP_SOURCE
 from .const import (
     CONF_DATA_SOURCE,
     CONF_STATION_NAME,
@@ -455,10 +456,16 @@ class MeteoSwissWeather(
         """Explain an explicit forecast point without relabelling observations."""
         attributes = self._forecast_target.state_attributes()
         observation = self.coordinator_data
-        if observation.get("observation_source") in ("ogd_station", "ogd_aggregate"):
+        if observation.get("observation_source") in ("ogd_station", "ogd_aggregate", APP_SOURCE):
             attributes.update(
                 observation_source=observation["observation_source"],
                 measurement_time=observation.get("last_update"),
+            )
+        temperature = observation.get("temperature_override", observation)
+        if temperature.get("observation_source") == APP_SOURCE:
+            attributes.update(
+                temperature_observation_source=temperature["observation_source"],
+                temperature_measurement_time=temperature["last_update"],
             )
         source = self._station_condition_coordinator
         if source is not None and self._direct_condition() is None:
@@ -529,7 +536,9 @@ class MeteoSwissWeather(
 
     @property
     def native_temperature(self) -> float | None:
-        return weather_number(self.coordinator_data.get(SENSOR_TEMPERATURE))
+        observation = self.coordinator_data
+        temperature = observation.get("temperature_override", observation)
+        return weather_number(temperature.get(SENSOR_TEMPERATURE))
 
     @property
     def humidity(self) -> float | None:

@@ -31,6 +31,8 @@ availability or permission for every use. Check the providers' current terms.
 | Family | Provider and endpoint | Location | Normal integration refresh |
 |---|---|---|---|
 | Station observations | MeteoSwiss SwissMetNet via `data.geo.admin.ch/api/stac/v1` | Selected weather station | Configured interval, minimum/default 600 seconds |
+| Optional OGD reserve | MeteoSwiss VQHA80 via `data.geo.admin.ch` | Same station | Shared on delayed or failed station checks |
+| Optional [App temperature](STATION_TEMPERATURE_RESERVE.md) | Observed public App station file on `s3-eu-central-1.amazonaws.com` | Same station, selected locally | One shared request at most per ten-minute window, only if both OGD sources lag or fail |
 | Alternative current conditions | Open-Meteo `api.open-meteo.com/v1/forecast` | Explicit coordinates | Configured interval, minimum/default 600 seconds |
 | Weather forecasts | MeteoSwiss ICON Seamless through the same Open-Meteo forecast endpoint | Explicit saved catalogue point; otherwise the original HA/configured base coordinates | 1 hour |
 | Station weather condition | Small Open-Meteo request pinned to MeteoSwiss ICON Seamless; only current weather code/daylight | Actual weather-station catalogue coordinates and available height | Normally 10 minutes, or at the model interval's end; optional, independently failing |

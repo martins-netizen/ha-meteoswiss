@@ -82,7 +82,12 @@ from .panel_temperature import (
 from .repair_issues import async_sync_forecast_location_issue
 from .runtime_data import MeteoSwissConfigEntry
 from .stations_map import WeatherStation, get_stations_map, parse_station_catalogue
-from .station_reserve import CONF_STATION_RESERVE_FALLBACK, CONF_STATION_RESERVE_SHADOW
+from .station_reserve import (
+    CONF_STATION_RESERVE_APP_TEMPERATURE,
+    CONF_STATION_RESERVE_FALLBACK,
+    CONF_STATION_RESERVE_SHADOW,
+    PERIOD as STATION_PERIOD,
+)
 from .weather_data import weather_number
 
 WARNING_POSTCODE = re.compile(r"[1-9][0-9]{3}")
@@ -116,17 +121,38 @@ STATION_MAP_URLS = {
         "servizi-e-pubblicazioni/applicazioni/reti-di-misura.html"
     ),
 }
+_RESERVE_MODE = "station_reserve_mode"
+_RESERVE_KEYS = (
+    CONF_STATION_RESERVE_SHADOW,
+    CONF_STATION_RESERVE_FALLBACK,
+    CONF_STATION_RESERVE_APP_TEMPERATURE,
+)
+_RESERVE_MODES: dict[str, tuple[str, ...]] = {
+    "off": (),
+    "compare": (CONF_STATION_RESERVE_SHADOW,),
+    "ogd": (CONF_STATION_RESERVE_FALLBACK,),
+    "ogd_app": (CONF_STATION_RESERVE_FALLBACK, CONF_STATION_RESERVE_APP_TEMPERATURE),
+}
 
 
-def _reserve_options(entry: ConfigEntry) -> tuple[str, ...]:
-    """Offer live fallback only on the standard station schedule."""
-    interval = entry.options.get(
+def _regular_station(entry: ConfigEntry) -> bool:
+    """Offer the reserve only where it can run."""
+    interval: object = entry.options.get(
         CONF_UPDATE_INTERVAL,
         entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_SEC),
     )
-    if interval == 600:
-        return CONF_STATION_RESERVE_SHADOW, CONF_STATION_RESERVE_FALLBACK
-    return (CONF_STATION_RESERVE_SHADOW,)
+    return interval == STATION_PERIOD
+
+
+def _reserve_mode(entry: ConfigEntry) -> str:
+    """Preserve the effective b1 mode without inferring consent for the App."""
+    if entry.options.get(CONF_STATION_RESERVE_FALLBACK) is True:
+        if entry.options.get(CONF_STATION_RESERVE_APP_TEMPERATURE) is True:
+            return "ogd_app"
+        return "ogd"
+    if entry.options.get(CONF_STATION_RESERVE_SHADOW) is True:
+        return "compare"
+    return "off"
 
 
 def _has_matching_meteoswiss_entry(
@@ -838,12 +864,11 @@ class _SettingsFlowMixin(_LocationFlowMixin):
             return await self._settings_form(station_based, {"base": error})
         self._pending_data = data
         self._pending_options[CONF_POLLEN_STATION] = user_input[CONF_POLLEN_STATION]
-        if station_based:
-            for key in _reserve_options(entry):
-                if user_input.get(key, entry.options.get(key)) is True:
-                    self._pending_options[key] = True
-                else:
-                    self._pending_options.pop(key, None)
+        if station_based and _regular_station(entry):
+            mode = user_input.get(_RESERVE_MODE, _reserve_mode(entry))
+            for key in _RESERVE_KEYS:
+                self._pending_options.pop(key, None)
+            self._pending_options.update(dict.fromkeys(_RESERVE_MODES[mode], True))
 
         return await self._settings_forecast_action(
             user_input["forecast_action"], station_based, user_input.get("query")
@@ -903,11 +928,15 @@ class _SettingsFlowMixin(_LocationFlowMixin):
         schema[
             vol.Required(CONF_POSTAL_CODE, default=values.get(CONF_POSTAL_CODE, ""))
         ] = str
-        if station_based:
-            for key in _reserve_options(entry):
-                schema[vol.Optional(
-                    key, default=self._settings_input.get(key, entry.options.get(key)) is True,
-                )] = BooleanSelector()
+        if station_based and _regular_station(entry):
+            mode = self._settings_input.get(_RESERVE_MODE, _reserve_mode(entry))
+            schema[vol.Required(_RESERVE_MODE, default=mode)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=list(_RESERVE_MODES),
+                    translation_key=_RESERVE_MODE,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
         schema.update(self._panel_settings_fields())
         labels = await self._forecast_labels()
         current = (

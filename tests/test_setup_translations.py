@@ -37,7 +37,7 @@ async def test_ha_serves_only_real_options_with_help(
 ):
     translated = await async_get_translations(hass, language, "options", {DOMAIN})
     config = await async_get_translations(hass, language, "config", {DOMAIN})
-    for field in ("pollen_station", "station_reserve_shadow", "station_reserve_fallback"):
+    for field in ("pollen_station", "station_reserve_mode"):
         for group in ("data", "data_description"):
             label = translated[f"component.{DOMAIN}.options.step.init.{group}.{field}"]
             assert label
@@ -51,6 +51,8 @@ async def test_ha_serves_both_localised_source_choices(
     hass, enable_custom_integrations, language
 ):
     translated = await async_get_translations(hass, language, "selector", {DOMAIN})
+    for mode in ("off", "compare", "ogd", "ogd_app"):
+        assert translated[f"component.{DOMAIN}.selector.station_reserve_mode.options.{mode}"]
     for source in ("meteoswiss", "openmeteo"):
         assert translated.get(
             f"component.{DOMAIN}.selector.data_source.options.{source}"

@@ -158,9 +158,8 @@ async def test_all_three_locations_are_on_the_same_form_and_apply_together(
         "panel_a_azimuth",
         "panel_b_tilt",
         "panel_b_azimuth",
-        "station_reserve_shadow",
     }
-    assert fields["station_reserve_shadow"] is False
+    assert "station_reserve_mode" not in fields  # This entry polls every 900 seconds.
     form = await search_selected(
         hass,
         form,
@@ -187,6 +186,33 @@ async def test_all_three_locations_are_on_the_same_form_and_apply_together(
     assert entry.title == "MeteoSwiss Zürich / Fluntern (SMA)"
     assert registry.async_get(entity.entity_id).unique_id == "kept-temperature"
     flows[1].assert_awaited_once_with(station_id="sma")
+
+
+@pytest.mark.parametrize("confirm", [False, True])
+async def test_station_change_stages_app_permission_until_confirmation(
+    hass, enable_custom_integrations, catalogue, confirm
+):
+    entry = entry_for(hass, catalogue)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "update_interval": 600}
+    )
+    before = dict(entry.options)
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await search_selected(
+        hass, form, catalogue, {"station_id": "sma", "station_reserve_mode": "ogd_app"}
+    )
+    assert entry.options == before
+    if confirm:
+        result = await submit(hass, form, {})
+        assert result["type"] == "create_entry"
+        assert entry.options == {
+            **before,
+            "station_reserve_fallback": True,
+            "station_reserve_app_temperature": True,
+        }
+    else:
+        hass.config_entries.options.async_abort(form["flow_id"])
+        assert entry.options == before
 
 
 @pytest.mark.parametrize("stage", ["search", "select", "confirm"])
