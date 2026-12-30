@@ -67,6 +67,11 @@ If the temperature is still missing, the app can supply it in the last
 mode only. A station file with no temperature readings is treated as a
 station without temperature for this check.
 
+In both live backup modes, a station row with a temperature below
+−70 °C or above 65 °C is rejected on regular polls and rechecks alike.
+A regular poll can then use the enabled backups. A failed recheck leaves
+any valid backup in place until its original expiry.
+
 If the app already supplied 16:20, a 16:10 station reading can improve
 older wind data while the 16:20 temperature keeps its own timestamp.
 An official station temperature for 16:20 takes priority as soon as it

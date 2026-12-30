@@ -320,3 +320,34 @@ async def test_delayed_station_catches_app_without_shifting_next_poll(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await at(22, {})
     await at(25, {})
+
+
+@pytest.mark.parametrize(("value", "expected", "source"), [
+    ("-99", 6.9, "app_station"),
+    ("65.1", 6.9, "app_station"),
+    ("-70", -70.0, "ogd_station"),
+    ("65", 65.0, "ogd_station"),
+    ("0", 0.0, "ogd_station"),
+])
+async def test_station_temperature_bounds_before_backup_selection(start, value, expected, source):
+    """An on-time but implausible station value must not suppress a valid backup."""
+    primary = PRIMARY.replace(b"15:50;7.9", b"16:10;" + value.encode())
+    _, sensor, urls = await start(primary=primary)
+    temperature = sensor("temperature")
+    assert float(temperature.state) == expected
+    assert temperature.attributes["observation_source"] == source
+    assert temperature.attributes["measurement_time"] == TARGET.isoformat()
+    assert urls == ([PRIMARY_URL] if source == "ogd_station"
+                    else [PRIMARY_URL, AGGREGATE_URL, APP_URL])
+
+
+async def test_invalid_station_temperature_uses_current_aggregate_before_app(start):
+    """A current official backup avoids an unnecessary app request."""
+    primary = PRIMARY.replace(b"15:50;7.9", b"16:10;-99")
+    aggregate = AGGREGATE.replace(b"1600;", b"1610;")
+    _, sensor, urls = await start(primary=primary, aggregate=aggregate)
+    temperature = sensor("temperature")
+    assert float(temperature.state) == 6.8
+    assert temperature.attributes["observation_source"] == "ogd_aggregate"
+    assert temperature.attributes["measurement_time"] == TARGET.isoformat()
+    assert urls == [PRIMARY_URL, AGGREGATE_URL]

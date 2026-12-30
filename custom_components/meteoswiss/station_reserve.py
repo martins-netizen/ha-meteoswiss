@@ -31,11 +31,13 @@ MAX_AGGREGATE_BYTES = 256 * 1024
 PERIOD = 600
 POLL_PHASE = 550
 MAX_AGE = 1800
+MIN_TEMPERATURE = -70
+MAX_TEMPERATURE = 65
 
 # Identical parameter IDs and units to the per-station ten-minute files.
 # No archived hourly sums, forecast data, or derived values are imported.
 _RANGES = {
-    "tre200s0": (-70, 65),
+    "tre200s0": (MIN_TEMPERATURE, MAX_TEMPERATURE),
     "ure200s0": (0, 100),
     "fu3010z0": (0, None),
     "dkl010z0": (0, 360),
@@ -146,7 +148,8 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
         ms, raw = row.get("smnTime"), row.get("temperature")
         if type(ms) is not int or not 0 < ms < 253402300800000 or ms % (PERIOD * 1000):
             continue
-        if not isinstance(raw, (int, float)) or isinstance(raw, bool) or not -70 <= raw <= 65:
+        if (not isinstance(raw, (int, float)) or isinstance(raw, bool)
+                or not MIN_TEMPERATURE <= raw <= MAX_TEMPERATURE):
             continue
         readings[code] = AggregateReading(ms // 1000, (("tre200s0", float(raw)),))
     return readings

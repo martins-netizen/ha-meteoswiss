@@ -151,9 +151,6 @@ class StationRechecks:
                 if (measured is None or measured.timestamp() % PERIOD
                         or not 0 <= (datetime.now(UTC) - measured).total_seconds() < 3600):
                     return None
-                temperature = row.get(SENSOR_TEMPERATURE)
-                if temperature is not None and not -70 <= temperature <= 65:
-                    return None
                 return row
         except (HgtError, UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError, csv.Error):
             return None

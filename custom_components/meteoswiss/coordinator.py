@@ -89,6 +89,8 @@ from .station_condition import (
 from .station_recheck import StationRechecks
 from .station_reserve import (
     MAX_AGE as RESERVE_MAX_AGE,
+    MAX_TEMPERATURE,
+    MIN_TEMPERATURE,
     SharedAggregate,
     aligned_target,
     latest_due_target,
@@ -346,7 +348,13 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             SENSOR_DEW_POINT,
             SENSOR_FOEHN_INDEX,
         )
-        if not any(result.get(key) is not None for key in measured_keys):
+        # Use the same limits on regular polls and rechecks. A corrupt
+        # temperature must not suppress a valid backup for this time.
+        temperature = result.get(SENSOR_TEMPERATURE)
+        if not any(result.get(key) is not None for key in measured_keys) or (
+            self._live_reserve is not None and temperature is not None
+            and not MIN_TEMPERATURE <= temperature <= MAX_TEMPERATURE
+        ):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="station_invalid_observations",
