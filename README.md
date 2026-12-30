@@ -87,6 +87,12 @@ all-station file. In the last mode it also checks the app if both files
 are behind. Each backup file is requested at most once per ten-minute
 window. A manual refresh does not trigger a backup request.
 
+**In development for 8.6.1b3.** With either live backup option, a delayed
+station file gets up to two extra checks. For example, after 16:29 the
+integration checks again at 16:32 and, if needed, 16:35. The next regular
+poll stays at 16:39. A newer backup temperature remains available while
+the station catches up. [How the checks work](docs/STATION_TEMPERATURE_RESERVE.md#station-rechecks-in-development).
+
 Earlier gaps stay visible. The app cannot supply wind, humidity or rain
 to this integration. Hourly rainfall totals come from a separate file.
 [Read about source checks, limits and recovery](docs/STATION_TEMPERATURE_RESERVE.md).

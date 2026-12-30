@@ -42,6 +42,48 @@ source and time. In mixed observations those ordinary attributes still
 describe the OGD readings. Do not use the time of a Home Assistant update
 as the time of a measurement.
 
+## Station rechecks (in development)
+
+The planned 8.6.1b3 behaviour applies to both **Use the OGD backup**
+options on the ten-minute schedule. **Off** and **Compare** keep their
+existing behaviour. You do not need to change your settings.
+
+| Time | What happens if the 16:20 station observation is late |
+| --- | --- |
+| 16:29:10 | Check the station, then the enabled backup sources as needed. |
+| 16:32:10 | Check only the individual station file, even if the backup has caught up. |
+| 16:35:10 | Repeat that check only if the station is still behind. |
+| 16:39:10 | Start the next regular poll for 16:30. |
+
+The two deadlines follow the scheduled poll, even when its response is
+slow. Late callbacks are skipped. Setup and manual refreshes do not start
+these timers. A missed check is never replayed. Disabling polling or
+unloading the entry stops the checks.
+
+A current wind reading can arrive before the station temperature. During
+a normal source check, an official all-station row for the same time can
+supply the missing temperature. The integration uses that entire row.
+If the temperature is still missing, the app can supply it in the last
+mode only. A station file with no temperature readings is treated as a
+station without temperature for this check.
+
+If the app already supplied 16:20, a 16:10 station reading can improve
+older wind data while the 16:20 temperature keeps its own timestamp.
+An official station temperature for 16:20 takes priority as soon as it
+arrives. Apparent temperature can then return if the station also supplies
+the necessary humidity and wind. An unchanged temperature with a later
+measurement time is still a new observation.
+
+The observation coordinator's diagnostics include `station_rechecks` in
+live modes. Counters reset when the entry reloads. `requests` counts
+station requests started by this entry and `shared` counts results reused
+from another entry. `failed` counts unsuccessful reads, including shared
+failures. `updated` counts station updates accepted by this entry.
+`newer_temperature` counts advances in temperature measurement time,
+including recovery from a missing value. `caught_up` counts updates that
+met the station target. A source change at the same measurement time
+can count as a recovery without advancing the temperature clock.
+
 ## Limits and recovery
 
 The public [App station file](https://s3-eu-central-1.amazonaws.com/app-prod-static-fra.meteoswiss-app.ch/v1/currentWeather.json)

@@ -31,8 +31,9 @@ availability or permission for every use. Check the providers' current terms.
 | Family | Provider and endpoint | Location | Normal integration refresh |
 |---|---|---|---|
 | Station observations | MeteoSwiss SwissMetNet via `data.geo.admin.ch/api/stac/v1` | Selected weather station | Configured interval, minimum/default 600 seconds |
+| Station rechecks (in development) | Individual SwissMetNet ten-minute now file on `data.geo.admin.ch` | Selected station | Only in live backup modes. At most one shared check per station at each of two deadlines, three and six minutes after the scheduled poll |
 | Optional OGD reserve | MeteoSwiss VQHA80 via `data.geo.admin.ch` | Same station | Shared on delayed or failed station checks |
-| Optional [App temperature](STATION_TEMPERATURE_RESERVE.md) | Observed public App station file on `s3-eu-central-1.amazonaws.com` | Same station, selected locally | One shared request at most per ten-minute window, only if both OGD sources lag or fail |
+| Optional [App temperature](STATION_TEMPERATURE_RESERVE.md) | Observed public App station file on `s3-eu-central-1.amazonaws.com` | Same station, selected locally | One shared request at most per ten-minute window, when both OGD sources lack the expected temperature |
 | Alternative current conditions | Open-Meteo `api.open-meteo.com/v1/forecast` | Explicit coordinates | Configured interval, minimum/default 600 seconds |
 | Weather forecasts | MeteoSwiss ICON Seamless through the same Open-Meteo forecast endpoint | Explicit saved catalogue point; otherwise the original HA/configured base coordinates | 1 hour |
 | Station weather condition | Small Open-Meteo request pinned to MeteoSwiss ICON Seamless; only current weather code/daylight | Actual weather-station catalogue coordinates and available height | Normally 10 minutes, or at the model interval's end; optional, independently failing |
@@ -69,6 +70,14 @@ labelled explicitly, with a 600-second interval and the measurement end time.
 CSV uses semicolons, a dot decimal divider and Windows-1252; the catalogue also
 accepts an explicit UTF-8 BOM. The number of stations is read from the current
 catalogue, not hardcoded as a promise of network coverage.
+
+For [station rechecks](STATION_TEMPERATURE_RESERVE.md#station-rechecks-in-development)
+the client uses the fixed HTTPS path
+`/ch.meteoschweiz.ogd-smn/<station>/ogd-smn_<station>_t_now.csv`.
+Each deadline allows one request per station with a five-second budget,
+a 16 MiB limit and no redirects. It skips discovery and the regular cache,
+validates the same station and UTC grid, and retains the original cache deadline.
+The recheck never requests a backup file or starts a transport retry loop.
 
 The independent hourly importer uses `rre150h0` in `_h_now`, `_h_recent` and
 matching historical assets. Archive refresh imports a thirteen-calendar-month

@@ -86,6 +86,7 @@ from .station_condition import (
     StationConditionError,
     current_station_condition,
 )
+from .station_recheck import StationRechecks
 from .station_reserve import (
     MAX_AGE as RESERVE_MAX_AGE,
     SharedAggregate,
@@ -162,6 +163,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ogd_floor = 0
         self._app_reserve = app_reserve if self._live_reserve else None
         self._reserve_task = None if self._live_reserve is not None else reserve_task
+        self.station_rechecks = StationRechecks(self)
         self._first_read = True
         self._scheduled_task: asyncio.Task[Any] | None = None
         self._cancel_expiry: Callable[[], None] | None = None
@@ -352,6 +354,10 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         result["source_status"] = (
             "partial_update" if observation_index else "current"
         )
+        if self._live_reserve and not any(
+            (row.get(PARAM_TEMPERATURE) or "").strip() for row in all_rows
+        ):
+            result["station_without_temperature"] = True
         result["pending_rows"] = observation_index
         _LOGGER.debug("Decoded %d station CSV rows", len(all_rows))
         return result
@@ -563,11 +569,15 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _handle_refresh_interval(self, _now: datetime | None = None) -> None:
         """Observe only HA's scheduled refresh path, never a manual/service refresh."""
         start = datetime.now(UTC).timestamp()
+        self.station_rechecks.cancel()
         self._scheduled_task = asyncio.current_task()
         try:
             await super()._handle_refresh_interval(_now)
         finally:
             self._scheduled_task = None
+        if self._live_reserve is not None:
+            self.station_rechecks.plan(start)
+            return
         if (
             not self._align_station_polls
             or self._reserve is None
@@ -664,20 +674,29 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         previous: dict[str, Any] = self.data or {}
         if previous.get("observation_source") == app_temp.APP_SOURCE:
             previous = {}
-        floor = max(app_temp.stamp(previous), self._ogd_floor)
+        previous_time = app_temp.stamp(previous)
+        floor = max(previous_time, self._ogd_floor)
+        primary_time = int(stamp.timestamp()) if stamp is not None else 0
+        # A wind-only update is current for wind, but not for temperature.
+        # Let a complete aggregate *row* win a tie without mixing OGD rows.
+        missing_temperature = (
+            primary.get(SENSOR_TEMPERATURE) is None
+            and not primary.get("station_without_temperature")
+        )
         # A manual refresh can use the existing row, but must never start a probe.
-        if can_fetch and (stamp is None or stamp.timestamp() < target):
+        if can_fetch and (primary_time < target or (primary_time == target and missing_temperature)):
             reading = await reserve.read(target, self.station_id)
             now = datetime.now(UTC).timestamp()
             candidate = select_reserve(
-                reading, primary=stamp, previous=int(floor), target=target, now=now,
+                reading, primary=None if missing_temperature else stamp,
+                previous=max(floor, primary_time), target=target, now=now,
             )
             if (
                 candidate is not None and latest_due_target(now) == target
                 and PARAM_TEMPERATURE in dict(candidate.values)
                 and now - candidate.timestamp < RESERVE_MAX_AGE
             ):
-                if previous and candidate.timestamp == floor:
+                if candidate.timestamp == previous_time and previous.get(SENSOR_TEMPERATURE) is not None:
                     # A repeated slot may not relabel or overwrite the last measurement.
                     return previous
                 row = self._parse_csv_row(candidate.as_station_row())
@@ -687,6 +706,14 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 row.update(observation_source="ogd_aggregate", source_status="current", pending_rows=0)
                 return row
 
+        # A manual refresh or a second incomplete publication must not drop
+        # a still-valid OGD temperature for this very same observation.
+        if (
+            primary_time == previous_time and primary.get(SENSOR_TEMPERATURE) is None
+            and previous.get(SENSOR_TEMPERATURE) is not None
+            and 0 <= now - previous_time < app_temp.lifetime(previous)
+        ):
+            return previous
         # At identical timestamps prefer the individual station file again.
         if (
             stamp is not None and stamp.timestamp() >= floor
@@ -724,7 +751,10 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         measured = observed if ogd.get(SENSOR_TEMPERATURE) is not None else 0
         floor = max(self._temperature_floor, measured)
         now = datetime.now(UTC).timestamp()
-        if can_fetch and max(floor, observed) < target and latest_due_target(now) == target:
+        if (
+            can_fetch and floor < target and latest_due_target(now) == target
+            and (observed < target or (observed == target and not ogd.get("station_without_temperature")))
+        ):
             reading = await app.read(target, self.station_id)
             now = datetime.now(UTC).timestamp()
             if latest_due_target(now) == target:
@@ -780,6 +810,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_shutdown(self) -> None:
         """Unsubscribe the live observation deadline on unload."""
+        self.station_rechecks.cancel()
         if self._cancel_expiry is not None:
             self._cancel_expiry()
             self._cancel_expiry = None
