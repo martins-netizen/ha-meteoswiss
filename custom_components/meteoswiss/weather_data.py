@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -104,6 +105,16 @@ def parse_reference_timestamp(value: str | None) -> datetime | None:
         return datetime.strptime(timestamp, "%d.%m.%Y %H:%M").replace(tzinfo=UTC)
     except ValueError:
         pass
+
+    # fromisoformat also accepts bare dates (as midnight) and arbitrary
+    # separators. Require a clock and reject offsets or fractional seconds
+    # that would silently change during conversion to a UTC datetime.
+    if not re.fullmatch(
+        r"[0-9W-]+[Tt ][0-9]{2}:?[0-9]{2}(?::?[0-9]{2}(?:[.,][0-9]{1,6}0*)?)?"
+        r"(?:Z|[+-][0-9]{2}(?::?[0-5][0-9])?)?",
+        timestamp,
+    ):
+        return None
 
     try:
         parsed = datetime.fromisoformat(timestamp)

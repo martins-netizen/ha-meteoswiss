@@ -497,3 +497,217 @@ async def test_multiline_headers_cannot_consume_a_measurement(hass):
         )
     with pytest.raises(csv.Error):
         parse_aggregate(b'Station/Location;Date;tre200s0;"one\ntwo"\nABC;203104070840;3;1\n')
+
+
+@pytest.fixture(params=["off", "compare", "aggregate", "app"])
+async def station_mode(hass, request):
+    """Exercise the real station parser with each supported source policy."""
+    mode = request.param
+    aggregate = AsyncMock(return_value={})
+    app = AsyncMock(return_value={})
+    source = MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600,
+        reserve=SharedAggregate(aggregate) if mode != "off" else None,
+        reserve_fallback=mode in ("aggregate", "app"),
+        app_reserve=SharedAggregate(app) if mode == "app" else None,
+    )
+    yield source, mode, aggregate, app
+    await source.async_shutdown()
+
+
+def _station_csv(columns, rows, reverse):
+    """Swap publication order without changing the observation times."""
+    ordered = rows[::-1] if reverse else rows
+    body = "".join(f"ABC;{row}\n" for row in ordered)
+    return f"station_abbr;reference_timestamp;{columns}\n{body}".encode()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("repeat", [False, True])
+async def test_chronology_uses_utc_not_file_order(station_mode, reverse, repeat):
+    source, *_ = station_mode
+    rows = ["07.04.2031 12:10;62", "2031-04-07T14:00:00+02:00;0"]
+    if repeat:
+        rows.insert(0, "07.04.2031 12:00;0.0")
+    row = source._parse_station_csv(_station_csv("fu3010z1", rows, reverse))
+    assert row["last_update"] == "2031-04-07T12:10:00+00:00"
+    assert row["wind_gust"] == 62
+    assert row["source_status"] == "current" and row["pending_rows"] == 0
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("gust", ["", "-1", "NaN", "0"])
+async def test_chronology_valid_gust_is_required_for_rain_update(station_mode, reverse, gust):
+    source, *_ = station_mode
+    rows = ["07.04.2031 12:00;62;1", f"07.04.2031 12:10;{gust};0"]
+    row = source._parse_station_csv(_station_csv("fu3010z1;rre150z0", rows, reverse))
+    if gust == "0":
+        assert row["wind_gust"] == row["precipitation"] == row["pending_rows"] == 0
+        assert row["source_status"] == "current"
+        assert row["last_update"] == "2031-04-07T12:10:00+00:00"
+    else:
+        assert row["wind_gust"] == 62 and row["precipitation"] == 1
+        assert row["source_status"] == "partial_update" and row["pending_rows"] == 1
+        assert row["last_update"] == "2031-04-07T12:00:00+00:00"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("later", ["invalid", "07.04.2031 12:20", "2031-04-07"])
+async def test_chronology_history_is_strictly_older(station_mode, reverse, later):
+    source, mode, *_ = station_mode
+    rows = ["07.04.2031 12:00;4;0;0", "unknown;;34;1", f"{later};;15;2",
+            "07.04.2031 12:10;3;;"]
+    row = source._parse_station_csv(_station_csv("tre200s0;htoauts0;wcc006s0", rows, reverse))
+    assert row["last_update"] == "2031-04-07T12:10:00+00:00"
+    expected = 0 if mode in ("off", "compare") else None
+    assert row["snow_depth"] == row["foehn_index"] == expected
+    assert row["pending_rows"] == int(later == "07.04.2031 12:20")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_chronology_undated_rows_cannot_establish_observation(station_mode, reverse):
+    source, *_ = station_mode
+    with pytest.raises(UpdateFailed):
+        source._parse_station_csv(_station_csv(
+            "fu3010z1", ["invalid;62", "broken;0"], reverse,
+        ))
+
+
+@pytest.mark.parametrize("day", ["2031-04-07", "20310407", "2031-W15-1"])
+async def test_chronology_date_is_not_midnight(station_mode, day):
+    source, *_ = station_mode
+    with pytest.raises(UpdateFailed):
+        source._parse_station_csv(_station_csv("tre200s0", [f"{day};0"], False))
+    assert source._parse_csv_row({"reference_timestamp": day})["last_update"] is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("pair", [("62;;0", "0;;0"), (";4;0", ";;0"), (";;0", ";;1")])
+async def test_chronology_conflict_in_latest_or_pending_slot(station_mode, reverse, pair):
+    source, *_ = station_mode
+    rows = [f"07.04.2031 12:10;{pair[0]}", f"2031-04-07T14:10:00+02:00;{pair[1]}",
+            "07.04.2031 12:00;0;;0"]
+    with pytest.raises(UpdateFailed) as err:
+        source._parse_station_csv(_station_csv("fu3010z1;fu3010z3;rre150z0", rows, reverse))
+    assert err.value.translation_key == "station_data_unreadable"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("within", [False, True])
+async def test_chronology_count_unique_pending_and_historical_slots(station_mode, reverse, within):
+    source, mode, *_ = station_mode
+    rows = ["07.04.2031 11:20;5;1;8", "07.04.2031 11:40;5;1;", "07.04.2031 11:50;5;1;",
+            "2031-04-07T14:00:00+02:00;5;1;", "07.04.2031 12:00;5;1;",
+            "07.04.2031 12:10;62;1;", "07.04.2031 12:20;;0;", "2031-04-07T12:20Z;;0.0;"]
+    if not within:
+        rows.insert(1, "07.04.2031 11:30;5;1;")
+    row = source._parse_station_csv(_station_csv("fu3010z1;rre150z0;htoauts0", rows, reverse))
+    assert row["wind_gust"] == 62 and row["pending_rows"] == 1
+    assert row["snow_depth"] == (8 if within and mode in ("off", "compare") else None)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("case", ["rain", "pending", "conflict"])
+async def test_chronology_regular_poll_respects_backup_policy(
+    station_mode, reverse, case, freezer, monkeypatch,
+):
+    source, mode, aggregate, app = station_mode
+    freezer.move_to("2031-04-07T12:19:10Z")
+    backup = parse_aggregate(b"Station/Location;Date;tre200s0;fu3010z1\nABC;203104071210;0;41\n")
+    aggregate.return_value = {} if mode == "app" else backup
+    app.return_value = backup
+    rows = {
+        "rain": ["invalid;0;62;", "07.04.2031 12:10;;;0"],
+        "pending": ["07.04.2031 12:00;4;62;1", "07.04.2031 12:10;;-1;0"],
+        "conflict": ["07.04.2031 12:10;4;62;1", "2031-04-07T12:10Z;4;0;1",
+                     "07.04.2031 12:00;3;2;0"],
+    }[case]
+    body = _station_csv("tre200s0;fu3010z1;rre150z0", rows, reverse)
+
+    async def primary(_expires):
+        return source._parse_station_csv(body)
+
+    monkeypatch.setattr(source, "_async_station_observation", primary)
+    await source.async_refresh()
+    live = mode in ("aggregate", "app")
+    assert aggregate.await_count == int(live and case != "rain")
+    assert app.await_count == int(mode == "app" and case != "rain")
+    if case == "conflict" and not live:
+        assert not source.last_update_success and source.data is None
+        return
+    assert source.last_update_success
+    row = source.data
+    if case == "rain":
+        assert row["precipitation"] == 0 and row["temperature"] is None
+        assert row["last_update"] == "2031-04-07T12:10:00+00:00"
+    elif mode == "aggregate":
+        assert row["observation_source"] == "ogd_aggregate"
+        assert row["temperature"] == 0 and row["wind_gust"] == 41
+    elif case == "conflict":
+        assert row["observation_source"] == "app_station" and row["temperature"] == 0
+        assert row.get("wind_gust") is None
+    else:
+        assert row["last_update"] == "2031-04-07T12:00:00+00:00"
+        assert row["wind_gust"] == 62 and row["pending_rows"] == 1
+        if mode == "app":
+            override = row["temperature_override"]
+            assert override["temperature"] == 0 and override["observation_source"] == "app_station"
+            assert override["last_update"] == "2031-04-07T12:10:00+00:00"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("stamp", ["invalid", "2031-04-07", "2031-04-07T14:10:00+02:00",
+                                   "07.04.2031 12:20"])
+async def test_chronology_optional_fields_require_an_earlier_utc_time(hass, stamp, reverse):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    previous = [
+        {"reference_timestamp": stamp, "htoauts0": "8", "wcc006s0": "2"},
+        {"reference_timestamp": "07.04.2031 12:00", "htoauts0": "0", "wcc006s0": "0"},
+    ]
+    if reverse:
+        previous.reverse()
+    data = source._parse_csv_row_with_fallback([
+        {"reference_timestamp": "07.04.2031 12:10", "tre200s0": "3"}, *previous,
+    ])
+    assert data["snow_depth"] == data["foehn_index"] == 0
+
+
+@pytest.mark.parametrize("stamp", ["2031-04-07T00:00Z", "20310407T0000", "07.04.2031 00:00"])
+async def test_chronology_explicit_midnight_remains_valid(station_mode, stamp):
+    source, *_ = station_mode
+    row = source._parse_station_csv(_station_csv("rre150z0", [f"{stamp};0"], False))
+    assert row["last_update"] == "2031-04-07T00:00:00+00:00"
+    assert row["precipitation"] == 0
+
+
+@pytest.mark.parametrize("stamp", ["2031-04-07+01:00", "2031-04-07T13:10:00+00:60",
+                                   "2031-04-07T12:10:00.0000001Z"])
+async def test_chronology_ambiguous_iso_format_is_rejected(station_mode, stamp):
+    source, *_ = station_mode
+    with pytest.raises(UpdateFailed):
+        source._parse_station_csv(_station_csv("tre200s0", [f"{stamp};0"], False))
+
+
+async def test_chronology_unknown_primary_has_no_history(hass):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    data = source._parse_csv_row_with_fallback([
+        {"reference_timestamp": "invalid", "tre200s0": "3"},
+        {"reference_timestamp": "07.04.2031 12:00", "htoauts0": "8", "wcc006s0": "1"},
+    ])
+    assert data["last_update"] is None
+    assert data["snow_depth"] is None and data["foehn_index"] is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("field,bad", [
+    ("rre150z0", "-1"), ("sre000z0", "-1"), ("htoauts0", "-1"), ("wcc006s0", "1.5"),
+])
+async def test_chronology_bad_sparse_value_does_not_erase_previous_wind(
+    station_mode, reverse, field, bad,
+):
+    source, *_ = station_mode
+    rows = ["07.04.2031 12:00;62;", f"07.04.2031 12:10;;{bad}"]
+    row = source._parse_station_csv(_station_csv(f"fu3010z1;{field}", rows, reverse))
+    assert row["last_update"] == "2031-04-07T12:00:00+00:00"
+    assert row["wind_gust"] == 62 and row["pending_rows"] == 1
+    assert row["source_status"] == "partial_update"

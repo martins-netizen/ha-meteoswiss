@@ -77,9 +77,28 @@ backup, and valid wind observations are still usable. A row with no usable
 measurements of its own fails, even if an older row contains snow or
 foehn readings. With backups off or in comparison mode, only empty snow
 and foehn fields can use earlier readings. Invalid values stay missing.
-A rain-only row is considered pending only if the file also contains
-a valid instantaneous measurement. A failed recheck leaves the previous
-backup and its original expiry in place.
+A failed recheck leaves the previous backup and its original expiry in place.
+
+### Which observation is current?
+
+The individual file is read in order of measurement time, newest first,
+regardless of line order. A timestamp needs a date and an explicit time.
+An undated line cannot establish what the station measures or supply a
+value. An explicit midnight is valid. Equivalent times with different UTC
+offsets refer to one observation. Repeated copies count once.
+
+For example, suppose a station reports a 62 km/h gust at 12:00 UTC. At
+12:10 the file contains 0 mm of rain and the only gust field is blank,
+negative or NaN. The 12:00 observation remains visible as a partial update
+with one newer time pending. A real 0 km/h gust makes 12:10 current.
+A station reporting only rainfall can publish 0 mm on its own. A valid
+three-second gust can establish that instantaneous data arrived, but it
+does not supply a one-second gust.
+
+With backups off or in comparison mode, an empty snow or foehn field
+can use the nearest valid reading from the four distinct observation times
+strictly before the selected time. A pending observation never supplies
+these values. With live backups enabled the selected row stands on its own.
 
 The [station parameter catalogue](https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_parameters.csv)
 defines the units and numeric types. The integration applies the following
@@ -115,7 +134,8 @@ they do for other CSV quoting errors. Quotes within a single record remain
 valid. A stray quote inside an unquoted number invalidates that field.
 
 Duplicate column names, misaligned rows and conflicting measurements for
-the same UTC time in the selection window make the station file unusable.
+the same UTC time make the station file unusable if they affect the chosen
+observation, a newer pending time or a time in the optional history window.
 The aggregate reader excludes a station with conflicting entries. The
 comparison uses the original decimal values, so 62 and 62.0 agree even
 though genuinely different decimals can round to the same float. A blank

@@ -90,6 +90,8 @@ from .station_reserve import (
     MAX_AGE as RESERVE_MAX_AGE,
     SharedAggregate,
     aligned_target,
+    has_instantaneous_measurement,
+    has_reported_fields,
     latest_due_target,
     select_reserve,
     station_csv_lines,
@@ -122,7 +124,6 @@ PARAM_WIND_DIR = "dkl010z0"  # Windrichtung; Zehnminutenmittel (°)
 PARAM_PRESSURE = "pp0qffs0"  # Luftdruck reduziert auf Meeresniveau QFF (hPa)
 PARAM_PRECIPITATION = "rre150z0"  # Niederschlag; Zehnminutensumme (mm)
 PARAM_GUST_1S = "fu3010z1"  # Böenspitze (Sekundenböe); Maximum (km/h)
-PARAM_GUST_3S = "fu3010z3"  # Böenspitze (3-Sekundenböe); Maximum (km/h)
 PARAM_SUNSHINE = "sre000z0"  # Sonnenscheindauer; Zehnminutensumme (min)
 PARAM_GLOBAL_RAD = "gre000z0"  # Globalstrahlung; Zehnminutenmittel (W/m²)
 PARAM_SNOW_DEPTH = "htoauts0"  # Gesamtschneehöhe; Momentanwert (cm)
@@ -144,27 +145,51 @@ def _stale_station_failure(err: StaleObservationError) -> UpdateFailed:
     )
 
 
-def _validate_station_rows(
-    rows: list[dict[str, str]], recent: list[dict[str, str]],
-) -> None:
-    """Reject ambiguous values for any observation we could publish."""
-    selected = {
-        stamp: row
-        for row in recent
-        if (stamp := _parse_reference_timestamp(row.get("reference_timestamp"))) is not None
-    }
+def _station_slots(rows: list[dict[str, str]]) -> list[list[dict[str, str]]]:
+    """Group equivalent UTC instants before counting pending or historical slots."""
+    slots: dict[datetime, list[dict[str, str]]] = {}
     for row in rows:
         if None in row or None in row.values():
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
         stamp = _parse_reference_timestamp(row.get("reference_timestamp"))
-        if stamp is None:
-            continue
-        match = selected.get(stamp)
-        if (
-            match is not None and match is not row
-            and station_record_key(row) != station_record_key(match)
-        ):
+        if stamp is not None:
+            slots.setdefault(stamp, []).append(row)
+    if not slots:
+        raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_invalid_observations")
+    return [slots[stamp] for stamp in sorted(slots, reverse=True)]
+
+
+def _unique_station_row(slot: list[dict[str, str]]) -> dict[str, str]:
+    """Reject disagreement even if only one copy could anchor the observation."""
+    row = slot[0]
+    if len(slot) > 1:
+        key = station_record_key(row, individual=True)
+        if any(station_record_key(other, individual=True) != key for other in slot[1:]):
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+    return row
+
+
+def _observation_index(slots: list[list[dict[str, str]]]) -> int:
+    """A valid total can anchor a rain station but not a partial wind update."""
+    # A rain-only station needs no instantaneous field. Otherwise use the
+    # newest slot with a valid one, even if the file ends with older rows.
+    instantaneous = next(
+        (i for i, slot in enumerate(slots) if any(has_instantaneous_measurement(r) for r in slot)),
+        None,
+    )
+    for index, slot in enumerate(slots):
+        row = _unique_station_row(slot)
+        if not station_measurements(row):
+            if not has_reported_fields(row, instantaneous_only=instantaneous is not None):
+                # A sparse placeholder cannot invalidate an earlier wind reading.
+                continue
+            # Never rescue an invalid publication with older snow or foehn.
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="station_invalid_observations",
+            )
+        if instantaneous is None or index == instantaneous:
+            return index
+    raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_no_observations")
 
 
 class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -303,80 +328,21 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="station_mismatch",
             )
 
-        # The provider may publish a final partial row (often rain=0
-        # with all instantaneous observations still blank).
-        # Select the newest *measured* row as a whole: never mix current
-        # and older individual values to conceal a real missing field.
-        measured_parameters = (
-            PARAM_TEMPERATURE,
-            PARAM_HUMIDITY,
-            PARAM_WIND_SPEED,
-            PARAM_WIND_DIR,
-            PARAM_PRESSURE,
-            PARAM_PRECIPITATION,
-            PARAM_GUST_1S,
-            PARAM_GUST_3S,
-            PARAM_SUNSHINE,
-            PARAM_GLOBAL_RAD,
-            PARAM_SNOW_DEPTH,
-            PARAM_DEW_POINT,
-            PARAM_FOEHN_INDEX,
-        )
-        instantaneous_parameters = (
-            PARAM_TEMPERATURE,
-            PARAM_HUMIDITY,
-            PARAM_WIND_SPEED,
-            PARAM_WIND_DIR,
-            PARAM_PRESSURE,
-            PARAM_GUST_1S,
-            PARAM_GUST_3S,
-            PARAM_GLOBAL_RAD,
-            PARAM_DEW_POINT,
-        )
-        # Only valid observations establish that the station reports more
-        # than interval totals. Both gust periods use non-negative km/h,
-        # but only the one-second gust is published.
-        anchor_parameters = (
-            instantaneous_parameters
-            if any(
-                station_value(
-                    PARAM_GUST_1S if key == PARAM_GUST_3S else key, row.get(key)
-                ) is not None
-                for row in all_rows
-                for key in instantaneous_parameters
+        slots = _station_slots(all_rows)
+        observation_index = _observation_index(slots)
+        selected = slots[observation_index][0]
+        if self._live_reserve:
+            result = self._parse_csv_row(selected)
+        else:
+            history = slots[observation_index + 1 : observation_index + 5]
+            result = self._parse_csv_row_with_fallback(
+                [selected, *(_unique_station_row(slot) for slot in history)]
             )
-            else measured_parameters
-        )
-        newest_first = list(reversed(all_rows))
-        observation_index = next(
-            (
-                index
-                for index, row in enumerate(newest_first)
-                if any((row.get(key) or "").strip() for key in anchor_parameters)
-            ),
-            None,
-        )
-        if observation_index is None:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="station_no_observations",
-            )
-        recent_rows = newest_first[observation_index : observation_index + 5]
-        _validate_station_rows(all_rows, recent_rows[:1] if self._live_reserve else recent_rows)
-        # Older optional fields cannot make an invalid new observation current.
-        if not station_measurements(recent_rows[0]):
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="station_invalid_observations",
-            )
-        # In live mode a timestamp must describe the whole published row.
-        result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
-                  else self._parse_csv_row_with_fallback(recent_rows))
         result["source_status"] = (
             "partial_update" if observation_index else "current"
         )
         if self._live_reserve and not any(
-            (row.get(PARAM_TEMPERATURE) or "").strip() for row in all_rows
+            (row.get(PARAM_TEMPERATURE) or "").strip() for slot in slots for row in slot
         ):
             result["station_without_temperature"] = True
         result["pending_rows"] = observation_index
@@ -386,11 +352,18 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _parse_csv_row_with_fallback(
         self, row_dicts: list[dict[str, str]]
     ) -> dict[str, Any]:
-        """Parse CSV rows into normalized data, using fallback for empty values."""
+        """Use only the four preceding, distinct UTC slots for empty optional fields."""
         if not row_dicts:
             return {}
-        # Parse newest row first, then fill missing values from older rows
         result = self._parse_csv_row(row_dicts[0])
+        current = _parse_reference_timestamp(row_dicts[0].get("reference_timestamp"))
+        if current is None:
+            return result
+        history = [
+            row for row in row_dicts[1:5]
+            if (stamp := _parse_reference_timestamp(row.get("reference_timestamp"))) is not None
+            and stamp < current
+        ]
 
         for param_key, sensor_key in (
             (PARAM_FOEHN_INDEX, SENSOR_FOEHN_INDEX),
@@ -399,7 +372,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # A reported but invalid measurement must remain a gap.
             if (row_dicts[0].get(param_key) or "").strip():
                 continue
-            for older_row in row_dicts[1:]:
+            for older_row in history:
                 value = station_value(param_key, older_row.get(param_key))
                 if value is not None:
                     result[sensor_key] = value

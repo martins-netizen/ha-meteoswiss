@@ -55,6 +55,13 @@ _ANCHORS = {"tre200s0", "ure200s0", "fu3010z0", "dkl010z0",
             "pp0qffs0", "fu3010z1", "gre000z0", "tde200s0"}
 
 
+# The three-second gust can establish that a row has arrived, but it
+# must never be published as the one-second gust or imported from VQHA80.
+_GUST_3S = "fu3010z3"
+_STATION_FIELDS = (*_RANGES, _GUST_3S)
+_STATION_ANCHORS = _ANCHORS | {_GUST_3S}
+
+
 def _decimal(raw: str) -> Decimal | None:
     """Preserve the supplied digits until range checks are complete."""
     try:
@@ -65,7 +72,7 @@ def _decimal(raw: str) -> Decimal | None:
 
 def _measurement(parameter: str, value: Decimal | None) -> float | None:
     """Apply the field contract before rounding, derivation or source selection."""
-    minimum, maximum = _RANGES[parameter]
+    minimum, maximum = _RANGES["fu3010z1" if parameter == _GUST_3S else parameter]
     if (
         value is None or not value.is_finite() or value < minimum
         or (maximum is not None and value > maximum)
@@ -98,11 +105,25 @@ def station_measurements(row: dict[str, str]) -> tuple[tuple[str, float], ...]:
     )
 
 
-def station_record_key(row: dict[str, str]) -> tuple[tuple[str, Decimal | None], ...]:
+def has_instantaneous_measurement(row: dict[str, str]) -> bool:
+    """Use the same validation for the station type and for row selection."""
+    return any(station_value(key, row.get(key)) is not None for key in _STATION_ANCHORS)
+
+
+def has_reported_fields(row: dict[str, str], *, instantaneous_only: bool) -> bool:
+    """Distinguish an empty placeholder from an entirely invalid report."""
+    fields = _STATION_ANCHORS if instantaneous_only else _STATION_FIELDS
+    return any((row.get(key) or "").strip() for key in fields)
+
+
+def station_record_key(
+    row: dict[str, str], *, individual: bool = False,
+) -> tuple[tuple[str, Decimal | None], ...]:
     """Keep omissions distinct from invalid cells and compare before float rounding."""
+    fields = _STATION_FIELDS if individual else tuple(_RANGES)
     return tuple(
         (key, _decimal(raw) if station_value(key, raw) is not None else None)
-        for key in _RANGES
+        for key in fields
         if (raw := row.get(key)) and raw.strip()
     )
 
