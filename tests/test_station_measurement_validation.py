@@ -1,10 +1,17 @@
 """The two OGD station formats must agree before entity and source selection."""
 
+import csv
 from unittest.mock import AsyncMock
 
 import pytest
 from ha_helpers import MockConfigEntry
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.json import json_dumps
+from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util.json import json_loads
 
+from custom_components.meteoswiss import coordinator as coordinator_module
+from custom_components.meteoswiss.cache import MeteoSwissCache
 from custom_components.meteoswiss.const import DOMAIN
 from custom_components.meteoswiss.coordinator import MeteoSwissDataUpdateCoordinator
 from custom_components.meteoswiss.sensor import (
@@ -12,7 +19,11 @@ from custom_components.meteoswiss.sensor import (
     MeteoSwissSensor,
     MeteoSwissWindDirectionSensor,
 )
-from custom_components.meteoswiss.station_reserve import SharedAggregate, parse_aggregate
+from custom_components.meteoswiss.station_reserve import (
+    SharedAggregate,
+    parse_aggregate,
+    parse_app_temperatures,
+)
 from custom_components.meteoswiss.weather import MeteoSwissWeather
 
 
@@ -160,3 +171,176 @@ async def test_bad_primary_temperature_does_not_hide_wind_or_block_backup(
         assert app.await_count == int(mode == "app")
     finally:
         await source.async_shutdown()
+
+
+@pytest.mark.parametrize("gust", ["6_2", "1_0.5"])
+async def test_station_numbers_are_not_python_literals(hass, gust):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    for row in _rows(source, {"fu3010z1": gust, "tre200s0": "0"}):
+        assert row["wind_gust"] is None
+        assert row["temperature"] == 0
+
+
+@pytest.mark.parametrize(("columns", "values"), [
+    ("fu3010z1;fu3010z1", "62;0"),
+    ("fu3010z1;ure200s0", "62"),
+    ("fu3010z1", "62;0"),
+])
+async def test_misaligned_measurements_cannot_be_used(hass, columns, values):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    station = (f"station_abbr;reference_timestamp;{columns}\n"
+               f"ABC;07.04.2031 08:40;{values}\n").encode()
+    combined = (f"Station/Location;Date;{columns}\nABC;203104070840;{values}\n").encode()
+    with pytest.raises(UpdateFailed) as failure:
+        source._parse_station_csv(station)
+    assert failure.value.translation_key == "station_data_unreadable"
+    if columns == "fu3010z1;fu3010z1":
+        with pytest.raises(ValueError):
+            parse_aggregate(combined)
+    else:
+        assert "ABC" not in parse_aggregate(combined)
+
+
+@pytest.mark.parametrize("second", ["0", "62", "62.0"])
+async def test_duplicates_cannot_erase_a_gust(hass, second):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    station = (
+        "station_abbr;reference_timestamp;fu3010z1;ure200s0\n"
+        "ABC;07.04.2031 08:40;62;\n"
+        f"ABC;07.04.2031 08:40;{second};\n"
+    ).encode()
+    combined = parse_aggregate((
+        "Station/Location;Date;fu3010z1;ure200s0\nABC;203104070840;62;\n"
+        f"ABC;203104070840;{second};\n"
+    ).encode())
+    if second == "0":
+        with pytest.raises(UpdateFailed):
+            source._parse_station_csv(station)
+        assert "ABC" not in combined
+    else:
+        row = source._parse_station_csv(station)
+        assert row["wind_gust"] == dict(combined["ABC"].values)["fu3010z1"] == 62
+        assert row["humidity"] is None
+
+
+@pytest.mark.parametrize("bad_time", [
+    "invalid", "0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-01:00",
+])
+async def test_only_candidates_can_conflict_and_newest_slot_is_utc(hass, bad_time):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    body = (
+        b"station_abbr;reference_timestamp;fu3010z1\n"
+        b"ABC;" + bad_time.encode() + b";8\nABC;07.04.2031 07:40;1\nABC;07.04.2031 07:40;2\n"
+        b"ABC;07.04.2031 08:00;4\nABC;07.04.2031 08:10;5\n"
+        b"ABC;07.04.2031 08:20;9\nABC;07.04.2031 08:30;0\nABC;07.04.2031 08:40;62\n"
+    )
+    assert source._parse_station_csv(body)["wind_gust"] == 62
+    with pytest.raises(UpdateFailed):
+        source._parse_station_csv(body + b"ABC;2031-04-07T10:40:00+02:00;0\n")
+
+
+@pytest.mark.parametrize(("sample", "keep_wind"), [
+    ("tre200s0;fu3010z1;fu3010z1\nABC;07.04.2031 08:40;3;62;0", False),
+    ('fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;"0', False),
+    ('fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;"6"2', False),
+    ("fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;65.00000000000000001", True),
+    ("fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;-1e-999", True),
+])
+async def test_ambiguous_primary_uses_enabled_ogd_backup(
+    hass, freezer, monkeypatch, aioclient_mock, sample, keep_wind,
+):
+    freezer.move_to("2031-04-07T08:49:10Z")
+    backup = parse_aggregate(
+        b"Station/Location;Date;tre200s0;ure200s0;fu3010z1\nABC;203104070840;0;80;62\n"
+    )
+    aggregate = AsyncMock(return_value=backup)
+    cache = MeteoSwissCache()
+    monkeypatch.setattr(coordinator_module, "get_current_weather_cache", lambda: cache)
+    source = MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, async_get_clientsession(hass),
+        reserve=SharedAggregate(aggregate), reserve_fallback=True,
+    )
+    url = "https://data.geo.admin.ch/abc.csv"
+    monkeypatch.setattr(source, "_async_get_station_data_url", AsyncMock(return_value=url))
+    body = f"station_abbr;reference_timestamp;{sample}\n".encode()
+    aioclient_mock.get(url, content=body)
+    try:
+        await source.async_refresh()
+        assert source.last_update_success
+        assert source.data["observation_source"] == "ogd_aggregate"
+        assert source.data["last_update"] == "2031-04-07T08:40:00+00:00"
+        assert source.data["temperature"] == 0
+        assert source.data["wind_gust"] == 62
+        assert source.data["dew_point"] is None
+        cached = cache.get("station:abc:exact")
+        if keep_wind:
+            assert cached["temperature"] is None
+            assert cached["wind_speed"] == 4
+        else:
+            assert cached is None
+        aggregate.assert_awaited_once()
+        assert len(aioclient_mock.mock_calls) == 1
+    finally:
+        await source.async_shutdown()
+
+
+@pytest.mark.parametrize("raw", ['"0', '"6"2'])
+async def test_malformed_quotes_cannot_create_observations(hass, raw):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    with pytest.raises(csv.Error):
+        source._parse_station_csv(
+            f"station_abbr;reference_timestamp;fu3010z1\nABC;07.04.2031 08:40;{raw}\n".encode()
+        )
+    with pytest.raises(csv.Error):
+        parse_aggregate(f"Station/Location;Date;fu3010z1\nABC;203104070840;{raw}\n".encode())
+    for row in _rows(source, {"fu3010z1": '"62.0"'}):
+        assert row["wind_gust"] == 62
+
+
+@pytest.mark.parametrize(("code", "key", "raw"), [
+    ("ure200s0", "humidity", "100.00000000000000001"),
+    ("fu3010z1", "wind_gust", "-1e-999"),
+    ("fu3010z1", "wind_gust", "1e-999"),
+    ("fu3010z1", "wind_gust", "1e999"),
+    ("sre000z0", "sunshine_duration", "1.00000000000000001"),
+    ("gre000z0", "global_radiation", "1e999"),
+    ("gre000z0", "global_radiation", "1e25"),
+    ("htoauts0", "snow_depth", "9007199254740993"),
+    ("tre200s0", "temperature", "65.00000000000000001"),
+    ("tre200s0", "temperature", "-70.00000000000000001"),
+    ("ure200s0", "humidity", "1e999999999999999999999"),
+    ("fu3010z1", "wind_gust", "６２"),
+    ("fu3010z1", "wind_gust", '6"2'),
+])
+async def test_invalid_before_float_conversion(hass, code, key, raw):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    fields = {"tre200s0": "3", "fu3010z0": "0", code: raw}
+    for row in _rows(source, fields):
+        assert row[key] is None and row["wind_speed"] == 0
+        assert row["dew_point"] is None
+
+
+@pytest.mark.parametrize("raw", [
+    "65.00000000000000001", "-70.00000000000000001", "-1e-999",
+    "1e999999999999999999999", "false", '"0"',
+])
+def test_app_temperature_obeys_same_numeric_bounds(raw):
+    body = (
+        '{"data":{"ABC":{"smnTime":1800000000000,"temperature":' + raw + '},'
+        '"DEF":{"smnTime":1800000000000,"temperature":0}}}'
+    )
+    result = parse_app_temperatures(body.encode())
+    assert list(result) == ["DEF"]
+    assert dict(result["DEF"].values) == {"tre200s0": 0}
+
+
+async def test_integer_fields_survive_ha_json(hass):
+    source = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    limit = 2**53 - 1
+    for row in _rows(source, {
+        "gre000z0": str(limit), "htoauts0": str(limit + 1), "tre200s0": "0",
+    }):
+        restored = json_loads(json_dumps(row))
+        assert restored["global_radiation"] == limit
+        assert restored["snow_depth"] is None
+        assert restored["temperature"] == 0

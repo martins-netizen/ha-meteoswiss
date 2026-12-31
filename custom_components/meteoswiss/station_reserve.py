@@ -10,15 +10,15 @@ from __future__ import annotations
 import asyncio
 import csv
 import json
-from datetime import UTC, datetime
-from io import StringIO
+import math
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from io import StringIO
 
 import aiohttp
-
-from .weather_data import weather_number
 
 CONF_STATION_RESERVE_SHADOW = "station_reserve_shadow"
 CONF_STATION_RESERVE_FALLBACK = "station_reserve_fallback"
@@ -55,12 +55,47 @@ _ANCHORS = {"tre200s0", "ure200s0", "fu3010z0", "dkl010z0",
             "pp0qffs0", "fu3010z1", "gre000z0", "tde200s0"}
 
 
+def _decimal(raw: str) -> Decimal | None:
+    """Preserve the supplied digits until range checks are complete."""
+    try:
+        return Decimal(raw)
+    except InvalidOperation:
+        return None
+
+
+def _measurement(parameter: str, value: Decimal | None) -> float | None:
+    """Apply the field contract before rounding, derivation or source selection."""
+    minimum, maximum = _RANGES[parameter]
+    if (
+        value is None or not value.is_finite() or value < minimum
+        or (maximum is not None and value > maximum)
+    ):
+        return None
+    if parameter in _INTEGER_FIELDS:
+        # A whole measurement must also round-trip through HA and JS clients.
+        if value > 2**53 - 1 or value != value.to_integral_value():
+            return None
+        return int(value)
+    number = float(value)
+    if not math.isfinite(number) or (number == 0 and value != 0):
+        return None
+    return number
+
+
 def station_value(parameter: str, raw: str | None) -> float | None:
-    """Validate one OGD station field in its native unit before use."""
-    value = weather_number(raw, *_RANGES[parameter])
-    if value is not None and parameter in _INTEGER_FIELDS:
-        return int(value) if value.is_integer() else None
-    return value
+    """Parse an OGD cell without accepting Python digit separators."""
+    if not raw or not raw.isascii() or "_" in raw:
+        return None
+    return _measurement(parameter, _decimal(raw))
+
+
+def station_measurements(row: dict[str, str]) -> tuple[tuple[str, float], ...]:
+    """Compare published measurements independently of CSV number formatting."""
+    return tuple(
+        (key, value)
+        for key in _RANGES
+        if (value := station_value(key, row.get(key))) is not None
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +119,7 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
     """Fail closed on malformed schemas and conflicting duplicate station rows."""
     if len(body) > MAX_AGGREGATE_BYTES:
         raise ValueError("Aggregate budget exceeded")
-    reader = csv.DictReader(StringIO(body.decode("utf-8-sig")), delimiter=";")
+    reader = csv.DictReader(StringIO(body.decode("utf-8-sig")), delimiter=";", strict=True)
     fields = reader.fieldnames or []
     if (
         not {"Station/Location", "Date"} <= set(fields)
@@ -113,11 +148,7 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
         if timestamp <= 0 or timestamp % PERIOD:
             conflicts.add(code)
             continue
-        values = tuple(
-            (key, value)
-            for key in _RANGES
-            if (value := station_value(key, row.get(key))) is not None
-        )
+        values = station_measurements(row)
         if not values:
             conflicts.add(code)
             continue
@@ -143,7 +174,7 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
     if len(body) > MAX_APP_BYTES:
         raise ValueError("App budget exceeded")
     try:
-        document = json.loads(body, object_pairs_hook=_unique_json_object)
+        document = json.loads(body, object_pairs_hook=_unique_json_object, parse_float=_decimal)
     except RecursionError as err:
         raise ValueError("App JSON nesting too deep") from err
     data = document.get("data") if isinstance(document, dict) else None
@@ -156,10 +187,13 @@ def parse_app_temperatures(body: bytes) -> dict[str, AggregateReading]:
         ms, raw = row.get("smnTime"), row.get("temperature")
         if type(ms) is not int or not 0 < ms < 253402300800000 or ms % (PERIOD * 1000):
             continue
-        if (not isinstance(raw, (int, float)) or isinstance(raw, bool)
-                or not MIN_TEMPERATURE <= raw <= MAX_TEMPERATURE):
-            continue
-        readings[code] = AggregateReading(ms // 1000, (("tre200s0", float(raw)),))
+        # Only JSON numbers are eligible. Booleans and strings are not readings.
+        if type(raw) is int:
+            raw = Decimal(raw)
+        if isinstance(raw, Decimal):
+            temperature = _measurement("tre200s0", raw)
+            if temperature is not None:
+                readings[code] = AggregateReading(ms // 1000, (("tre200s0", temperature),))
     return readings
 
 

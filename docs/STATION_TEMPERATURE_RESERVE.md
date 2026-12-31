@@ -93,7 +93,23 @@ limits to finite values with matching parameter IDs, where supplied.
 | Foehn index | 0, 1 or 2 |
 
 The app supplies only a numeric temperature in °C, with the same limits.
-A measured dew point remains independent of any humidity gap.
+A measured dew point remains independent of any humidity gap. Only the
+individual station file can supply a calculated dew point when that field
+is missing. The live backup publishes a measured dew point or leaves a gap.
+
+Range and whole-number checks run on the original decimal value. For
+example, humidity just above 100% cannot round down to a valid 100%.
+An empty cell is a missing value. A number such as `6_2` is invalid.
+A nonzero decimal that would become zero or infinity is also discarded.
+Whole measurements must fit the exact integer range of dashboard clients
+(up to 2⁵³ − 1). These checks leave other valid fields intact.
+
+Quoting errors reported by the CSV reader invalidate the file. A stray
+quote inside an unquoted number invalidates that field. Duplicate column
+names, misaligned rows and conflicting measurements for the same UTC time
+in the selection window make the station file unusable. Equivalent numbers
+such as 62 and 62.0 agree. A valid enabled backup remains eligible on a
+regular poll.
 
 If the app already supplied 16:20, a 16:10 station reading can improve
 older wind data while the 16:20 temperature keeps its own timestamp.

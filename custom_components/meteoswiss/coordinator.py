@@ -93,6 +93,7 @@ from .station_reserve import (
     aligned_target,
     latest_due_target,
     select_reserve,
+    station_measurements,
     station_value,
 )
 from .stations_map import get_stations_map
@@ -140,6 +141,29 @@ def _stale_station_failure(err: StaleObservationError) -> UpdateFailed:
         translation_key="station_observations_stale",
         translation_placeholders={"age_minutes": str(err.age_minutes)},
     )
+
+
+def _validate_station_rows(
+    rows: list[dict[str, str]], recent: list[dict[str, str]],
+) -> None:
+    """Reject ambiguous values for any observation we could publish."""
+    selected = {
+        stamp: row
+        for row in recent
+        if (stamp := _parse_reference_timestamp(row.get("reference_timestamp"))) is not None
+    }
+    for row in rows:
+        if None in row or None in row.values():
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+        stamp = _parse_reference_timestamp(row.get("reference_timestamp"))
+        if stamp is None:
+            continue
+        match = selected.get(stamp)
+        if (
+            match is not None and match is not row
+            and station_measurements(row) != station_measurements(match)
+        ):
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
 
 
 class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -259,7 +283,11 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Select the latest complete observation from all published rows;
         # sparse optional values can still use the bounded recent history.
-        all_rows = list(csv.DictReader(io.StringIO(text), delimiter=";"))
+        reader = csv.DictReader(io.StringIO(text), delimiter=";", strict=True)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields):
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+        all_rows = list(reader)
 
         if not all_rows:
             _LOGGER.debug("CSV has no data rows")
@@ -330,6 +358,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="station_no_observations",
             )
         recent_rows = newest_first[observation_index : observation_index + 5]
+        _validate_station_rows(all_rows, recent_rows[:1] if self._live_reserve else recent_rows)
         # In live mode a timestamp must describe the whole published row.
         result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
                   else self._parse_csv_row_with_fallback(recent_rows))

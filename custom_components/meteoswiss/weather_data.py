@@ -107,9 +107,9 @@ def parse_reference_timestamp(value: str | None) -> datetime | None:
 
     try:
         parsed = datetime.fromisoformat(timestamp)
-    except ValueError:
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC)
+    except (ValueError, OverflowError):
+        # A valid local ISO date may cross the representable range in UTC.
         return None
-
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
