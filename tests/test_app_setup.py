@@ -247,3 +247,107 @@ async def test_same_timestamp_returns_to_each_higher_priority_source(
     matched = AGGREGATE.replace(b"1600;", b"1610;")
     await check(19, PRIMARY, matched, "ogd_aggregate", 6.8)
     await check(29, PRIMARY.replace(b"15:50", b"16:10"), matched, "ogd_station", 7.9)
+
+
+async def test_delayed_station_catches_app_without_shifting_next_poll(
+    hass, start, freezer, aioclient_mock, monkeypatch,
+):
+    """Drive real HA timers and sensors through a partial and a complete recovery."""
+    monkeypatch.setattr(
+        "custom_components.meteoswiss.station_recheck.get_current_weather_cache",
+        module.get_current_weather_cache,
+    )
+    _, sensor, _ = await start()
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    registry = er.async_get(hass)
+    apparent = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_apparent_temperature",
+    )
+    registry.async_update_entity(apparent, disabled_by=None)
+    # Allow HA's registry-triggered reload to finish before the first scheduled poll.
+    await hass.async_block_till_done(wait_background_tasks=True)
+    target = TARGET + timedelta(minutes=10)
+    freezer.move_to(target)
+    async_fire_time_changed(hass, target)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    station_url = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/abc/ogd-smn_abc_t_now.csv"
+    header = b"station_abbr;reference_timestamp;tre200s0;ure200s0;fu3010z0\n"
+    late = header + b"ABC;05.06.2030 16:00;6.7;71;4.5\n"
+    partial = header + b"ABC;05.06.2030 16:10;7.0;69;5.8\n"
+    current = header + b"ABC;05.06.2030 16:20;7.5;67;6.2\n"
+
+    async def at(minutes, responses):
+        aioclient_mock.clear_requests()
+        for url, body in responses.items():
+            aioclient_mock.get(url, content=body)
+        when = target + timedelta(minutes=minutes, seconds=10)
+        freezer.move_to(when)
+        async_fire_time_changed(hass, when)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert [str(call[1]) for call in aioclient_mock.mock_calls] == list(responses)
+
+    regular = {PRIMARY_URL: late, AGGREGATE_URL: AGGREGATE, APP_URL: app_body(target, value=7.4)}
+    await at(9, regular)
+    assert sensor("temperature").attributes["observation_source"] == "app_station"
+    assert sensor("wind_speed").attributes["measurement_time"] == OLDER.isoformat()
+    assert sensor("apparent_temperature").state == "unavailable"
+
+    await at(12, {station_url: partial})
+    assert float(sensor("temperature").state) == 7.4
+    assert sensor("temperature").attributes["observation_source"] == "app_station"
+    assert sensor("temperature").attributes["measurement_time"] == target.isoformat()
+    assert float(sensor("wind_speed").state) == 5.8
+    assert sensor("wind_speed").attributes["measurement_time"] == TARGET.isoformat()
+    assert sensor("apparent_temperature").state == "unavailable"
+
+    await at(15, {station_url: current})
+    for key, value in (("temperature", 7.5), ("humidity", 67), ("wind_speed", 6.2)):
+        state = sensor(key)
+        assert float(state.state) == value
+        assert state.attributes["observation_source"] == "ogd_station"
+        assert state.attributes["measurement_time"] == target.isoformat()
+    assert sensor("apparent_temperature").attributes["measurement_time"] == target.isoformat()
+    assert float(sensor("apparent_temperature").state) == pytest.approx(4.58, abs=0.05)
+    counts = entry.runtime_data.coordinator.station_rechecks.summary()
+    assert counts["requests"] == counts["updated"] == 2
+    assert counts["caught_up"] == 1
+    assert counts["newer_temperature"] == 0  # Same measurement time as the App.
+
+    # Recovering between polls must not postpone the next regular refresh.
+    await at(18, {})
+    await at(19, {**regular, PRIMARY_URL: current})
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await at(22, {})
+    await at(25, {})
+
+
+@pytest.mark.parametrize(("value", "expected", "source"), [
+    ("-99", 6.9, "app_station"),
+    ("65.1", 6.9, "app_station"),
+    ("-70", -70.0, "ogd_station"),
+    ("65", 65.0, "ogd_station"),
+    ("0", 0.0, "ogd_station"),
+])
+async def test_station_temperature_bounds_before_backup_selection(start, value, expected, source):
+    """An on-time but implausible station value must not suppress a valid backup."""
+    primary = PRIMARY.replace(b"15:50;7.9", b"16:10;" + value.encode())
+    _, sensor, urls = await start(primary=primary)
+    temperature = sensor("temperature")
+    assert float(temperature.state) == expected
+    assert temperature.attributes["observation_source"] == source
+    assert temperature.attributes["measurement_time"] == TARGET.isoformat()
+    assert urls == ([PRIMARY_URL] if source == "ogd_station"
+                    else [PRIMARY_URL, AGGREGATE_URL, APP_URL])
+
+
+async def test_invalid_station_temperature_uses_current_aggregate_before_app(start):
+    """A current official backup avoids an unnecessary app request."""
+    primary = PRIMARY.replace(b"15:50;7.9", b"16:10;-99")
+    aggregate = AGGREGATE.replace(b"1600;", b"1610;")
+    _, sensor, urls = await start(primary=primary, aggregate=aggregate)
+    temperature = sensor("temperature")
+    assert float(temperature.state) == 6.8
+    assert temperature.attributes["observation_source"] == "ogd_aggregate"
+    assert temperature.attributes["measurement_time"] == TARGET.isoformat()
+    assert urls == [PRIMARY_URL, AGGREGATE_URL]

@@ -28,6 +28,7 @@ from .const import (
 )
 from .forecast_location_config import resolve_forecast_target
 from .runtime_data import MeteoSwissConfigEntry
+from .station_recheck import StationRechecks
 from .station_reserve import latest_due_target
 from .stations_map import get_stations_map
 from .version import __version__
@@ -134,6 +135,10 @@ def _coordinator_diagnostics(
     data_source = getattr(coordinator, "data_source", None)
     if data_source is not None:
         diagnostics["data_source"] = _data_source(data_source)
+
+    checks = getattr(coordinator, "station_rechecks", None)
+    if isinstance(checks, StationRechecks) and checks.enabled:
+        diagnostics["station_rechecks"] = checks.summary()
 
     shadow = getattr(coordinator, "reserve_shadow", None)
     if isinstance(shadow, dict) and shadow.get("status") in {

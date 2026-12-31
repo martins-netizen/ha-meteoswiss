@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from .station_reserve import MAX_AGE, PERIOD, AggregateReading
+from .station_reserve import MAX_AGE, MAX_TEMPERATURE, MIN_TEMPERATURE, PERIOD, AggregateReading
 from .weather_data import forecast_datetime
 
 APP_SOURCE = "app_station"
@@ -33,7 +33,7 @@ def app_row(
     ):
         return {}
     value = dict(reading.values).get("tre200s0")
-    if value is None or not -70 <= value <= 65:
+    if value is None or not MIN_TEMPERATURE <= value <= MAX_TEMPERATURE:
         return {}
     return {
         "temperature": value,
