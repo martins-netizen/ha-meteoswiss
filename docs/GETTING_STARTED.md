@@ -66,7 +66,7 @@ offers to remove obsolete HGT forecasts, review the
 ## 1. Check prerequisites
 
 - Use Home Assistant **2026.12.2 or newer** with internet access.
-  MeteoSwiss 8.6.1b2, 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
+  MeteoSwiss 8.6.1b3, 8.6.1b2, 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require this [Core security update](../DEVELOPMENT.md#supported-home-assistant-versions).
   Published versions 8.3.5 through 8.4.2 declared a minimum of 2026.11.0.
 - **HA 2026.11 and newer** uses the built-in **Settings → Marketplace**.
 - Published **8.3.4** declared a minimum of **HA 2026.8.3**. Its HACS steps

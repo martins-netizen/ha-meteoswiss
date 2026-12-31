@@ -1,13 +1,17 @@
 # Changelog
 
-## Unreleased
+## [8.6.1b3] — third beta
 
 - With either live station backup enabled, Home Assistant checks a late
   station file again after three and six minutes. It skips the second
   check if the station has caught up. Off and Compare keep their usual schedule.
-- A newer backup temperature stays visible while the station catches up.
-  An on-time wind reading can now coexist with a missing temperature that
-  still needs a backup. The extra checks only request the station file.
+- A newer backup temperature keeps its own time and expiry. A current wind
+  reading no longer hides a missing temperature from the backup checks.
+  Only the individual station file gets extra requests.
+- Both live backup modes now reject station rows with temperatures below
+  −70 °C or above 65 °C on regular polls and rechecks.
+
+[See the timing example and check your temperature source](docs/RELEASE_8.6.1b3.md)
 
 ## [8.6.1b2] — second beta
 

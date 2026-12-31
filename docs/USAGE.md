@@ -9,8 +9,8 @@ the retired legacy season-HGT entity. This page is the detailed reference.
 
 | What you see | What to check first |
 |---|---|
-| My station file has stopped updating | At a ten-minute interval, [choose a backup and check the measurement time](STATION_TEMPERATURE_RESERVE.md). If both official files lag, [8.6.1b2](RELEASE_8.6.1b2.md) can also use a newer temperature from the app. |
-| I still see two backup switches | See the [8.6.1b1 guide](RELEASE_8.6.1b1.md). The single menu and optional app temperature are new in 8.6.1b2. |
+| My station file has stopped updating | At a ten-minute interval, [choose a backup and check the measurement time](STATION_TEMPERATURE_RESERVE.md). With either backup in use, [8.6.1b3](RELEASE_8.6.1b3.md) can check your station again after three and six minutes. |
+| I still see two backup switches | See the [8.6.1b1 guide](RELEASE_8.6.1b1.md). The single menu and optional app temperature were introduced in 8.6.1b2. |
 | I cannot find the apparent temperature | Check that you installed [8.6.0](RELEASE_8.6.0.md) or later. Show disabled entities on your current weather device and enable **Apparent temperature in the shade**. |
 | One value is `unknown` | Does that station/provider supply it? Check measurement time; do not replace a missing value with zero. |
 | A family is `unavailable` | Check the relevant source/Internet connection and a later refresh; weather, warnings and pollen fail independently. |
@@ -34,7 +34,7 @@ Use private vulnerability reporting for security details, not a public issue.
 
 ## Before installing
 
-MeteoSwiss 8.6.1b2, 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
+MeteoSwiss 8.6.1b3, 8.6.1b2, 8.6.1b1, 8.6.0, 8.6.0b3, 8.6.0b2, 8.6.0b1, 8.5.0 and 8.5.0b1 require HA 2026.12.2 or newer. The
 [installation guide](GETTING_STARTED.md) lists the requirements for earlier releases.
 This integration reads public HTTPS APIs without an account, API key or local
 device. Network access to MeteoSwiss/data.geo.admin.ch

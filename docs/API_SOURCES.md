@@ -31,7 +31,7 @@ availability or permission for every use. Check the providers' current terms.
 | Family | Provider and endpoint | Location | Normal integration refresh |
 |---|---|---|---|
 | Station observations | MeteoSwiss SwissMetNet via `data.geo.admin.ch/api/stac/v1` | Selected weather station | Configured interval, minimum/default 600 seconds |
-| Station rechecks (in development) | Individual SwissMetNet ten-minute now file on `data.geo.admin.ch` | Selected station | Only in live backup modes. At most one shared check per station at each of two deadlines, three and six minutes after the scheduled poll |
+| Station rechecks (8.6.1b3) | Individual SwissMetNet ten-minute now file on `data.geo.admin.ch` | Selected station | Only in live backup modes. At most one shared check per station at each of two deadlines, three and six minutes after the scheduled poll |
 | Optional OGD reserve | MeteoSwiss VQHA80 via `data.geo.admin.ch` | Same station | Shared on delayed or failed station checks |
 | Optional [App temperature](STATION_TEMPERATURE_RESERVE.md) | Observed public App station file on `s3-eu-central-1.amazonaws.com` | Same station, selected locally | One shared request at most per ten-minute window, when both OGD sources lack the expected temperature |
 | Alternative current conditions | Open-Meteo `api.open-meteo.com/v1/forecast` | Explicit coordinates | Configured interval, minimum/default 600 seconds |
@@ -71,7 +71,7 @@ CSV uses semicolons, a dot decimal divider and Windows-1252; the catalogue also
 accepts an explicit UTF-8 BOM. The number of stations is read from the current
 catalogue, not hardcoded as a promise of network coverage.
 
-For [station rechecks](STATION_TEMPERATURE_RESERVE.md#station-rechecks-in-development)
+For [station rechecks](STATION_TEMPERATURE_RESERVE.md#station-rechecks)
 the client uses the fixed HTTPS path
 `/ch.meteoschweiz.ogd-smn/<station>/ogd-smn_<station>_t_now.csv`.
 Each deadline allows one request per station with a five-second budget,
