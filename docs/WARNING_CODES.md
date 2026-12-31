@@ -6,6 +6,20 @@ The catalogue below was verified on **17 October 2026** against the signed
 MeteoSwiss Android app **3.6.0**, build **3060003**, package
 `ch.admin.meteoswiss`. API v3 and the app version are separate version numbers.
 
+## Recognising an all-clear
+
+Two public v3 responses on 31 December 2026 contained empty `warnings` and
+`warningsOverview` lists. The [anonymised sample](../tests/fixtures/warnings_v3_clear.json)
+keeps the top-level field types. An empty overview alone is insufficient.
+It was also observed alongside a published warning. The older empty object
+and explicit `warnings: null` remain supported for compatibility.
+
+An HTTP 200 error object, an unknown envelope or a non-empty overview with
+no warning details makes the warning sensors unavailable. The last successful
+refresh time is preserved. A valid feed restores the sensors according to
+the published start and end times. Check new top-level fields against an
+anonymised response before extending the accepted envelope.
+
 ## Numeric warning families
 
 | `warnType` | English | German |

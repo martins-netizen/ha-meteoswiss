@@ -20,6 +20,17 @@ _LOGGER = logging.getLogger(__name__)
 # MeteoSwiss App API. v1 omits drought warnings present in v3.
 METEOSWISS_APP_API_URL = "https://app-prod-ws.meteoswiss-app.ch/v3/plzDetail"
 
+# Top-level companion fields in the captured v3 envelope. A new shape needs
+# review before it can signal an all-clear. See tests/fixtures/warnings_v3_clear.json.
+_V3_SECTIONS: dict[str, type] = {
+    "currentWeather": dict,
+    "forecast": list,
+    "graph": dict,
+    "klimaGraph": dict,
+    "spotlights": list,
+    "warningsOverview": list,
+}
+
 # Verified against the signed MeteoSwiss Android app 3.6.0 catalogue and its
 # direct warnType-to-array-index code path. See docs/WARNING_CODES.md.
 WARN_TYPE_WIND = 0
@@ -182,22 +193,29 @@ class MeteoSwissAlertsAPI:
     ) -> list[WeatherAlert]:
         """Parse alerts from API response.
 
-        The API returns data with optional 'warnings' field.
-        The warnings field can be either a list (multiple alerts) or a dict (single alert).
+        Except for the legacy empty object, require a warnings field.
+        It can be null, a list or a single warning object.
         """
         alerts: list[WeatherAlert] = []
 
         if not isinstance(data, dict):
             raise ValueError("Expected a weather-warning response object")
 
-        # Check for warnings field
-        if "warnings" not in data:
-            _LOGGER.debug("No warnings field in response")
+        # Preserve the legacy empty object, but never infer an all-clear
+        # from other objects that omit warnings, including HTTP 200 errors.
+        if not data:
             return alerts
+        if "warnings" not in data or any(
+            key not in _V3_SECTIONS or not isinstance(value, _V3_SECTIONS[key])
+            for key, value in data.items()
+            if key != "warnings"
+        ):
+            raise ValueError("Unrecognised weather-warning response")
 
         warnings_data = data["warnings"]
-
         if warnings_data is None or warnings_data == []:
+            if data.get("warningsOverview"):
+                raise ValueError("Conflicting weather-warning overview")
             _LOGGER.debug("No warnings in response")
             return alerts
 

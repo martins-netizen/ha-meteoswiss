@@ -1,0 +1,18 @@
+{
+  "source": "https://app-prod-ws.meteoswiss-app.ch/v3/plzDetail",
+  "status": 200,
+  "http_dates": [
+    "Thu, 31 Dec 2026 07:52:54 GMT",
+    "Thu, 31 Dec 2026 07:52:58 GMT"
+  ],
+  "redaction": "Two public areas with identical top-level types. Empty warning arrays preserved. Unrelated containers emptied. No request parameters retained.",
+  "response": {
+    "currentWeather": {},
+    "forecast": [],
+    "graph": {},
+    "klimaGraph": {},
+    "spotlights": [],
+    "warnings": [],
+    "warningsOverview": []
+  }
+}
