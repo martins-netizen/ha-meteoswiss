@@ -74,8 +74,12 @@ Both OGD files use the same checks on every poll and recheck, including
 when backups are off. Each invalid measurement leaves a gap in that field.
 For example, a temperature outside −70 to 65 °C cannot block an enabled
 backup, and valid wind observations are still usable. A row with no usable
-measurements fails. A failed recheck leaves the previous backup and its
-original expiry in place.
+measurements of its own fails, even if an older row contains snow or
+foehn readings. With backups off or in comparison mode, only empty snow
+and foehn fields can use earlier readings. Invalid values stay missing.
+A rain-only row is considered pending only if the file also contains
+a valid instantaneous measurement. A failed recheck leaves the previous
+backup and its original expiry in place.
 
 The [station parameter catalogue](https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_parameters.csv)
 defines the units and numeric types. The integration applies the following

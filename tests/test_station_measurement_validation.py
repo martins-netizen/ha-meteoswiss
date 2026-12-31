@@ -344,3 +344,61 @@ async def test_integer_fields_survive_ha_json(hass):
         assert restored["global_radiation"] == limit
         assert restored["snow_depth"] is None
         assert restored["temperature"] == 0
+
+
+@pytest.mark.parametrize("compare", [False, True])
+@pytest.mark.parametrize("latest", ["-99;;", "-99;-1;1.5", "nan;;9"])
+async def test_old_optional_readings_cannot_validate_an_invalid_slot(hass, compare, latest):
+    station = MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=SharedAggregate(AsyncMock()) if compare else None,
+    )
+    body = (
+        "station_abbr;reference_timestamp;tre200s0;htoauts0;wcc006s0\n"
+        "ABC;07.04.2031 06:00;5;25;2\n"
+        "ABC;07.04.2031 08:40;"
+    )
+    with pytest.raises(UpdateFailed) as error:
+        station._parse_station_csv(f"{body}{latest}\n".encode())
+    assert error.value.translation_key == "station_invalid_observations"
+
+
+@pytest.mark.parametrize("compare", [False, True])
+async def test_only_empty_optional_fields_can_use_history(hass, compare):
+    station = MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=SharedAggregate(AsyncMock()) if compare else None,
+    )
+    body = (
+        b"station_abbr;reference_timestamp;tre200s0;htoauts0;wcc006s0\n"
+        b"ABC;07.04.2031 08:30;5;25;2\n"
+        b"ABC;07.04.2031 08:40;0;"
+    )
+    invalid = station._parse_station_csv(body + b"-1;1.5\n")
+    assert invalid["temperature"] == 0
+    assert invalid["snow_depth"] is None and invalid["foehn_index"] is None
+    missing = station._parse_station_csv(body + b";\n")
+    assert missing["snow_depth"] == 25 and missing["foehn_index"] == 2
+    zeros = station._parse_station_csv(body + b"0;0\n")
+    assert zeros["snow_depth"] == zeros["foehn_index"] == 0
+
+
+@pytest.mark.parametrize(("parameter", "raw", "pending"), [
+    ("ure200s0", "110", False), ("ure200s0", "NaN", False),
+    ("ure200s0", "0", True), ("fu3010z3", "-1", False), ("fu3010z3", "4", True),
+])
+async def test_only_real_instantaneous_measurements_mark_rain_pending(
+    hass, parameter, raw, pending,
+):
+    station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    body = (
+        f"station_abbr;reference_timestamp;{parameter};rre150z0\n"
+        f"ABC;07.04.2031 08:30;{raw};6\n"
+        "ABC;07.04.2031 08:40;;0\n"
+    )
+    row = station._parse_station_csv(body.encode())
+    assert row["precipitation"] == (6 if pending else 0)
+    assert row["pending_rows"] == int(pending)
+    assert row["source_status"] == ("partial_update" if pending else "current")
+    assert row["last_update"] == (
+        "2031-04-07T08:30:00+00:00" if pending else "2031-04-07T08:40:00+00:00"
+    )
+    assert row["wind_gust"] is None

@@ -332,12 +332,15 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             PARAM_GLOBAL_RAD,
             PARAM_DEW_POINT,
         )
-        # Rain-only stations must still work. Prefer instantaneous
-        # columns only if this file actually reports any of them.
+        # Only valid observations establish that the station reports more
+        # than interval totals. Both gust periods use non-negative km/h,
+        # but only the one-second gust is published.
         anchor_parameters = (
             instantaneous_parameters
             if any(
-                (row.get(key) or "").strip()
+                station_value(
+                    PARAM_GUST_1S if key == PARAM_GUST_3S else key, row.get(key)
+                ) is not None
                 for row in all_rows
                 for key in instantaneous_parameters
             )
@@ -359,28 +362,15 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         recent_rows = newest_first[observation_index : observation_index + 5]
         _validate_station_rows(all_rows, recent_rows[:1] if self._live_reserve else recent_rows)
-        # In live mode a timestamp must describe the whole published row.
-        result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
-                  else self._parse_csv_row_with_fallback(recent_rows))
-        measured_keys = (
-            SENSOR_TEMPERATURE,
-            SENSOR_HUMIDITY,
-            SENSOR_WIND_SPEED,
-            SENSOR_WIND_DIRECTION,
-            SENSOR_PRESSURE,
-            SENSOR_PRECIPITATION,
-            SENSOR_WIND_GUST,
-            SENSOR_SUNSHINE,
-            SENSOR_GLOBAL_RADIATION,
-            SENSOR_SNOW_DEPTH,
-            SENSOR_DEW_POINT,
-            SENSOR_FOEHN_INDEX,
-        )
-        if not any(result.get(key) is not None for key in measured_keys):
+        # Older optional fields cannot make an invalid new observation current.
+        if not station_measurements(recent_rows[0]):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="station_invalid_observations",
             )
+        # In live mode a timestamp must describe the whole published row.
+        result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
+                  else self._parse_csv_row_with_fallback(recent_rows))
         result["source_status"] = (
             "partial_update" if observation_index else "current"
         )
@@ -405,7 +395,8 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             (PARAM_FOEHN_INDEX, SENSOR_FOEHN_INDEX),
             (PARAM_SNOW_DEPTH, SENSOR_SNOW_DEPTH),
         ):
-            if result.get(sensor_key) is not None:
+            # A reported but invalid measurement must remain a gap.
+            if (row_dicts[0].get(param_key) or "").strip():
                 continue
             for older_row in row_dicts[1:]:
                 value = station_value(param_key, older_row.get(param_key))
