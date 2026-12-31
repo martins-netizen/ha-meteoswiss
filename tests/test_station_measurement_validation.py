@@ -711,3 +711,19 @@ async def test_chronology_bad_sparse_value_does_not_erase_previous_wind(
     assert row["last_update"] == "2031-04-07T12:00:00+00:00"
     assert row["wind_gust"] == 62 and row["pending_rows"] == 1
     assert row["source_status"] == "partial_update"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("stamp,complete", [
+    ("2031-W15T12:10", False), ("2031W15T1210", False),
+    ("2031-W15-1T12:10", True), ("2031W151T1210", True),
+])
+async def test_chronology_iso_week_needs_a_weekday(station_mode, reverse, stamp, complete):
+    source, *_ = station_mode
+    rows = ["07.04.2031 12:00;62", f"{stamp};0"]
+    row = source._parse_station_csv(_station_csv("fu3010z1", rows, reverse))
+    assert row["last_update"] == (
+        "2031-04-07T12:10:00+00:00" if complete else "2031-04-07T12:00:00+00:00"
+    )
+    assert row["wind_gust"] == (0 if complete else 62)
+    assert row["source_status"] == "current" and row["pending_rows"] == 0

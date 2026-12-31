@@ -106,11 +106,12 @@ def parse_reference_timestamp(value: str | None) -> datetime | None:
     except ValueError:
         pass
 
-    # fromisoformat also accepts bare dates (as midnight) and arbitrary
-    # separators. Require a clock and reject offsets or fractional seconds
-    # that would silently change during conversion to a UTC datetime.
+    # fromisoformat can supply midnight for a date or Monday for a week.
+    # Require an explicit day and clock, and reject UTC offsets or fractions
+    # that would silently change during conversion.
     if not re.fullmatch(
-        r"[0-9W-]+[Tt ][0-9]{2}:?[0-9]{2}(?::?[0-9]{2}(?:[.,][0-9]{1,6}0*)?)?"
+        r"[0-9]{4}(?:-[0-9]{2}-[0-9]{2}|[0-9]{4}|-W[0-9]{2}-[1-7]|W[0-9]{2}[1-7])"
+        r"[Tt ][0-9]{2}:?[0-9]{2}(?::?[0-9]{2}(?:[.,][0-9]{1,6}0*)?)?"
         r"(?:Z|[+-][0-9]{2}(?::?[0-5][0-9])?)?",
         timestamp,
     ):

@@ -82,10 +82,11 @@ A failed recheck leaves the previous backup and its original expiry in place.
 ### Which observation is current?
 
 The individual file is read in order of measurement time, newest first,
-regardless of line order. A timestamp needs a date and an explicit time.
-An undated line cannot establish what the station measures or supply a
-value. An explicit midnight is valid. Equivalent times with different UTC
-offsets refer to one observation. Repeated copies count once.
+regardless of line order. A timestamp must identify both the day and
+the time. A date alone cannot imply midnight, and a week number cannot
+imply Monday. Explicit midnight is valid. A line without a usable time
+cannot establish what the station measures or supply a value. Equivalent
+UTC times with different offsets count as one observation.
 
 For example, suppose a station reports a 62 km/h gust at 12:00 UTC. At
 12:10 the file contains 0 mm of rain and the only gust field is blank,
