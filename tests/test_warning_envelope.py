@@ -1,7 +1,7 @@
 """App v3 failures cannot clear a registered warning or refresh its timestamp."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -21,6 +21,11 @@ from custom_components.meteoswiss.const import DOMAIN
 CLEAR = json.loads(
     (Path(__file__).parent / "fixtures/warnings_v3_clear.json").read_text()
 )["response"]
+ACTIVE_SAMPLE = json.loads(
+    (Path(__file__).parent / "fixtures/warnings_v3_active.json").read_text()
+)
+ACTIVE = ACTIVE_SAMPLE["response"]
+CAPTURED = datetime.fromisoformat(ACTIVE_SAMPLE["received_utc"])
 WIND = {"warnType": 0, "warnLevel": 3, "text": "Wind"}
 
 
@@ -130,3 +135,47 @@ async def test_outage_suppresses_upcoming_start_and_recovery_honours_expiry(
     await advance(hass, freezer, end + timedelta(microseconds=1))
     assert set(states(hass, ids).values()) == {"off"}
     assert len(aioclient_mock.mock_calls) == 1
+
+
+async def test_active_response_with_overview_and_outlook(hass, freezer, warning_feed):
+    """A real active warning can lack text. A provider outlook is not an alert."""
+    coordinator, ids, refresh = warning_feed
+    freezer.move_to(CAPTURED)
+    assert set(ACTIVE) == set(CLEAR)
+    assert await refresh(json=ACTIVE) == {
+        "any_alert": "on", "critical_alert": "on", "upcoming_alert": "off"
+    }
+    assert coordinator.last_successful_update == CAPTURED
+    assert [(a.warn_type, a.warn_level, a.outlook) for a in coordinator.data] == [
+        (3, 3, False), (8, 3, False), (0, 3, True)
+    ]
+    assert coordinator.data[1].description == ""
+    assert coordinator.data[2].to_sensor_state() == "outlook"
+    attrs = hass.states.get(ids["any_alert"]).attributes
+    assert attrs["active_alerts_count"] == 2
+    assert attrs["upcoming_alerts_count"] == 0
+    assert [(r["warn_type"], r["warn_level"]) for r in attrs["alerts"]] == [
+        (r["warnType"], r["warnLevel"]) for r in ACTIVE["warningsOverview"]
+    ] == [(3, 3), (8, 3)]
+    assert attrs["alerts"][1]["valid_to"] == "2026-12-31T16:00:00+00:00"
+
+
+@pytest.mark.parametrize("invalid", [
+    {**ACTIVE, "error": "failed"},
+    {**ACTIVE, "warnings": []},
+    {**ACTIVE, "warnings": None},
+    {**ACTIVE, "warnings": [ACTIVE["warnings"][0], {"warnType": 8}]},
+])
+async def test_full_warning_feed_failure_and_recovery(freezer, warning_feed, invalid):
+    coordinator, _, refresh = warning_feed
+    freezer.move_to(CAPTURED)
+    assert (await refresh(json=ACTIVE))["critical_alert"] == "on"
+    freezer.move_to(CAPTURED + timedelta(seconds=10))
+    assert set((await refresh(json=invalid)).values()) == {"unavailable"}
+    assert coordinator.last_successful_update == CAPTURED
+    freezer.move_to(CAPTURED + timedelta(seconds=20))
+    assert (await refresh(json=ACTIVE))["critical_alert"] == "on"
+    assert coordinator.last_successful_update == CAPTURED + timedelta(seconds=20)
+    freezer.move_to(CAPTURED + timedelta(seconds=30))
+    assert set((await refresh(json=CLEAR)).values()) == {"off"}
+    assert coordinator.last_successful_update == CAPTURED + timedelta(seconds=30)

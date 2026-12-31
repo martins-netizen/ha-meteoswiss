@@ -20,6 +20,17 @@ refresh time is preserved. A valid feed restores the sensors according to
 the published start and end times. Check new top-level fields against an
 anonymised response before extending the accepted envelope.
 
+## Active response with an outlook
+
+The [active v3 sample](../tests/fixtures/warnings_v3_active.json) from
+31 December 2026 preserves all seven top-level fields and the complete
+warning and overview structures. Unrelated containers are empty. The test
+replays the response at the recorded time. Snow and avalanche warnings were
+active at level 3. The avalanche entry had no text or HTML. The wind entry
+was an outlook, absent from the overview and excluded from both active
+and upcoming sensors. This example does not require all future overviews
+to mirror the detail list. The detail list remains authoritative.
+
 ## Numeric warning families
 
 | `warnType` | English | German |
