@@ -23,9 +23,10 @@ and Italian. Setup requires no API key or terminal commands.
 The [8.6.0 guide](docs/RELEASE_8.6.0.md) covers station measurement times,
 apparent temperature in the shade and five days of hourly PV estimates.
 
-**For testing**, [8.6.1b2](https://github.com/martins-netizen/ha-meteoswiss/releases/tag/8.6.1b2) adds a choice of
-[backup sources for delayed station readings](#when-station-readings-are-late-861b2).
-App temperature stays off until you select it. [Try the beta](docs/RELEASE_8.6.1b2.md).
+**For testing**, [8.6.1b3](docs/RELEASE_8.6.1b3.md) checks a late station
+file again after three minutes and, if needed, after six. This applies
+when you [use a backup for station readings](#when-station-readings-are-late).
+Your choice from 8.6.1b2 carries over. App temperature remains optional.
 
 Check the [release catalogue](https://github.com/martins-netizen/ha-meteoswiss/releases)
 for available downloads. The [changelog](CHANGELOG.md) lists changes by
@@ -33,7 +34,7 @@ version, including work awaiting publication.
 
 ## Installation and updates
 
-For 8.6.0 and 8.6.1b2, use **Home Assistant Core 2026.12.2 or newer**.
+For 8.6.0 and 8.6.1b3, use **Home Assistant Core 2026.12.2 or newer**.
 First make and verify a full backup. Keep a downloaded copy and your
 backup emergency kit safe. Back up an external Recorder database separately.
 
@@ -52,7 +53,9 @@ backup emergency kit safe. Back up an external Recorder database separately.
 If you need to go back, [restore your verified backup](docs/RELEASE_8.6.0.md#restore-the-previous-version).
 A restore can undo later changes.
 
-## When station readings are late (8.6.1b2)
+<a id="when-station-readings-are-late-861b2"></a>
+
+## When station readings are late
 
 A delayed station file can leave a gap in your temperature chart. This
 beta lets you choose whether to use a second official open data (OGD)
@@ -65,8 +68,8 @@ Backup for station observations (experimental)**.
 | --- | --- |
 | Off (default) | Only the individual station file. |
 | Compare the OGD backup only | The same readings as Off. You can see the comparison with the all-station file in diagnostics. |
-| Use the OGD backup | The station file first, then newer usable readings from the official all-station file. |
-| Use the OGD backup and app temperature if needed | Both OGD sources first. If both are late or missing, the app can supply a newer **temperature only** for the same station. |
+| Use the OGD backup | The station file first, then a newer reading from the official all-station file or a complete row for the same time if temperature is missing. |
+| Use the OGD backup and app temperature if needed | Both OGD sources first. If both lack the expected temperature, the app can supply a newer **temperature only** for the same station. |
 
 **Upgrading from 8.6.1b1?** If you enabled both switches, you keep
 **Use the OGD backup**. Select the last option to allow app temperature.
@@ -84,14 +87,16 @@ still describe older OGD readings for wind and humidity.
 For example, a regular check at 16:29 expects the 16:20 measurement.
 If the station file still shows 16:10, the integration checks the
 all-station file. In the last mode it also checks the app if both files
-are behind. Each backup file is requested at most once per ten-minute
-window. A manual refresh does not trigger a backup request.
+lack the expected temperature. Each backup file is requested at most
+once per ten-minute window. A manual refresh does not trigger a backup
+request.
 
-**In development for 8.6.1b3.** With either live backup option, a delayed
+**New in 8.6.1b3.** With either live backup option, a delayed
 station file gets up to two extra checks. For example, after 16:29 the
 integration checks again at 16:32 and, if needed, 16:35. The next regular
-poll stays at 16:39. A newer backup temperature remains available while
-the station catches up. [How the checks work](docs/STATION_TEMPERATURE_RESERVE.md#station-rechecks-in-development).
+poll stays at 16:39. Only the individual station file is checked again.
+A newer backup temperature keeps its original measurement time and expiry.
+[How the checks work](docs/STATION_TEMPERATURE_RESERVE.md#station-rechecks).
 
 Earlier gaps stay visible. The app cannot supply wind, humidity or rain
 to this integration. Hourly rainfall totals come from a separate file.

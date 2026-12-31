@@ -1,8 +1,9 @@
 # When your station temperature stops updating
 
-[Install 8.6.1b2 or restore the previous version](RELEASE_8.6.1b2.md).
-The [8.6.1b1 guide](RELEASE_8.6.1b1.md) describes the previous switches.
-Updating keeps your existing choice and leaves app temperature off.
+[Install 8.6.1b3 or restore the previous version](RELEASE_8.6.1b3.md).
+Updating from [8.6.1b2](RELEASE_8.6.1b2.md) keeps your choice, including
+app temperature if you enabled it. When updating from the two switches
+in [8.6.1b1](RELEASE_8.6.1b1.md), app temperature stays off.
 Earlier gaps in history stay visible.
 
 ## Choose a source
@@ -16,8 +17,8 @@ and automations.
 | --- | --- |
 | Off (default) | The individual station file. |
 | Compare the OGD backup only | The station file. Diagnostics compare the official all-station file when the station is late. |
-| Use the OGD backup | The station file first, then a newer usable observation from the official all-station file. This is what you get if both switches were on in 8.6.1b1. |
-| Use the OGD backup and app temperature if needed | The same OGD checks, then a newer temperature from the app if both publications are behind or missing. |
+| Use the OGD backup | The station file first, then the official all-station file if the reading is late or the temperature is missing. This is what you get if both switches were on in 8.6.1b1. |
+| Use the OGD backup and app temperature if needed | The same OGD checks, then a newer temperature from the app if both official files lack the expected temperature. |
 
 Choose **Use the OGD backup** to stop app temperature requests or **Off**
 to stop both backups. These settings have no effect on forecast, PV or
@@ -42,9 +43,11 @@ source and time. In mixed observations those ordinary attributes still
 describe the OGD readings. Do not use the time of a Home Assistant update
 as the time of a measurement.
 
-## Station rechecks (in development)
+<a id="station-rechecks-in-development"></a>
 
-The planned 8.6.1b3 behaviour applies to both **Use the OGD backup**
+## Station rechecks
+
+Starting with 8.6.1b3, the extra checks apply to both **Use the OGD backup**
 options on the ten-minute schedule. **Off** and **Compare** keep their
 existing behaviour. You do not need to change your settings.
 
