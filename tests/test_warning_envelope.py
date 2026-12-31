@@ -29,14 +29,17 @@ CAPTURED = datetime.fromisoformat(ACTIVE_SAMPLE["received_utc"])
 WIND = {"warnType": 0, "warnLevel": 3, "text": "Wind"}
 
 
-@pytest.mark.parametrize("payload", [CLEAR, {}, {"warnings": None}, {"warnings": []}])
-def test_clear_v3_and_legacy_empty_envelopes(payload):
+@pytest.mark.parametrize("payload", [CLEAR, {"warnings": []}])
+def test_explicit_empty_warning_list(payload):
     assert MeteoSwissAlertsAPI()._parse_alerts(payload, "9997") == []
 
 
 @pytest.mark.parametrize(
     "payload",
     [
+        {},
+        {"warnings": None},
+        {**CLEAR, "warnings": None},
         {"error": "failed"},
         {"status": 503},
         {"unrecognised": []},
@@ -179,3 +182,18 @@ async def test_full_warning_feed_failure_and_recovery(freezer, warning_feed, inv
     freezer.move_to(CAPTURED + timedelta(seconds=30))
     assert set((await refresh(json=CLEAR)).values()) == {"off"}
     assert coordinator.last_successful_update == CAPTURED + timedelta(seconds=30)
+
+
+@pytest.mark.parametrize("ambiguous", [{}, {"warnings": None}, {**CLEAR, "warnings": None}])
+async def test_ambiguous_empty_after_active_warning(freezer, warning_feed, ambiguous):
+    coordinator, _, refresh = warning_feed
+    freezer.move_to(CAPTURED)
+    assert (await refresh(json=ACTIVE))["critical_alert"] == "on"
+    freezer.move_to(CAPTURED + timedelta(seconds=10))
+    result = await refresh(json=ambiguous)
+    assert set(result.values()) == {"unavailable"}
+    assert not coordinator.last_update_success
+    assert coordinator.last_successful_update == CAPTURED
+    freezer.move_to(CAPTURED + timedelta(seconds=20))
+    assert set((await refresh(json=CLEAR)).values()) == {"off"}
+    assert coordinator.last_successful_update == CAPTURED + timedelta(seconds=20)
