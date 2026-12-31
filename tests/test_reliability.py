@@ -85,8 +85,8 @@ class Session:
         return self.response
 
 
-@pytest.mark.parametrize("payload", [{}, {"warnings": []}, {"warnings": None}])
-async def test_successful_empty_warning_feed(payload):
+async def test_successful_empty_warning_feed():
+    payload = {"warnings": []}
     assert (
         await MeteoSwissAlertsAPI(Session(Response(payload))).get_alerts("8302") == []
     )
@@ -116,6 +116,8 @@ async def test_permanent_http_error_is_not_retried():
     "payload",
     [
         [],
+        {},
+        {"warnings": None},
         {"warnings": ""},
         {"warnings": "broken"},
         {"warnings": [42]},

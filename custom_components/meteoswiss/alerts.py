@@ -193,18 +193,14 @@ class MeteoSwissAlertsAPI:
     ) -> list[WeatherAlert]:
         """Parse alerts from API response.
 
-        Except for the legacy empty object, require a warnings field.
-        It can be null, a list or a single warning object.
+        Require a list or a single warning object. Only an explicit empty
+        list with no contradictory information can report an all-clear.
         """
         alerts: list[WeatherAlert] = []
 
         if not isinstance(data, dict):
             raise ValueError("Expected a weather-warning response object")
 
-        # Preserve the legacy empty object, but never infer an all-clear
-        # from other objects that omit warnings, including HTTP 200 errors.
-        if not data:
-            return alerts
         if "warnings" not in data or any(
             key not in _V3_SECTIONS or not isinstance(value, _V3_SECTIONS[key])
             for key, value in data.items()
@@ -213,7 +209,7 @@ class MeteoSwissAlertsAPI:
             raise ValueError("Unrecognised weather-warning response")
 
         warnings_data = data["warnings"]
-        if warnings_data is None or warnings_data == []:
+        if warnings_data == []:
             if data.get("warningsOverview"):
                 raise ValueError("Conflicting weather-warning overview")
             _LOGGER.debug("No warnings in response")

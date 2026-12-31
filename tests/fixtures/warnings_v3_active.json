@@ -1,0 +1,88 @@
+{
+  "source": "https://app-prod-ws.meteoswiss-app.ch/v3/plzDetail",
+  "status": 200,
+  "http_date": "Thu, 31 Dec 2026 08:36:54 GMT",
+  "received_utc": "2026-12-31T08:36:55.011Z",
+  "redaction": "No query or location. Region identifiers replaced by zero, all strings in warnings redacted. Other containers emptied. Types and keys retained.",
+  "response": {
+    "currentWeather": {},
+    "forecast": [],
+    "graph": {},
+    "klimaGraph": {},
+    "spotlights": [],
+    "warnings": [
+      {
+        "htmlText": "[redacted]",
+        "links": [
+          {
+            "text": "[redacted]",
+            "url": "[redacted]"
+          },
+          {
+            "text": "[redacted]",
+            "url": "[redacted]"
+          }
+        ],
+        "ordering": "[redacted]",
+        "outlook": false,
+        "regionId": 0,
+        "text": "[redacted]",
+        "validFrom": 1798671600000,
+        "validTo": 1798930800000,
+        "warnLevel": 3,
+        "warnType": 3
+      },
+      {
+        "links": [
+          {
+            "altUrl": "[redacted]",
+            "text": "[redacted]",
+            "url": "[redacted]"
+          },
+          {
+            "text": "[redacted]",
+            "url": "[redacted]"
+          }
+        ],
+        "ordering": "[redacted]",
+        "outlook": false,
+        "regionId": 0,
+        "validFrom": 1798700400000,
+        "validTo": 1798732800000,
+        "warnLevel": 3,
+        "warnType": 8
+      },
+      {
+        "htmlText": "[redacted]",
+        "links": [
+          {
+            "text": "[redacted]",
+            "url": "[redacted]"
+          },
+          {
+            "text": "[redacted]",
+            "url": "[redacted]"
+          }
+        ],
+        "ordering": "[redacted]",
+        "outlook": true,
+        "regionId": 0,
+        "text": "[redacted]",
+        "validFrom": 1798790400000,
+        "validTo": 1798873200000,
+        "warnLevel": 3,
+        "warnType": 0
+      }
+    ],
+    "warningsOverview": [
+      {
+        "warnType": 3,
+        "warnLevel": 3
+      },
+      {
+        "warnType": 8,
+        "warnLevel": 3
+      }
+    ]
+  }
+}

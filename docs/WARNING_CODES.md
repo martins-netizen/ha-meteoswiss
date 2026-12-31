@@ -11,14 +11,32 @@ MeteoSwiss Android app **3.6.0**, build **3060003**, package
 Two public v3 responses on 31 December 2026 contained empty `warnings` and
 `warningsOverview` lists. The [anonymised sample](../tests/fixtures/warnings_v3_clear.json)
 keeps the top-level field types. An empty overview alone is insufficient.
-It was also observed alongside a published warning. The older empty object
-and explicit `warnings: null` remain supported for compatibility.
+It was also observed alongside a published warning. Only an explicit empty
+`warnings` list without conflicting information signals an all-clear.
+The legacy empty object and `warnings: null` were covered by tests predating
+the migration to v3. Neither was confirmed by the captured v3 responses.
+
+**Compatibility change.** Both ambiguous forms now make all three warning
+sensors unavailable, even if the overview is empty. Check automations for
+an explicit `off` before treating warnings as cleared. A test for “not on”
+also matches unavailable and unknown states.
 
 An HTTP 200 error object, an unknown envelope or a non-empty overview with
 no warning details makes the warning sensors unavailable. The last successful
 refresh time is preserved. A valid feed restores the sensors according to
 the published start and end times. Check new top-level fields against an
 anonymised response before extending the accepted envelope.
+
+## Active response with an outlook
+
+The [active v3 sample](../tests/fixtures/warnings_v3_active.json) from
+31 December 2026 preserves all seven top-level fields and the complete
+warning and overview structures. Unrelated containers are empty. The test
+replays the response at the recorded time. Snow and avalanche warnings were
+active at level 3. The avalanche entry had no text or HTML. The wind entry
+was an outlook, absent from the overview and excluded from both active
+and upcoming sensors. This example does not require all future overviews
+to mirror the detail list. The detail list remains authoritative.
 
 ## Numeric warning families
 
