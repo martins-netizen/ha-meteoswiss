@@ -89,12 +89,11 @@ from .station_condition import (
 from .station_recheck import StationRechecks
 from .station_reserve import (
     MAX_AGE as RESERVE_MAX_AGE,
-    MAX_TEMPERATURE,
-    MIN_TEMPERATURE,
     SharedAggregate,
     aligned_target,
     latest_due_target,
     select_reserve,
+    station_value,
 )
 from .stations_map import get_stations_map
 from .weather_data import StaleObservationError, forecast_datetime, validate_observation_time
@@ -348,13 +347,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             SENSOR_DEW_POINT,
             SENSOR_FOEHN_INDEX,
         )
-        # Use the same limits on regular polls and rechecks. A corrupt
-        # temperature must not suppress a valid backup for this time.
-        temperature = result.get(SENSOR_TEMPERATURE)
-        if not any(result.get(key) is not None for key in measured_keys) or (
-            self._live_reserve is not None and temperature is not None
-            and not MIN_TEMPERATURE <= temperature <= MAX_TEMPERATURE
-        ):
+        if not any(result.get(key) is not None for key in measured_keys):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="station_invalid_observations",
@@ -379,37 +372,18 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Parse newest row first, then fill missing values from older rows
         result = self._parse_csv_row(row_dicts[0])
 
-        # Parameters that might be empty in newest row but available in older rows
-        fallback_params = [
-            PARAM_FOEHN_INDEX,
-            PARAM_SNOW_DEPTH,
-        ]
-        param_to_sensor = {
-            PARAM_FOEHN_INDEX: SENSOR_FOEHN_INDEX,
-            PARAM_SNOW_DEPTH: SENSOR_SNOW_DEPTH,
-        }
-
-        for param_key in fallback_params:
-            sensor_key = param_to_sensor[param_key]
-            if result.get(sensor_key) is None:
-                for older_row in row_dicts[1:]:
-                    val = (older_row.get(param_key) or "").strip()
-                    if val:
-                        try:
-                            number = float(val)
-                            if not math.isfinite(number):
-                                continue
-                            if sensor_key == SENSOR_FOEHN_INDEX:
-                                result[sensor_key] = int(float(val))
-                            else:
-                                result[sensor_key] = float(val)
-                            _LOGGER.debug(
-                                "Optional measurement fallback used for %s", sensor_key
-                            )
-                            break
-                        except (ValueError, TypeError, OverflowError):
-                            pass
-
+        for param_key, sensor_key in (
+            (PARAM_FOEHN_INDEX, SENSOR_FOEHN_INDEX),
+            (PARAM_SNOW_DEPTH, SENSOR_SNOW_DEPTH),
+        ):
+            if result.get(sensor_key) is not None:
+                continue
+            for older_row in row_dicts[1:]:
+                value = station_value(param_key, older_row.get(param_key))
+                if value is not None:
+                    result[sensor_key] = value
+                    _LOGGER.debug("Optional measurement fallback used for %s", sensor_key)
+                    break
         return result
 
     def _parse_csv_row(self, row: dict[str, str]) -> dict[str, Any]:
@@ -419,151 +393,31 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             _LOGGER.debug("Invalid station CSV row shape")
             return {}
+        temp = station_value(PARAM_TEMPERATURE, row.get(PARAM_TEMPERATURE))
+        hum = station_value(PARAM_HUMIDITY, row.get(PARAM_HUMIDITY))
+        dew = station_value(PARAM_DEW_POINT, row.get(PARAM_DEW_POINT))
+        if dew is None and temp is not None and hum is not None and hum > 0:
+            # Magnus requires positive RH. Separate logarithms also work for
+            # very small positive inputs without rounding them up to 1%.
+            a, b = 17.625, 243.04
+            alpha = (a * temp) / (b + temp) + (math.log(hum) - math.log(100))
+            dew = (b * alpha) / (a - alpha)
+
         result: dict[str, float | None] = {
-            SENSOR_TEMPERATURE: None,
-            SENSOR_HUMIDITY: None,
-            SENSOR_WIND_SPEED: None,
-            SENSOR_WIND_DIRECTION: None,
-            SENSOR_PRECIPITATION: None,
+            SENSOR_TEMPERATURE: temp,
+            SENSOR_HUMIDITY: hum,
+            SENSOR_WIND_SPEED: station_value(PARAM_WIND_SPEED, row.get(PARAM_WIND_SPEED)),
+            SENSOR_WIND_DIRECTION: station_value(PARAM_WIND_DIR, row.get(PARAM_WIND_DIR)),
+            SENSOR_PRECIPITATION: station_value(PARAM_PRECIPITATION, row.get(PARAM_PRECIPITATION)),
             "precipitation_interval_seconds": 600,
-            SENSOR_PRESSURE: None,
-            SENSOR_WIND_GUST: None,
-            SENSOR_DEW_POINT: None,
-            SENSOR_SUNSHINE: None,
-            SENSOR_GLOBAL_RADIATION: None,
-            SENSOR_SNOW_DEPTH: None,
-            SENSOR_FOEHN_INDEX: None,
+            SENSOR_PRESSURE: station_value(PARAM_PRESSURE, row.get(PARAM_PRESSURE)),
+            SENSOR_WIND_GUST: station_value(PARAM_GUST_1S, row.get(PARAM_GUST_1S)),
+            SENSOR_DEW_POINT: round(dew, 1) if dew is not None else None,
+            SENSOR_SUNSHINE: station_value(PARAM_SUNSHINE, row.get(PARAM_SUNSHINE)),
+            SENSOR_GLOBAL_RADIATION: station_value(PARAM_GLOBAL_RAD, row.get(PARAM_GLOBAL_RAD)),
+            SENSOR_SNOW_DEPTH: station_value(PARAM_SNOW_DEPTH, row.get(PARAM_SNOW_DEPTH)),
+            SENSOR_FOEHN_INDEX: station_value(PARAM_FOEHN_INDEX, row.get(PARAM_FOEHN_INDEX)),
         }
-
-        # Parse temperature (in °C)
-        temp_value = row.get(PARAM_TEMPERATURE)
-        if temp_value and temp_value.strip():
-            try:
-                result[SENSOR_TEMPERATURE] = float(temp_value)
-                _LOGGER.debug("Parsed temperature")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse temperature")
-
-        # Parse humidity (in %)
-        hum_value = row.get(PARAM_HUMIDITY)
-        if hum_value and hum_value.strip():
-            try:
-                result[SENSOR_HUMIDITY] = float(hum_value)
-                _LOGGER.debug("Parsed humidity")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse humidity")
-
-        # Parse wind speed (in km/h)
-        wind_value = row.get(PARAM_WIND_SPEED)
-        if wind_value and wind_value.strip():
-            try:
-                result[SENSOR_WIND_SPEED] = float(wind_value)
-                _LOGGER.debug("Parsed wind speed")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind speed")
-
-        # Parse wind direction (in degrees)
-        dir_value = row.get(PARAM_WIND_DIR)
-        if dir_value and dir_value.strip():
-            try:
-                result[SENSOR_WIND_DIRECTION] = int(float(dir_value))
-                _LOGGER.debug("Parsed wind direction")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind direction")
-
-        # Parse pressure (in hPa)
-        press_value = row.get(PARAM_PRESSURE)
-        if press_value and press_value.strip():
-            try:
-                result[SENSOR_PRESSURE] = float(press_value)
-                _LOGGER.debug("Parsed pressure")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse pressure")
-
-        # Parse precipitation (in mm)
-        precip_value = row.get(PARAM_PRECIPITATION)
-        if precip_value and precip_value.strip():
-            try:
-                result[SENSOR_PRECIPITATION] = float(precip_value)
-                _LOGGER.debug("Parsed precipitation")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse precipitation")
-
-        # Parse wind gust (1-second, in km/h)
-        gust_value = row.get(PARAM_GUST_1S)
-        if gust_value and gust_value.strip():
-            try:
-                result[SENSOR_WIND_GUST] = float(gust_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind gust")
-
-        # Parse sunshine duration (10-min sum, in minutes)
-        sun_value = row.get(PARAM_SUNSHINE)
-        if sun_value and sun_value.strip():
-            try:
-                result[SENSOR_SUNSHINE] = float(sun_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse sunshine")
-
-        # Parse global radiation (W/m²)
-        rad_value = row.get(PARAM_GLOBAL_RAD)
-        if rad_value and rad_value.strip():
-            try:
-                result[SENSOR_GLOBAL_RADIATION] = float(rad_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse global radiation")
-
-        # Parse snow depth (cm)
-        snow_value = row.get(PARAM_SNOW_DEPTH)
-        if snow_value and snow_value.strip():
-            try:
-                result[SENSOR_SNOW_DEPTH] = float(snow_value)
-                _LOGGER.debug("Parsed snow depth")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse snow depth")
-
-        # Parse foehn index (code)
-        foehn_value = row.get(PARAM_FOEHN_INDEX)
-        if foehn_value and foehn_value.strip():
-            try:
-                result[SENSOR_FOEHN_INDEX] = int(float(foehn_value))
-                _LOGGER.debug("Parsed foehn index")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse foehn index")
-
-        # Parse soil temperatures — removed (most stations don't measure)
-        # (parsing block removed)
-
-        # Dew point: use measured value if available, otherwise calculate via Magnus formula
-        dew_measured = row.get(PARAM_DEW_POINT)
-        if dew_measured and dew_measured.strip():
-            try:
-                result[SENSOR_DEW_POINT] = round(float(dew_measured), 1)
-                _LOGGER.debug("Using measured dew point")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse measured dew point")
-
-        # Non-finite values must not leak into HA or poison derived values.
-        for key, value in result.items():
-            if isinstance(value, (int, float)) and not math.isfinite(value):
-                result[key] = None
-
-        # Fallback: calculate dew point from temperature and humidity using Magnus formula
-        if result[SENSOR_DEW_POINT] is None:
-            temp = result.get(SENSOR_TEMPERATURE)
-            hum = result.get(SENSOR_HUMIDITY)
-            if temp is not None and hum is not None:
-                try:
-                    # Magnus formula
-                    a = 17.625
-                    b = 243.04
-                    alpha = ((a * temp) / (b + temp)) + math.log(max(hum, 1.0) / 100.0)
-                    dew = (b * alpha) / (a - alpha)
-                    if math.isfinite(dew):
-                        result[SENSOR_DEW_POINT] = round(dew, 1)
-                    _LOGGER.debug("Calculated dew point (Magnus)")
-                except (ValueError, ZeroDivisionError, OverflowError):
-                    _LOGGER.debug("Dew point cannot be derived from this measurement")
 
         # Preserve measurement time. A malformed timestamp must never
         # be replaced with "now", which would hide stale source data.

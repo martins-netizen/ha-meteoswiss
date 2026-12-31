@@ -50,8 +50,17 @@ _RANGES = {
     "tde200s0": (-90, 65),
     "wcc006s0": (0, 2),
 }
+_INTEGER_FIELDS = {"dkl010z0", "sre000z0", "gre000z0", "htoauts0", "wcc006s0"}
 _ANCHORS = {"tre200s0", "ure200s0", "fu3010z0", "dkl010z0",
             "pp0qffs0", "fu3010z1", "gre000z0", "tde200s0"}
+
+
+def station_value(parameter: str, raw: str | None) -> float | None:
+    """Validate one OGD station field in its native unit before use."""
+    value = weather_number(raw, *_RANGES[parameter])
+    if value is not None and parameter in _INTEGER_FIELDS:
+        return int(value) if value.is_integer() else None
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,9 +115,8 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
             continue
         values = tuple(
             (key, value)
-            for key, (minimum, maximum) in _RANGES.items()
-            if (value := weather_number(row.get(key), minimum, maximum)) is not None
-            and (key not in {"dkl010z0", "wcc006s0"} or value.is_integer())
+            for key in _RANGES
+            if (value := station_value(key, row.get(key))) is not None
         )
         if not values:
             conflicts.add(code)

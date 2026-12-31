@@ -113,7 +113,7 @@ async def test_first_check_recovers_exact_station_at_midnight(setup_station, bac
     TimeoutError(), ValueError("invalid"), UpdateFailed("failed"),
     HEADER, csv_at().replace(b"ABC", b"DEF"), csv_at(T + timedelta(minutes=20)),
     csv_at(OLD - timedelta(minutes=60)), csv_at(T - timedelta(minutes=1)),
-    HEADER + b"ABC;2032-01-08T23:50:00.500Z;0;23\n", csv_at(T, "-99"),
+    HEADER + b"ABC;2032-01-08T23:50:00.500Z;0;23\n", HEADER + b"ABC;08.01.2032 23:50;-99;\n",
     HEADER + b"ABC;invalid;0;23\n",
 ])
 async def test_failed_first_check_does_not_invalidate_backup(setup_station, failure):
@@ -135,17 +135,28 @@ async def test_failed_first_check_does_not_invalidate_backup(setup_station, fail
     ctx.app.assert_not_awaited()
 
 
-@pytest.mark.parametrize("first", [csv_at(OLD), csv_at(T, ""), csv_at(OLD-timedelta(minutes=10))])
+@pytest.mark.parametrize("first", [
+    csv_at(OLD), csv_at(T, ""), csv_at(T, "-99"), csv_at(OLD-timedelta(minutes=10)),
+])
 async def test_aggregate_survives_incomplete_or_older_station(setup_station, first):
     ctx = setup_station
     ctx.aggregate.return_value = reserve()
     ctx.fetch.side_effect = [first, csv_at()]
-    source, _, _, _ = ctx.make(use_app=False)
+    source, _, updates, _ = ctx.make(use_app=False)
     await source._handle_refresh_interval()
+    original = source.data
+    expiry = source._cancel_expiry
     await ctx.advance(180)
+    # A valid wind measurement makes the row partial, not a failed request.
+    assert source.data is original and source._cancel_expiry is expiry
+    assert source.last_update_success and len(updates) == 1
+    assert source.station_rechecks.summary()["failed"] == 0
     assert source.data["observation_source"] == "ogd_aggregate"
     assert source.data["temperature"] == 4.2
     await ctx.advance(360)
+    assert ctx.fetch.await_count == 2
+    ctx.aggregate.assert_awaited_once()
+    ctx.app.assert_not_awaited()
     assert source.data["observation_source"] == "ogd_station"
     assert source.station_rechecks.summary()["newer_temperature"] == 0
 

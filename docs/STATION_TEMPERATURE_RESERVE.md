@@ -70,10 +70,30 @@ If the temperature is still missing, the app can supply it in the last
 mode only. A station file with no temperature readings is treated as a
 station without temperature for this check.
 
-In both live backup modes, a station row with a temperature below
-−70 °C or above 65 °C is rejected on regular polls and rechecks alike.
-A regular poll can then use the enabled backups. A failed recheck leaves
-any valid backup in place until its original expiry.
+Both OGD files use the same checks on every poll and recheck, including
+when backups are off. Each invalid measurement leaves a gap in that field.
+For example, a temperature outside −70 to 65 °C cannot block an enabled
+backup, and valid wind observations are still usable. A row with no usable
+measurements fails. A failed recheck leaves the previous backup and its
+original expiry in place.
+
+The [station parameter catalogue](https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_parameters.csv)
+defines the units and numeric types. The integration applies the following
+limits to finite values with matching parameter IDs, where supplied.
+
+| Measurement | Accepted value |
+| --- | --- |
+| Air temperature, measured dew point | −70 to 65 °C, −90 to 65 °C respectively |
+| Relative humidity | 0 to 100%. Calculating dew point requires positive humidity and valid temperature. |
+| Wind speed and one-second gust | Non-negative km/h |
+| Wind direction | Whole degrees from 0 to 360. At 0 km/h the bearing is unknown. A measured gust remains valid. |
+| Ten-minute precipitation, sea-level pressure | Non-negative mm and hPa respectively |
+| Ten-minute sunshine | Whole minutes from 0 to 10 |
+| Global radiation, snow depth | Non-negative whole W/m² and cm respectively |
+| Foehn index | 0, 1 or 2 |
+
+The app supplies only a numeric temperature in °C, with the same limits.
+A measured dew point remains independent of any humidity gap.
 
 If the app already supplied 16:20, a 16:10 station reading can improve
 older wind data while the 16:20 temperature keeps its own timestamp.
