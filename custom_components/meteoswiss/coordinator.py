@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import csv
-import io
 import logging
 import math
 from datetime import UTC, datetime, timedelta
@@ -93,7 +92,9 @@ from .station_reserve import (
     aligned_target,
     latest_due_target,
     select_reserve,
+    station_csv_lines,
     station_measurements,
+    station_record_key,
     station_value,
 )
 from .stations_map import get_stations_map
@@ -161,7 +162,7 @@ def _validate_station_rows(
         match = selected.get(stamp)
         if (
             match is not None and match is not row
-            and station_measurements(row) != station_measurements(match)
+            and station_record_key(row) != station_record_key(match)
         ):
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
 
@@ -283,7 +284,7 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Select the latest complete observation from all published rows;
         # sparse optional values can still use the bounded recent history.
-        reader = csv.DictReader(io.StringIO(text), delimiter=";", strict=True)
+        reader = csv.DictReader(station_csv_lines(text), delimiter=";", strict=True)
         fields = reader.fieldnames or []
         if len(set(fields)) != len(fields):
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")

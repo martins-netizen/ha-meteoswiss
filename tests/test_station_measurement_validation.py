@@ -243,6 +243,7 @@ async def test_only_candidates_can_conflict_and_newest_slot_is_utc(hass, bad_tim
     ("tre200s0;fu3010z1;fu3010z1\nABC;07.04.2031 08:40;3;62;0", False),
     ('fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;"0', False),
     ('fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;"6"2', False),
+    ('ure200s0;tre200s0;fu3010z0\nABC;07.04.2031 08:30;"65;3;4\nABC;07.04.2031 08:40;70";6;7', False),
     ("fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;65.00000000000000001", True),
     ("fu3010z0;tre200s0\nABC;07.04.2031 08:40;4;-1e-999", True),
 ])
@@ -402,3 +403,97 @@ async def test_only_real_instantaneous_measurements_mark_rain_pending(
         "2031-04-07T08:30:00+00:00" if pending else "2031-04-07T08:40:00+00:00"
     )
     assert row["wind_gust"] is None
+
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n", b"\r"])
+def test_quotes_cannot_move_readings_between_stations(eol):
+    combined = eol.join((
+        b"Station/Location;Date;ure200s0;tre200s0;fu3010z0",
+        b'ABC;203104070840;"65;3;4',
+        b'DEF;203104070840;70";6;7',
+    ))
+    with pytest.raises(csv.Error):
+        parse_aggregate(combined)
+
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n", b"\r"])
+async def test_quotes_cannot_move_readings_between_station_times(hass, eol):
+    station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    body = eol.join((
+        b"station_abbr;reference_timestamp;ure200s0;tre200s0;fu3010z0",
+        b'ABC;07.04.2031 08:30;"65;3;4',
+        b'ABC;07.04.2031 08:40;70";6;7',
+    ))
+    with pytest.raises(csv.Error):
+        station._parse_station_csv(body)
+
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n", b"\r"])
+async def test_quoted_columns_blank_lines_and_final_record(hass, eol):
+    station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    fields = b'"tre200s0";ure200s0;fu3010z0;label'
+    rows = eol.join((b"", b'ABC;07.04.2031 08:40;"0";65;4;"a;""b"""'))
+    row = station._parse_station_csv(b"station_abbr;reference_timestamp;" + fields + eol + rows)
+    assert row["temperature"] == 0 and row["wind_speed"] == 4
+    combined = b"Station/Location;Date;" + fields + eol + rows.replace(b"07.04.2031 08:40", b"203104070840")
+    assert dict(parse_aggregate(combined)["ABC"].values)["tre200s0"] == 0
+
+
+@pytest.mark.parametrize("compare", [False, True])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("values", ["-1;", ";1.5"])
+async def test_duplicate_cannot_enable_history_for_an_invalid_cell(hass, compare, reverse, values):
+    station = MeteoSwissDataUpdateCoordinator(
+        hass, "abc", 600, reserve=SharedAggregate(AsyncMock()) if compare else None,
+    )
+    rows = ["ABC;07.04.2031 08:40;6;;", f"ABC;2031-04-07T10:40:00+02:00;6;{values}"]
+    if reverse:
+        rows.reverse()
+    body = (
+        "station_abbr;reference_timestamp;tre200s0;htoauts0;wcc006s0\n"
+        "ABC;07.04.2031 08:30;5;25;2\n" + "\n".join(rows)
+    )
+    with pytest.raises(UpdateFailed) as error:
+        station._parse_station_csv(body.encode())
+    assert error.value.translation_key == "station_data_unreadable"
+
+
+@pytest.mark.parametrize("aggregate", [False, True])
+async def test_duplicate_decimal_conflict_before_float_rounding(hass, aggregate):
+    if aggregate:
+        assert not parse_aggregate(
+            b"Station/Location;Date;fu3010z1\n"
+            b"ABC;203104070840;62\nABC;203104070840;62.000000000000000001\n"
+        )
+    else:
+        station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+        with pytest.raises(UpdateFailed):
+            station._parse_station_csv(
+                b"station_abbr;reference_timestamp;fu3010z1\n"
+                b"ABC;07.04.2031 08:40;62\nABC;07.04.2031 08:40;62.000000000000000001\n"
+            )
+
+
+async def test_duplicate_comparison_preserves_invalid_non_ascii_input(hass):
+    station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    with pytest.raises(UpdateFailed):
+        station._parse_station_csv(
+            b"station_abbr;reference_timestamp;tre200s0;fu3010z1\n"
+            b"ABC;07.04.2031 08:40;3;62\nABC;07.04.2031 08:40;3;\xa062\n"
+        )
+    data = parse_aggregate(
+        b"Station/Location;Date;tre200s0;fu3010z1\n"
+        b"ABC;203104070840;3;62\nABC;203104070840;3;\xc2\xa062\n"
+        b"DEF;203104070840;4; 2 \nDEF;203104070840;4.0;2\n"
+    )
+    assert set(data) == {"DEF"}
+
+
+async def test_multiline_headers_cannot_consume_a_measurement(hass):
+    station = MeteoSwissDataUpdateCoordinator(hass, "abc", 600)
+    with pytest.raises(csv.Error):
+        station._parse_station_csv(
+            b'station_abbr;reference_timestamp;tre200s0;"one\ntwo"\nABC;07.04.2031 08:40;3;1\n'
+        )
+    with pytest.raises(csv.Error):
+        parse_aggregate(b'Station/Location;Date;tre200s0;"one\ntwo"\nABC;203104070840;3;1\n')

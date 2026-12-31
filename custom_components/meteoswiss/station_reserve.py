@@ -12,7 +12,7 @@ import csv
 import json
 import math
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -98,6 +98,25 @@ def station_measurements(row: dict[str, str]) -> tuple[tuple[str, float], ...]:
     )
 
 
+def station_record_key(row: dict[str, str]) -> tuple[tuple[str, Decimal | None], ...]:
+    """Keep omissions distinct from invalid cells and compare before float rounding."""
+    return tuple(
+        (key, _decimal(raw) if station_value(key, raw) is not None else None)
+        for key in _RANGES
+        if (raw := row.get(key)) and raw.strip()
+    )
+
+
+def station_csv_lines(text: str) -> Iterator[str]:
+    """A quoted field must end on the same physical line in both OGD formats."""
+    for line in StringIO(text, newline=""):
+        if '"' in line:
+            # DictReader alone accepts quoted fields spanning multiple records.
+            # Give the CSV parser just this line so it cannot consume the next.
+            next(csv.reader([line], delimiter=";", strict=True))
+        yield line
+
+
 @dataclass(frozen=True, slots=True)
 class AggregateReading:
     """One station row and its own UTC measurement timestamp."""
@@ -119,7 +138,9 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
     """Fail closed on malformed schemas and conflicting duplicate station rows."""
     if len(body) > MAX_AGGREGATE_BYTES:
         raise ValueError("Aggregate budget exceeded")
-    reader = csv.DictReader(StringIO(body.decode("utf-8-sig")), delimiter=";", strict=True)
+    reader = csv.DictReader(
+        station_csv_lines(body.decode("utf-8-sig")), delimiter=";", strict=True,
+    )
     fields = reader.fieldnames or []
     if (
         not {"Station/Location", "Date"} <= set(fields)
@@ -128,6 +149,7 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
     ):
         raise ValueError("Invalid aggregate schema")
     readings: dict[str, AggregateReading] = {}
+    seen: dict[str, dict[str, str]] = {}
     conflicts: set[str] = set()
     for row in reader:
         code, stamp = row.get("Station/Location"), row.get("Date")
@@ -152,10 +174,13 @@ def parse_aggregate(body: bytes) -> dict[str, AggregateReading]:
         if not values:
             conflicts.add(code)
             continue
-        reading = AggregateReading(timestamp, values)
-        if code in readings and readings[code] != reading:
+        if code in seen and (
+            readings[code].timestamp != timestamp
+            or station_record_key(seen[code]) != station_record_key(row)
+        ):
             conflicts.add(code)
-        readings[code] = reading
+        seen[code] = row
+        readings[code] = AggregateReading(timestamp, values)
     return {key: value for key, value in readings.items() if key not in conflicts}
 
 

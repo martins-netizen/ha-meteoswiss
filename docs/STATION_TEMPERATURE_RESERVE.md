@@ -108,11 +108,19 @@ A nonzero decimal that would become zero or infinity is also discarded.
 Whole measurements must fit the exact integer range of dashboard clients
 (up to 2⁵³ − 1). These checks leave other valid fields intact.
 
-Quoting errors reported by the CSV reader invalidate the file. A stray
-quote inside an unquoted number invalidates that field. Duplicate column
-names, misaligned rows and conflicting measurements for the same UTC time
-in the selection window make the station file unusable. Equivalent numbers
-such as 62 and 62.0 agree. A valid enabled backup remains eligible on a
+Each OGD header and measurement must fit on one physical line. A quoted
+field spanning two lines could assign the next station's wind or temperature
+to the preceding station. Both readers reject the file in this case, as
+they do for other CSV quoting errors. Quotes within a single record remain
+valid. A stray quote inside an unquoted number invalidates that field.
+
+Duplicate column names, misaligned rows and conflicting measurements for
+the same UTC time in the selection window make the station file unusable.
+The aggregate reader excludes a station with conflicting entries. The
+comparison uses the original decimal values, so 62 and 62.0 agree even
+though genuinely different decimals can round to the same float. A blank
+and an invalid reading conflict. Swapping their order must never restore
+an older snow or foehn value. An enabled backup remains eligible on a
 regular poll.
 
 If the app already supplied 16:20, a 16:10 station reading can improve
