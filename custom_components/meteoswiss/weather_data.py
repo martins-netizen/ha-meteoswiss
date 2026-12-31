@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -105,11 +106,22 @@ def parse_reference_timestamp(value: str | None) -> datetime | None:
     except ValueError:
         pass
 
-    try:
-        parsed = datetime.fromisoformat(timestamp)
-    except ValueError:
+    # fromisoformat can supply midnight for a date or Monday for a week.
+    # Require an explicit day and clock, and reject UTC offsets or fractions
+    # that would silently change during conversion.
+    if not re.fullmatch(
+        r"[0-9]{4}(?:-[0-9]{2}-[0-9]{2}|[0-9]{4}|-W[0-9]{2}-[1-7]|W[0-9]{2}[1-7])"
+        r"[Tt ][0-9]{2}:?[0-9]{2}(?::?[0-9]{2}(?:[.,][0-9]{1,6}0*)?)?"
+        r"(?:Z|[+-][0-9]{2}(?::?[0-5][0-9])?)?",
+        timestamp,
+    ):
         return None
 
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
+    try:
+        parsed = datetime.fromisoformat(timestamp)
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC)
+    except (ValueError, OverflowError):
+        # A valid local ISO date may cross the representable range in UTC.
+        return None

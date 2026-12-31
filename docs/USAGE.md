@@ -232,20 +232,22 @@ unknown states in HA. This identifies one reproducible cause, not every past gap
 MeteoSwiss documents missing measurements as empty CSV fields:
 [CSV/time/missing values](https://opendatadocs.meteoswiss.ch/general/download).
 
-The parser selects the latest row that actually reports instantaneous weather
-when this file supplies those parameters. It skips trailing rows that only
-contain accumulation/sparse fields, preserving the chosen observation's true UTC
-time. Rain-only stations use their measured fields instead. This does not merge
-older individual values into a newer row: a missing gust in an otherwise valid
-new row remains unknown. Hourly precipitation imports remain a separate path.
+The integration compares actual UTC measurement times, regardless of
+CSV line order. Only valid instantaneous readings count when deciding
+whether an update has arrived. A rain-only station can report 0 mm.
+If a station also reports wind, 0 mm of rain and an invalid gust alone
+leave the newer observation pending. A missing gust in an otherwise valid
+new observation stays unknown. See [station selection and optional snow
+and foehn history](STATION_TEMPERATURE_RESERVE.md#which-observation-is-current).
+Hourly precipitation imports remain separate.
 
 Observation sensors expose these machine-readable attributes:
 
 | Attribute | Meaning |
 |---|---|
 | `measurement_time` | Selected observation's actual UTC time; never refresh time |
-| `source_status` | `current` for the selected latest row, `partial_update` when trailing incomplete rows were skipped |
-| `pending_rows` | Number of skipped trailing rows; no claim about why they are incomplete |
+| `source_status` | `current` for the selected latest row, `partial_update` when newer observations are pending |
+| `pending_rows` | Number of distinct newer UTC measurement times awaiting a usable observation |
 
 `current` describes row selection, not a guarantee that every parameter exists.
 Station rain is named **Precipitation (10 minutes)** and exposes

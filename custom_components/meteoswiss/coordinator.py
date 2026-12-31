@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import csv
-import io
 import logging
 import math
 from datetime import UTC, datetime, timedelta
@@ -89,12 +88,16 @@ from .station_condition import (
 from .station_recheck import StationRechecks
 from .station_reserve import (
     MAX_AGE as RESERVE_MAX_AGE,
-    MAX_TEMPERATURE,
-    MIN_TEMPERATURE,
     SharedAggregate,
     aligned_target,
+    has_instantaneous_measurement,
+    has_reported_fields,
     latest_due_target,
     select_reserve,
+    station_csv_lines,
+    station_measurements,
+    station_record_key,
+    station_value,
 )
 from .stations_map import get_stations_map
 from .weather_data import StaleObservationError, forecast_datetime, validate_observation_time
@@ -121,7 +124,6 @@ PARAM_WIND_DIR = "dkl010z0"  # Windrichtung; Zehnminutenmittel (°)
 PARAM_PRESSURE = "pp0qffs0"  # Luftdruck reduziert auf Meeresniveau QFF (hPa)
 PARAM_PRECIPITATION = "rre150z0"  # Niederschlag; Zehnminutensumme (mm)
 PARAM_GUST_1S = "fu3010z1"  # Böenspitze (Sekundenböe); Maximum (km/h)
-PARAM_GUST_3S = "fu3010z3"  # Böenspitze (3-Sekundenböe); Maximum (km/h)
 PARAM_SUNSHINE = "sre000z0"  # Sonnenscheindauer; Zehnminutensumme (min)
 PARAM_GLOBAL_RAD = "gre000z0"  # Globalstrahlung; Zehnminutenmittel (W/m²)
 PARAM_SNOW_DEPTH = "htoauts0"  # Gesamtschneehöhe; Momentanwert (cm)
@@ -141,6 +143,53 @@ def _stale_station_failure(err: StaleObservationError) -> UpdateFailed:
         translation_key="station_observations_stale",
         translation_placeholders={"age_minutes": str(err.age_minutes)},
     )
+
+
+def _station_slots(rows: list[dict[str, str]]) -> list[list[dict[str, str]]]:
+    """Group equivalent UTC instants before counting pending or historical slots."""
+    slots: dict[datetime, list[dict[str, str]]] = {}
+    for row in rows:
+        if None in row or None in row.values():
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+        stamp = _parse_reference_timestamp(row.get("reference_timestamp"))
+        if stamp is not None:
+            slots.setdefault(stamp, []).append(row)
+    if not slots:
+        raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_invalid_observations")
+    return [slots[stamp] for stamp in sorted(slots, reverse=True)]
+
+
+def _unique_station_row(slot: list[dict[str, str]]) -> dict[str, str]:
+    """Reject disagreement even if only one copy could anchor the observation."""
+    row = slot[0]
+    if len(slot) > 1:
+        key = station_record_key(row, individual=True)
+        if any(station_record_key(other, individual=True) != key for other in slot[1:]):
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+    return row
+
+
+def _observation_index(slots: list[list[dict[str, str]]]) -> int:
+    """A valid total can anchor a rain station but not a partial wind update."""
+    # A rain-only station needs no instantaneous field. Otherwise use the
+    # newest slot with a valid one, even if the file ends with older rows.
+    instantaneous = next(
+        (i for i, slot in enumerate(slots) if any(has_instantaneous_measurement(r) for r in slot)),
+        None,
+    )
+    for index, slot in enumerate(slots):
+        row = _unique_station_row(slot)
+        if not station_measurements(row):
+            if not has_reported_fields(row, instantaneous_only=instantaneous is not None):
+                # A sparse placeholder cannot invalidate an earlier wind reading.
+                continue
+            # Never rescue an invalid publication with older snow or foehn.
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="station_invalid_observations",
+            )
+        if instantaneous is None or index == instantaneous:
+            return index
+    raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_no_observations")
 
 
 class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -260,7 +309,11 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Select the latest complete observation from all published rows;
         # sparse optional values can still use the bounded recent history.
-        all_rows = list(csv.DictReader(io.StringIO(text), delimiter=";"))
+        reader = csv.DictReader(station_csv_lines(text), delimiter=";", strict=True)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields):
+            raise UpdateFailed(translation_domain=DOMAIN, translation_key="station_data_unreadable")
+        all_rows = list(reader)
 
         if not all_rows:
             _LOGGER.debug("CSV has no data rows")
@@ -275,95 +328,21 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_key="station_mismatch",
             )
 
-        # The provider may publish a final partial row (often rain=0
-        # with all instantaneous observations still blank).
-        # Select the newest *measured* row as a whole: never mix current
-        # and older individual values to conceal a real missing field.
-        measured_parameters = (
-            PARAM_TEMPERATURE,
-            PARAM_HUMIDITY,
-            PARAM_WIND_SPEED,
-            PARAM_WIND_DIR,
-            PARAM_PRESSURE,
-            PARAM_PRECIPITATION,
-            PARAM_GUST_1S,
-            PARAM_GUST_3S,
-            PARAM_SUNSHINE,
-            PARAM_GLOBAL_RAD,
-            PARAM_SNOW_DEPTH,
-            PARAM_DEW_POINT,
-            PARAM_FOEHN_INDEX,
-        )
-        instantaneous_parameters = (
-            PARAM_TEMPERATURE,
-            PARAM_HUMIDITY,
-            PARAM_WIND_SPEED,
-            PARAM_WIND_DIR,
-            PARAM_PRESSURE,
-            PARAM_GUST_1S,
-            PARAM_GUST_3S,
-            PARAM_GLOBAL_RAD,
-            PARAM_DEW_POINT,
-        )
-        # Rain-only stations must still work. Prefer instantaneous
-        # columns only if this file actually reports any of them.
-        anchor_parameters = (
-            instantaneous_parameters
-            if any(
-                (row.get(key) or "").strip()
-                for row in all_rows
-                for key in instantaneous_parameters
-            )
-            else measured_parameters
-        )
-        newest_first = list(reversed(all_rows))
-        observation_index = next(
-            (
-                index
-                for index, row in enumerate(newest_first)
-                if any((row.get(key) or "").strip() for key in anchor_parameters)
-            ),
-            None,
-        )
-        if observation_index is None:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="station_no_observations",
-            )
-        recent_rows = newest_first[observation_index : observation_index + 5]
-        # In live mode a timestamp must describe the whole published row.
-        result = (self._parse_csv_row(recent_rows[0]) if self._live_reserve
-                  else self._parse_csv_row_with_fallback(recent_rows))
-        measured_keys = (
-            SENSOR_TEMPERATURE,
-            SENSOR_HUMIDITY,
-            SENSOR_WIND_SPEED,
-            SENSOR_WIND_DIRECTION,
-            SENSOR_PRESSURE,
-            SENSOR_PRECIPITATION,
-            SENSOR_WIND_GUST,
-            SENSOR_SUNSHINE,
-            SENSOR_GLOBAL_RADIATION,
-            SENSOR_SNOW_DEPTH,
-            SENSOR_DEW_POINT,
-            SENSOR_FOEHN_INDEX,
-        )
-        # Use the same limits on regular polls and rechecks. A corrupt
-        # temperature must not suppress a valid backup for this time.
-        temperature = result.get(SENSOR_TEMPERATURE)
-        if not any(result.get(key) is not None for key in measured_keys) or (
-            self._live_reserve is not None and temperature is not None
-            and not MIN_TEMPERATURE <= temperature <= MAX_TEMPERATURE
-        ):
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="station_invalid_observations",
+        slots = _station_slots(all_rows)
+        observation_index = _observation_index(slots)
+        selected = slots[observation_index][0]
+        if self._live_reserve:
+            result = self._parse_csv_row(selected)
+        else:
+            history = slots[observation_index + 1 : observation_index + 5]
+            result = self._parse_csv_row_with_fallback(
+                [selected, *(_unique_station_row(slot) for slot in history)]
             )
         result["source_status"] = (
             "partial_update" if observation_index else "current"
         )
         if self._live_reserve and not any(
-            (row.get(PARAM_TEMPERATURE) or "").strip() for row in all_rows
+            (row.get(PARAM_TEMPERATURE) or "").strip() for slot in slots for row in slot
         ):
             result["station_without_temperature"] = True
         result["pending_rows"] = observation_index
@@ -373,43 +352,32 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _parse_csv_row_with_fallback(
         self, row_dicts: list[dict[str, str]]
     ) -> dict[str, Any]:
-        """Parse CSV rows into normalized data, using fallback for empty values."""
+        """Use only the four preceding, distinct UTC slots for empty optional fields."""
         if not row_dicts:
             return {}
-        # Parse newest row first, then fill missing values from older rows
         result = self._parse_csv_row(row_dicts[0])
-
-        # Parameters that might be empty in newest row but available in older rows
-        fallback_params = [
-            PARAM_FOEHN_INDEX,
-            PARAM_SNOW_DEPTH,
+        current = _parse_reference_timestamp(row_dicts[0].get("reference_timestamp"))
+        if current is None:
+            return result
+        history = [
+            row for row in row_dicts[1:5]
+            if (stamp := _parse_reference_timestamp(row.get("reference_timestamp"))) is not None
+            and stamp < current
         ]
-        param_to_sensor = {
-            PARAM_FOEHN_INDEX: SENSOR_FOEHN_INDEX,
-            PARAM_SNOW_DEPTH: SENSOR_SNOW_DEPTH,
-        }
 
-        for param_key in fallback_params:
-            sensor_key = param_to_sensor[param_key]
-            if result.get(sensor_key) is None:
-                for older_row in row_dicts[1:]:
-                    val = (older_row.get(param_key) or "").strip()
-                    if val:
-                        try:
-                            number = float(val)
-                            if not math.isfinite(number):
-                                continue
-                            if sensor_key == SENSOR_FOEHN_INDEX:
-                                result[sensor_key] = int(float(val))
-                            else:
-                                result[sensor_key] = float(val)
-                            _LOGGER.debug(
-                                "Optional measurement fallback used for %s", sensor_key
-                            )
-                            break
-                        except (ValueError, TypeError, OverflowError):
-                            pass
-
+        for param_key, sensor_key in (
+            (PARAM_FOEHN_INDEX, SENSOR_FOEHN_INDEX),
+            (PARAM_SNOW_DEPTH, SENSOR_SNOW_DEPTH),
+        ):
+            # A reported but invalid measurement must remain a gap.
+            if (row_dicts[0].get(param_key) or "").strip():
+                continue
+            for older_row in history:
+                value = station_value(param_key, older_row.get(param_key))
+                if value is not None:
+                    result[sensor_key] = value
+                    _LOGGER.debug("Optional measurement fallback used for %s", sensor_key)
+                    break
         return result
 
     def _parse_csv_row(self, row: dict[str, str]) -> dict[str, Any]:
@@ -419,151 +387,31 @@ class MeteoSwissDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             _LOGGER.debug("Invalid station CSV row shape")
             return {}
+        temp = station_value(PARAM_TEMPERATURE, row.get(PARAM_TEMPERATURE))
+        hum = station_value(PARAM_HUMIDITY, row.get(PARAM_HUMIDITY))
+        dew = station_value(PARAM_DEW_POINT, row.get(PARAM_DEW_POINT))
+        if dew is None and temp is not None and hum is not None and hum > 0:
+            # Magnus requires positive RH. Separate logarithms also work for
+            # very small positive inputs without rounding them up to 1%.
+            a, b = 17.625, 243.04
+            alpha = (a * temp) / (b + temp) + (math.log(hum) - math.log(100))
+            dew = (b * alpha) / (a - alpha)
+
         result: dict[str, float | None] = {
-            SENSOR_TEMPERATURE: None,
-            SENSOR_HUMIDITY: None,
-            SENSOR_WIND_SPEED: None,
-            SENSOR_WIND_DIRECTION: None,
-            SENSOR_PRECIPITATION: None,
+            SENSOR_TEMPERATURE: temp,
+            SENSOR_HUMIDITY: hum,
+            SENSOR_WIND_SPEED: station_value(PARAM_WIND_SPEED, row.get(PARAM_WIND_SPEED)),
+            SENSOR_WIND_DIRECTION: station_value(PARAM_WIND_DIR, row.get(PARAM_WIND_DIR)),
+            SENSOR_PRECIPITATION: station_value(PARAM_PRECIPITATION, row.get(PARAM_PRECIPITATION)),
             "precipitation_interval_seconds": 600,
-            SENSOR_PRESSURE: None,
-            SENSOR_WIND_GUST: None,
-            SENSOR_DEW_POINT: None,
-            SENSOR_SUNSHINE: None,
-            SENSOR_GLOBAL_RADIATION: None,
-            SENSOR_SNOW_DEPTH: None,
-            SENSOR_FOEHN_INDEX: None,
+            SENSOR_PRESSURE: station_value(PARAM_PRESSURE, row.get(PARAM_PRESSURE)),
+            SENSOR_WIND_GUST: station_value(PARAM_GUST_1S, row.get(PARAM_GUST_1S)),
+            SENSOR_DEW_POINT: round(dew, 1) if dew is not None else None,
+            SENSOR_SUNSHINE: station_value(PARAM_SUNSHINE, row.get(PARAM_SUNSHINE)),
+            SENSOR_GLOBAL_RADIATION: station_value(PARAM_GLOBAL_RAD, row.get(PARAM_GLOBAL_RAD)),
+            SENSOR_SNOW_DEPTH: station_value(PARAM_SNOW_DEPTH, row.get(PARAM_SNOW_DEPTH)),
+            SENSOR_FOEHN_INDEX: station_value(PARAM_FOEHN_INDEX, row.get(PARAM_FOEHN_INDEX)),
         }
-
-        # Parse temperature (in °C)
-        temp_value = row.get(PARAM_TEMPERATURE)
-        if temp_value and temp_value.strip():
-            try:
-                result[SENSOR_TEMPERATURE] = float(temp_value)
-                _LOGGER.debug("Parsed temperature")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse temperature")
-
-        # Parse humidity (in %)
-        hum_value = row.get(PARAM_HUMIDITY)
-        if hum_value and hum_value.strip():
-            try:
-                result[SENSOR_HUMIDITY] = float(hum_value)
-                _LOGGER.debug("Parsed humidity")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse humidity")
-
-        # Parse wind speed (in km/h)
-        wind_value = row.get(PARAM_WIND_SPEED)
-        if wind_value and wind_value.strip():
-            try:
-                result[SENSOR_WIND_SPEED] = float(wind_value)
-                _LOGGER.debug("Parsed wind speed")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind speed")
-
-        # Parse wind direction (in degrees)
-        dir_value = row.get(PARAM_WIND_DIR)
-        if dir_value and dir_value.strip():
-            try:
-                result[SENSOR_WIND_DIRECTION] = int(float(dir_value))
-                _LOGGER.debug("Parsed wind direction")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind direction")
-
-        # Parse pressure (in hPa)
-        press_value = row.get(PARAM_PRESSURE)
-        if press_value and press_value.strip():
-            try:
-                result[SENSOR_PRESSURE] = float(press_value)
-                _LOGGER.debug("Parsed pressure")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse pressure")
-
-        # Parse precipitation (in mm)
-        precip_value = row.get(PARAM_PRECIPITATION)
-        if precip_value and precip_value.strip():
-            try:
-                result[SENSOR_PRECIPITATION] = float(precip_value)
-                _LOGGER.debug("Parsed precipitation")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse precipitation")
-
-        # Parse wind gust (1-second, in km/h)
-        gust_value = row.get(PARAM_GUST_1S)
-        if gust_value and gust_value.strip():
-            try:
-                result[SENSOR_WIND_GUST] = float(gust_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse wind gust")
-
-        # Parse sunshine duration (10-min sum, in minutes)
-        sun_value = row.get(PARAM_SUNSHINE)
-        if sun_value and sun_value.strip():
-            try:
-                result[SENSOR_SUNSHINE] = float(sun_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse sunshine")
-
-        # Parse global radiation (W/m²)
-        rad_value = row.get(PARAM_GLOBAL_RAD)
-        if rad_value and rad_value.strip():
-            try:
-                result[SENSOR_GLOBAL_RADIATION] = float(rad_value)
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse global radiation")
-
-        # Parse snow depth (cm)
-        snow_value = row.get(PARAM_SNOW_DEPTH)
-        if snow_value and snow_value.strip():
-            try:
-                result[SENSOR_SNOW_DEPTH] = float(snow_value)
-                _LOGGER.debug("Parsed snow depth")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse snow depth")
-
-        # Parse foehn index (code)
-        foehn_value = row.get(PARAM_FOEHN_INDEX)
-        if foehn_value and foehn_value.strip():
-            try:
-                result[SENSOR_FOEHN_INDEX] = int(float(foehn_value))
-                _LOGGER.debug("Parsed foehn index")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse foehn index")
-
-        # Parse soil temperatures — removed (most stations don't measure)
-        # (parsing block removed)
-
-        # Dew point: use measured value if available, otherwise calculate via Magnus formula
-        dew_measured = row.get(PARAM_DEW_POINT)
-        if dew_measured and dew_measured.strip():
-            try:
-                result[SENSOR_DEW_POINT] = round(float(dew_measured), 1)
-                _LOGGER.debug("Using measured dew point")
-            except (ValueError, TypeError, OverflowError):
-                _LOGGER.debug("Could not parse measured dew point")
-
-        # Non-finite values must not leak into HA or poison derived values.
-        for key, value in result.items():
-            if isinstance(value, (int, float)) and not math.isfinite(value):
-                result[key] = None
-
-        # Fallback: calculate dew point from temperature and humidity using Magnus formula
-        if result[SENSOR_DEW_POINT] is None:
-            temp = result.get(SENSOR_TEMPERATURE)
-            hum = result.get(SENSOR_HUMIDITY)
-            if temp is not None and hum is not None:
-                try:
-                    # Magnus formula
-                    a = 17.625
-                    b = 243.04
-                    alpha = ((a * temp) / (b + temp)) + math.log(max(hum, 1.0) / 100.0)
-                    dew = (b * alpha) / (a - alpha)
-                    if math.isfinite(dew):
-                        result[SENSOR_DEW_POINT] = round(dew, 1)
-                    _LOGGER.debug("Calculated dew point (Magnus)")
-                except (ValueError, ZeroDivisionError, OverflowError):
-                    _LOGGER.debug("Dew point cannot be derived from this measurement")
 
         # Preserve measurement time. A malformed timestamp must never
         # be replaced with "now", which would hide stale source data.

@@ -34,6 +34,7 @@ from .const import (
     SENSOR_PRESSURE,
     SENSOR_TEMPERATURE,
     SENSOR_WIND_DIRECTION,
+    SENSOR_WIND_GUST,
     SENSOR_WIND_SPEED,
 )
 from .coordinator import (
@@ -553,7 +554,14 @@ class MeteoSwissWeather(
         return weather_number(self.coordinator_data.get(SENSOR_WIND_SPEED), 0)
 
     @property
+    def native_wind_gust_speed(self) -> float | None:
+        return weather_number(self.coordinator_data.get(SENSOR_WIND_GUST), 0)
+
+    @property
     def wind_bearing(self) -> float | None:
+        """Mirror the direction sensor. Calm wind has no bearing."""
+        if self.native_wind_speed == 0:
+            return None
         return weather_number(self.coordinator_data.get(SENSOR_WIND_DIRECTION), 0, 360)
 
     @property

@@ -144,8 +144,14 @@ async def test_registered_weather_exposes_native_measurements(hass, installed_we
     assert attrs["temperature"] == 12.3
     assert attrs["pressure"] == 1000
     assert attrs["wind_speed"] == 0
-    assert attrs["wind_bearing"] == 360
+    assert "wind_bearing" not in attrs
     assert attrs["humidity"] == 0
+    entity.coordinator.async_set_updated_data(
+        {"wind_speed": 1, "wind_direction": 360, "wind_gust": 4.5}
+    )
+    attrs = hass.states.get(entity.entity_id).attributes
+    assert attrs["wind_bearing"] == 360
+    assert attrs["wind_gust_speed"] == 4.5
 
 
 async def test_forecast_service_rounds_precipitation_probability(

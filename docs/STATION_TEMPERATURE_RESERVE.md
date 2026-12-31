@@ -70,10 +70,79 @@ If the temperature is still missing, the app can supply it in the last
 mode only. A station file with no temperature readings is treated as a
 station without temperature for this check.
 
-In both live backup modes, a station row with a temperature below
-−70 °C or above 65 °C is rejected on regular polls and rechecks alike.
-A regular poll can then use the enabled backups. A failed recheck leaves
-any valid backup in place until its original expiry.
+Both OGD files use the same checks on every poll and recheck, including
+when backups are off. Each invalid measurement leaves a gap in that field.
+For example, a temperature outside −70 to 65 °C cannot block an enabled
+backup, and valid wind observations are still usable. A row with no usable
+measurements of its own fails, even if an older row contains snow or
+foehn readings. With backups off or in comparison mode, only empty snow
+and foehn fields can use earlier readings. Invalid values stay missing.
+A failed recheck leaves the previous backup and its original expiry in place.
+
+### Which observation is current?
+
+The individual file is read in order of measurement time, newest first,
+regardless of line order. A timestamp must identify both the day and
+the time. A date alone cannot imply midnight, and a week number cannot
+imply Monday. Explicit midnight is valid. A line without a usable time
+cannot establish what the station measures or supply a value. Equivalent
+UTC times with different offsets count as one observation.
+
+For example, suppose a station reports a 62 km/h gust at 12:00 UTC. At
+12:10 the file contains 0 mm of rain and the only gust field is blank,
+negative or NaN. The 12:00 observation remains visible as a partial update
+with one newer time pending. A real 0 km/h gust makes 12:10 current.
+A station reporting only rainfall can publish 0 mm on its own. A valid
+three-second gust can establish that instantaneous data arrived, but it
+does not supply a one-second gust.
+
+With backups off or in comparison mode, an empty snow or foehn field
+can use the nearest valid reading from the four distinct observation times
+strictly before the selected time. A pending observation never supplies
+these values. With live backups enabled the selected row stands on its own.
+
+The [station parameter catalogue](https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_parameters.csv)
+defines the units and numeric types. The integration applies the following
+limits to finite values with matching parameter IDs, where supplied.
+
+| Measurement | Accepted value |
+| --- | --- |
+| Air temperature, measured dew point | −70 to 65 °C, −90 to 65 °C respectively |
+| Relative humidity | 0 to 100%. Calculating dew point requires positive humidity and valid temperature. |
+| Wind speed and one-second gust | Non-negative km/h |
+| Wind direction | Whole degrees from 0 to 360. At 0 km/h the bearing is unknown. A measured gust remains valid. |
+| Ten-minute precipitation, sea-level pressure | Non-negative mm and hPa respectively |
+| Ten-minute sunshine | Whole minutes from 0 to 10 |
+| Global radiation, snow depth | Non-negative whole W/m² and cm respectively |
+| Foehn index | 0, 1 or 2 |
+
+The app supplies only a numeric temperature in °C, with the same limits.
+A measured dew point remains independent of any humidity gap. Only the
+individual station file can supply a calculated dew point when that field
+is missing. The live backup publishes a measured dew point or leaves a gap.
+
+Range and whole-number checks run on the original decimal value. For
+example, humidity just above 100% cannot round down to a valid 100%.
+An empty cell is a missing value. A number such as `6_2` is invalid.
+A nonzero decimal that would become zero or infinity is also discarded.
+Whole measurements must fit the exact integer range of dashboard clients
+(up to 2⁵³ − 1). These checks leave other valid fields intact.
+
+Each OGD header and measurement must fit on one physical line. A quoted
+field spanning two lines could assign the next station's wind or temperature
+to the preceding station. Both readers reject the file in this case, as
+they do for other CSV quoting errors. Quotes within a single record remain
+valid. A stray quote inside an unquoted number invalidates that field.
+
+Duplicate column names, misaligned rows and conflicting measurements for
+the same UTC time make the station file unusable if they affect the chosen
+observation, a newer pending time or a time in the optional history window.
+The aggregate reader excludes a station with conflicting entries. The
+comparison uses the original decimal values, so 62 and 62.0 agree even
+though genuinely different decimals can round to the same float. A blank
+and an invalid reading conflict. Swapping their order must never restore
+an older snow or foehn value. An enabled backup remains eligible on a
+regular poll.
 
 If the app already supplied 16:20, a 16:10 station reading can improve
 older wind data while the 16:20 temperature keeps its own timestamp.

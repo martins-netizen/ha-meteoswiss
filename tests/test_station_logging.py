@@ -135,8 +135,14 @@ async def test_optional_fallback_skips_non_finite_older_rows(hass):
     data = station(hass)._parse_csv_row_with_fallback(
         [
             row(**{m.PARAM_FOEHN_INDEX: "", m.PARAM_SNOW_DEPTH: ""}),
-            row(**{m.PARAM_FOEHN_INDEX: "nan", m.PARAM_SNOW_DEPTH: "inf"}),
-            row(**{m.PARAM_FOEHN_INDEX: "2", m.PARAM_SNOW_DEPTH: "8"}),
+            row(
+                reference_timestamp="16.10.2026 07:30",
+                **{m.PARAM_FOEHN_INDEX: "nan", m.PARAM_SNOW_DEPTH: "inf"},
+            ),
+            row(
+                reference_timestamp="16.10.2026 07:20",
+                **{m.PARAM_FOEHN_INDEX: "2", m.PARAM_SNOW_DEPTH: "8"},
+            ),
         ]
     )
     assert data["foehn_index"] == 2 and data["snow_depth"] == 8

@@ -141,6 +141,9 @@ async def test_sparse_fallback_skips_invalid_values_and_preserves_older_zero(has
         row(**{m.PARAM_FOEHN_INDEX: "0", m.PARAM_SNOW_DEPTH: "0"}),
         row(**{m.PARAM_FOEHN_INDEX: "2", m.PARAM_SNOW_DEPTH: "8"}),
     ]
+    times = ("07:40", "07:30", "07:20", "07:10", "07:00", "06:50")
+    for sample, clock in zip(rows, times, strict=True):
+        sample["reference_timestamp"] = f"16.10.2026 {clock}"
     data = source._parse_csv_row_with_fallback(rows)
     assert data["foehn_index"] == 0
     assert data["snow_depth"] == 0
